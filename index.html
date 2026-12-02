@@ -32,16 +32,32 @@
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
   #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.1); }
-  #ahead { display:none; position:absolute; left:8px; bottom:32px; max-width:calc(100% - 16px); z-index:4;
-    background:#fff; color:#000; border:3px solid #000; border-radius:10px; padding:8px 14px;
-    font:800 26px "Helvetica Neue",Arial,sans-serif; }
-  #ahead.at { background:#e63946; color:#fff; }
+  /* Road names sit above the coloured road strokes with a light halo for legibility. */
+  #map .road-label { background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.9);
+    border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.55); color:#fff;
+    font:800 12px/1.15 "Helvetica Neue",Arial,sans-serif; padding:3px 5px;
+    white-space:nowrap; pointer-events:none; }
+  #map .road-label:before { display:none; }
+  /* Upcoming-road information lives below the map, keeping the map itself clear. */
+  #ahead { display:none; }
+  #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
+  #sign { width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
+    padding:8px 10px; text-align:center; }
+  #currentLabel { color:#dceaff; font-size:13px; font-weight:800; letter-spacing:.06em; }
+  #street { font-size:clamp(30px,8.5vw,48px); font-weight:800; line-height:1.02; overflow-wrap:anywhere; }
+  #nextRoad { display:none; background:#fff; color:#111; border:3px solid #222; border-radius:10px;
+    padding:9px 13px; min-height:76px; align-items:center; justify-content:space-between; gap:10px; }
+  #nextRoad.visible { display:flex; }
+  #nextRoad.near { background:#ffe4bd; color:#713500; border-color:#713500; }
+  #nextRoad.at { background:#e63946; color:#fff; border-color:#fff; }
+  #nextRoadInfo { min-width:0; flex:1; }
+  #nextRoadLabel { font-size:12px; line-height:1.1; font-weight:900; letter-spacing:.04em; }
+  #nextRoadName { font-size:clamp(21px,6vw,31px); line-height:1.12; font-weight:900; overflow-wrap:anywhere; }
+  #nextRoadState { font-size:12px; font-weight:700; opacity:.78; margin-top:2px; }
+  #nextRoadDistance { flex:none; text-align:right; font-size:clamp(25px,7vw,36px); line-height:1; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #nextRoad.at #nextRoadDistance { font-size:16px; white-space:normal; max-width:112px; }
   #credit { position:absolute; left:6px; bottom:4px; font-size:11px; background:rgba(255,255,255,.85);
     color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
-  #main { flex:none; padding:10px 12px 4px; }
-  #sign { width:100%; background:var(--sign); border:4px solid var(--ink); border-radius:10px;
-    padding:14px 12px; text-align:center; }
-  #street { font-size:clamp(36px,11.5vw,66px); font-weight:800; line-height:1.05; overflow-wrap:anywhere; }
   #meta { display:flex; justify-content:space-between; padding:0 20px 10px; color:var(--dim);
     font-size:22px; font-weight:600; flex:none; font-variant-numeric:tabular-nums; align-items:center; }
   #voice { font:inherit; font-size:20px; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:4px 12px; }
@@ -56,9 +72,10 @@
     #rgt { text-align:center; }
     #stage { grid-column:2; grid-row:2; padding-right:12px; }
     #mapwrap { margin:4px 0 0; }
-    #main { padding:8px 0 2px; }
-    #sign { padding:1.5vh 12px; }
-    #street { font-size:clamp(30px,11vh,60px); }
+    #main { padding:6px 0 2px; gap:6px; }
+    #sign { padding:6px 10px; }
+    #street { font-size:clamp(25px,7vh,42px); }
+    #nextRoad { min-height:64px; padding:6px 10px; }
     #meta { grid-column:1/3; grid-row:3; padding:0 20px 6px; }
   }
   #start { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column;
@@ -83,7 +100,20 @@
     <div id="ahead"></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
-  <div id="main"><div id="sign"><div id="street">Waiting for GPS</div></div></div>
+  <div id="main">
+    <div id="sign">
+      <div id="currentLabel">CURRENT ROAD</div>
+      <div id="street">Waiting for GPS</div>
+    </div>
+    <div id="nextRoad" aria-live="polite">
+      <div id="nextRoadInfo">
+        <div id="nextRoadLabel">NEXT MAJOR ROAD</div>
+        <div id="nextRoadName"></div>
+        <div id="nextRoadState">↑ Ahead</div>
+      </div>
+      <div id="nextRoadDistance"></div>
+    </div>
+  </div>
 </div>
 <div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false">Voice off</button><span id="src">no heading</span></div>
 
@@ -116,10 +146,13 @@
     $('credit').textContent = 'Map failed to load';
   }
   if (map) {
-    // Keep coloured road overlays in their own pane above the grey base tiles.
+    // Keep coloured roads above the grey tiles and road-name labels above the lines.
     map.createPane('roadPane');
     map.getPane('roadPane').style.zIndex = 450;
     map.getPane('roadPane').style.pointerEvents = 'none';
+    map.createPane('roadLabelPane');
+    map.getPane('roadLabelPane').style.zIndex = 660;
+    map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
   var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
@@ -164,12 +197,46 @@
   function drawMajor(els) {
     roadLayer.clearLayers();
     var counts = { secondary:0, primary:0, trunk:0, motorway:0 };
-    [['secondary', '#20b65a', 7], ['primary', '#ff9800', 8], ['trunk', '#ed3434', 9], ['motorway', '#ed3434', 9]].forEach(function (st) {
+    var labelCandidates = {};
+    // Slightly slimmer strokes keep the road network visible without hiding map detail.
+    var styles = [
+      ['secondary', '#20b65a', 1.9],
+      ['primary', '#ff9800', 2.5],
+      ['trunk', '#ed3434', 3.1],
+      ['motorway', '#ed3434', 3.1]
+    ];
+    styles.forEach(function (st) {
       els.forEach(function (w) {
         if (!w.geometry || w.geometry.length < 2 || !w.tags || w.tags.highway !== st[0]) return;
         counts[st[0]]++;
-        L.polyline(w.geometry.map(function (p) { return [p.lat, p.lon]; }),
-          { pane:'roadPane', color:st[1], weight:st[2], opacity:0.98, lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
+        var points = w.geometry.map(function (p) { return [p.lat, p.lon]; });
+        var line = L.polyline(points,
+          { pane:'roadPane', color:st[1], weight:st[2], opacity:0.94,
+            lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
+
+        // Keep only the longest segment for each named road, avoiding repeated labels
+        // where OpenStreetMap splits one road into many short ways.
+        var roadName = w.tags.name || w.tags.ref;
+        if (roadName) {
+          var length = 0;
+          for (var i = 1; i < points.length; i++) {
+            length += dist(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+          }
+          var key = st[0] + '|' + roadName;
+          if (!labelCandidates[key] || length > labelCandidates[key].length) {
+            labelCandidates[key] = { line:line, name:roadName, length:length };
+          }
+        }
+      });
+    });
+
+    Object.keys(labelCandidates).forEach(function (key) {
+      var item = labelCandidates[key];
+      // A longer minimum avoids labels bunching up at closely spaced junctions.
+      if (item.length < 250) return;
+      item.line.bindTooltip(item.name, {
+        permanent:true, direction:'center', className:'road-label',
+        pane:'roadLabelPane', opacity:1, interactive:false
       });
     });
     return counts.secondary + counts.primary + counts.trunk + counts.motorway;
@@ -228,12 +295,13 @@
       var opp = A.some(function (x) { return B.some(function (y) { return Math.abs(diff(x, y)) > 135; }); });
       if (!opp) return;
       var m = g[Math.floor(g.length / 2)];
-      if (pts.some(function (p) { return dist(p[0], p[1], m.lat, m.lon) < 20; })) return;
+      // Merge nearby detections (often duplicate carriageway/junction nodes).
+      if (pts.some(function (p) { return dist(p[0], p[1], m.lat, m.lon) < 40; })) return;
       pts.push([m.lat, m.lon]);
     });
     gapLayer.clearLayers();
     pts.forEach(function (p) {
-      L.circleMarker(p, { radius:10, color:'#000', weight:3, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
+      L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
     });
   }
   var junctions = [], aheadMarker = null, aheadSaid = '';
@@ -262,7 +330,13 @@
     return out;
   }
   function clearAhead() {
-    $('ahead').style.display = 'none'; aheadSaid = '';
+    $('ahead').style.display = 'none';
+    $('nextRoad').className = '';
+    $('nextRoad').style.display = 'none';
+    $('nextRoadName').textContent = '';
+    $('nextRoadDistance').textContent = '';
+    $('nextRoadState').textContent = '↑ Ahead';
+    aheadSaid = '';
     if (aheadMarker && map) map.removeLayer(aheadMarker);
   }
   function updateAhead(lat, lon, hd) {
@@ -281,11 +355,17 @@
       });
     }
     if (!best || best.d > 450) { clearAhead(); return; }
-    var at = best.d < 35, el = $('ahead');
+    var at = best.d < 35;
+    var near = !at && best.d < 120;
     var m = best.d >= 100 ? Math.round(best.d / 10) * 10 : Math.round(best.d / 5) * 5;
-    el.textContent = at ? 'At ' + best.name : best.name + '  ' + m + ' m';
-    el.className = at ? 'at' : '';
-    el.style.display = 'block';
+    var panel = $('nextRoad');
+    panel.className = 'visible' + (at ? ' at' : near ? ' near' : '');
+    panel.style.display = 'flex';
+    $('nextRoadName').textContent = best.name;
+    $('nextRoadDistance').textContent = at ? 'AT INTERSECTION' : m + ' m';
+    $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
+    // Retain the existing in-map banner element for compatibility, but keep it hidden.
+    $('ahead').style.display = 'none';
     if (map) {
       if (!aheadMarker) aheadMarker = L.circleMarker([best.j.lat, best.j.lon], { radius:16, color:'#e63946', weight:5, fill:false, interactive:false });
       aheadMarker.setLatLng([best.j.lat, best.j.lon]);
