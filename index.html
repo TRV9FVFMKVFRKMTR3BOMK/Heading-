@@ -62,6 +62,12 @@
     font-size:22px; font-weight:600; flex:none; font-variant-numeric:tabular-nums; align-items:center; }
   #voice { font:inherit; font-size:20px; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:4px 12px; }
   #voice[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  #gpsStatus { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:88px; color:var(--ink); font-size:20px; font-weight:700; }
+  #gpsLight { width:13px; height:13px; border-radius:50%; background:#7b8490; box-shadow:0 0 0 2px rgba(255,255,255,.18); flex:none; }
+  #gpsStatus.waiting #gpsLight { background:#7b8490; }
+  #gpsStatus.loading #gpsLight { background:#f0b429; box-shadow:0 0 8px rgba(240,180,41,.65); }
+  #gpsStatus.ready #gpsLight { background:#20df58; box-shadow:0 0 10px rgba(32,223,88,.75); }
+  #gpsStatus.error #gpsLight { background:#e63946; box-shadow:0 0 8px rgba(230,57,70,.65); }
   @media (orientation:landscape) {
     body { display:grid; grid-template-columns:34% 1fr; grid-template-rows:auto 1fr auto; }
     #compass { grid-column:1/3; height:76px; }
@@ -115,7 +121,7 @@
     </div>
   </div>
 </div>
-<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false">Voice off</button><span id="src">no heading</span></div>
+<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false">Voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
 
 <div id="start">
   <p>Needs location and motion access to show your heading, map and street.</p>
@@ -134,11 +140,24 @@
 
   // Map
   var map = null, zoom = 17, headingUp = false, lastT = '';
+  // Green means GPS, base tiles, coloured roads and intersection data are all ready.
+  var gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
+  function updateGpsStatus(error) {
+    var el = $('gpsStatus');
+    if (!el) return;
+    var ready = gpsFix && baseTilesReady && roadDataReady && junctionDataReady;
+    el.className = ready ? 'ready' : error ? 'error' : gpsFix ? 'loading' : 'waiting';
+    el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable' : gpsFix ? 'GPS active · loading map data' : 'Waiting for GPS fix';
+    el.setAttribute('aria-label', el.title);
+  }
   if (window.L) {
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:false, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:20 }).addTo(map);
+    var baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:20 });
+    baseTiles.on('load', function () { baseTilesReady = true; updateGpsStatus(); });
+    baseTiles.on('tileerror', function () { updateGpsStatus(true); });
+    baseTiles.addTo(map);
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
@@ -169,7 +188,7 @@
   function getOverpass(q, i) {
     if (i >= OVP.length) return Promise.reject(new Error('All road-data servers failed'));
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 30000);
     var options = {
       method:'POST',
       headers:{ 'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8' },
@@ -257,17 +276,26 @@
       gapCenter = [lat, lon];
       retryDelay = 8000;
       setRoadStatus(count ? 'coloured roads loaded' : 'no major roads found nearby');
+      roadDataReady = true;
+      updateGpsStatus();
       gapBusy = false;
 
       // Load junction data in the background; it must never block road colours.
       getOverpass(allRoadQuery, 0).then(function (all) {
         drawGaps(all.elements || []);
+        junctionDataReady = true;
+        updateGpsStatus();
       }).catch(function () {
+        junctionDataReady = false;
+        updateGpsStatus(true);
         // Keep the coloured roads visible even if junction data is unavailable.
       });
     }).catch(function (e) {
       roadLayer.clearLayers();
       setRoadStatus('road data failed · ' + (e && e.message ? e.message : 'network/CORS error'));
+      roadDataReady = false;
+      junctionDataReady = false;
+      updateGpsStatus(true);
       gapBusy = false;
       retryAt = Date.now() + retryDelay;
       retryDelay = Math.min(60000, retryDelay * 2);
@@ -383,7 +411,6 @@
   function setHeading(h, source) {
     if (h == null || isNaN(h)) return;
     if (source === 'compass' && moving && Date.now() - gpsFresh < 4000) return;
-    $('src').textContent = source === 'gps' ? 'GPS heading' : 'compass';
     heading = norm(h);
   }
   function onOrient(e) {
@@ -398,6 +425,7 @@
     if (navigator.geolocation) {
       navigator.geolocation.watchPosition(onPos, function (err) {
         $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
+        updateGpsStatus(true);
       }, { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
     }
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
@@ -418,6 +446,8 @@
     return 2 * R * Math.asin(Math.sqrt(a));
   }
   function onPos(p) {
+    gpsFix = true;
+    updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     $('speed').textContent = Math.round(kmh) + ' km/h';
     moving = c.speed != null && c.speed >= 2 && c.heading != null && !isNaN(c.heading);
@@ -516,6 +546,7 @@
     }
     requestAnimationFrame(draw);
   }
+  updateGpsStatus();
   draw();
 })();
 </script>
