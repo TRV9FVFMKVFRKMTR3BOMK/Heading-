@@ -132,14 +132,33 @@
       .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
       .catch(function (e) { if (i + 1 < OVP.length) return getOverpass(q, i + 1); throw e; });
   }
+  var retryAt = 0, retryDelay = 8000;
+  function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
+  function drawMajor(els) {
+    roadLayer.clearLayers();
+    [['secondary', '#1fa85a', 5], ['primary', '#ff8c00', 6], ['trunk', '#e63946', 7], ['motorway', '#e63946', 7]].forEach(function (st) {
+      els.forEach(function (w) {
+        if (!w.geometry || !w.tags || w.tags.highway !== st[0]) return;
+        L.polyline(w.geometry.map(function (p) { return [p.lat, p.lon]; }),
+          { color:st[1], weight:st[2], opacity:0.6, lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
+      });
+    });
+  }
   function maybeFetchGaps(lat, lon) {
-    if (!map || gapBusy) return;
+    if (!map || gapBusy || Date.now() < retryAt) return;
     if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 200) return;
-    gapBusy = true;
-    getOverpass('[out:json][timeout:15];way["highway"](around:700,' + lat + ',' + lon + ');out geom;', 0)
-      .then(function (j) { gapCenter = [lat, lon]; drawGaps(j.elements || []); })
-      .catch(function () {})
-      .then(function () { gapBusy = false; });
+    gapBusy = true; setRoadStatus('loading roads');
+    var at = lat + ',' + lon;
+    var p1 = getOverpass('[out:json][timeout:15];way["highway"~"^(motorway|trunk|primary|secondary)$"](around:1200,' + at + ');out geom;', 0)
+      .then(function (j) { drawMajor(j.elements || []); return true; }).catch(function () { return false; });
+    var p2 = getOverpass('[out:json][timeout:15];way["highway"](around:700,' + at + ');out geom;', 0)
+      .then(function (j) { drawGaps(j.elements || []); return true; }).catch(function () { return false; });
+    Promise.all([p1, p2]).then(function (ok) {
+      if (ok[0] && ok[1]) { gapCenter = [lat, lon]; retryDelay = 8000; }
+      else { retryAt = Date.now() + retryDelay; retryDelay = Math.min(60000, retryDelay * 2); }
+      setRoadStatus(ok[0] ? '' : 'road colours unavailable');
+      gapBusy = false;
+    });
   }
   function drawGaps(els) {
     junctions = buildJunctions(els);
@@ -166,20 +185,7 @@
       if (pts.some(function (p) { return dist(p[0], p[1], m.lat, m.lon) < 20; })) return;
       pts.push([m.lat, m.lon]);
     });
-    roadLayer.clearLayers(); gapLayer.clearLayers();
-    var ROADS = [
-      ['secondary', '#1fa85a', 5],
-      ['primary', '#ff8c00', 6],
-      ['trunk', '#e63946', 7],
-      ['motorway', '#e63946', 7]
-    ];
-    ROADS.forEach(function (st) {
-      els.forEach(function (w) {
-        if (!w.geometry || !w.tags || w.tags.highway !== st[0]) return;
-        L.polyline(w.geometry.map(function (p) { return [p.lat, p.lon]; }),
-          { color:st[1], weight:st[2], opacity:0.6, lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
-      });
-    });
+    gapLayer.clearLayers();
     pts.forEach(function (p) {
       L.circleMarker(p, { radius:10, color:'#000', weight:3, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
     });
