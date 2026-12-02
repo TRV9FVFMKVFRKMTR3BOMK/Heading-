@@ -1,0 +1,212 @@
+name: Build Victoria road data
+
+# Run this by hand: Actions tab > Build Victoria road data > Run workflow.
+# It downloads the Australia map data, cuts out Victoria roads and saves small
+# data files into the "data" folder of this repo for the Heading app to read.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+          pip install osmium
+
+      - name: Download Australia map data
+        run: curl -L --fail --retry 3 -o australia.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+
+      - name: Keep roads, cut out Victoria
+        run: |
+          osmium tags-filter australia.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street -o roads.osm.pbf
+          osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
+          ls -lh victoria.osm.pbf
+
+      - name: Build road data
+        run: |
+          cat > build_roads.py <<'PYEOF'
+          import json, math, os, shutil, sys
+          import osmium
+
+          SRC = sys.argv[1]
+          OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
+          CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
+          MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
+          ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
+          COLOUR = {'secondary': 0, 'primary': 1, 'trunk': 2, 'motorway': 3}
+          PER_DEG = 10
+
+          def hav(la1, lo1, la2, lo2):
+              r = math.pi / 180
+              a = math.sin((la2 - la1) * r / 2) ** 2 + math.cos(la1 * r) * math.cos(la2 * r) * math.sin((lo2 - lo1) * r / 2) ** 2
+              return 2 * 6371000 * math.asin(math.sqrt(a))
+
+          def brg(la1, lo1, la2, lo2):
+              r = math.pi / 180
+              y = math.sin((lo2 - lo1) * r) * math.cos(la2 * r)
+              x = math.cos(la1 * r) * math.sin(la2 * r) - math.sin(la1 * r) * math.cos(la2 * r) * math.cos((lo2 - lo1) * r)
+              return (math.atan2(y, x) / r) % 360
+
+          def diff(a, b):
+              return ((a - b + 540) % 360) - 180
+
+          def cell(lat, lon):
+              return (int(math.floor((lon + 180) * PER_DEG)), int(math.floor((lat + 90) * PER_DEG)))
+
+          class PassA(osmium.SimpleHandler):
+              """Nodes that lie on named major roads."""
+              def __init__(self):
+                  super().__init__()
+                  self.major = {}
+              def way(self, w):
+                  t = w.tags
+                  if t.get('highway') not in MAJOR:
+                      return
+                  name = t.get('name') or t.get('ref')
+                  if not name:
+                      return
+                  for n in w.nodes:
+                      self.major.setdefault(n.ref, set()).add(name)
+
+          class PassB(osmium.SimpleHandler):
+              def __init__(self, majornodes):
+                  super().__init__()
+                  self.majornodes = majornodes
+                  self.names = {}
+                  self.coords = {}
+                  self.lines = []
+                  self.bear = {}
+                  self.short = []
+              def way(self, w):
+                  t = w.tags
+                  hw = t.get('highway')
+                  if hw not in CARRD:
+                      return
+                  try:
+                      pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+                  except Exception:
+                      return
+                  if len(pts) < 2:
+                      return
+                  name = t.get('name') or t.get('ref')
+                  oneway = t.get('oneway')
+                  roundabout = t.get('junction') == 'roundabout'
+                  if hw in COLOUR:
+                      flat = []
+                      for _, la, lo in pts:
+                          flat.append(round(la, 5)); flat.append(round(lo, 5))
+                      self.lines.append((COLOUR[hw], name or '', flat))
+                  if name:
+                      for ref, la, lo in pts:
+                          if ref in self.majornodes:
+                              self.names.setdefault(ref, set()).add(name)
+                              self.coords[ref] = (la, lo)
+                  is_main = oneway in ('yes', '-1') and hw in ARTERIAL and not roundabout
+                  if is_main:
+                      rev = oneway == '-1'
+                      for i, (ref, la, lo) in enumerate(pts):
+                          if i < len(pts) - 1:
+                              b = brg(la, lo, pts[i + 1][1], pts[i + 1][2])
+                          else:
+                              b = brg(pts[i - 1][1], pts[i - 1][2], la, lo)
+                          if rev:
+                              b = (b + 180) % 360
+                          self.bear.setdefault(ref, []).append(b)
+                  elif not roundabout:
+                      length = 0.0
+                      for i in range(1, len(pts)):
+                          length += hav(pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2])
+                          if length > 70:
+                              return
+                      m = pts[len(pts) // 2]
+                      self.short.append((pts[0][0], pts[-1][0], m[1], m[2]))
+
+          print('pass A', flush=True)
+          A = PassA(); A.apply_file(SRC)
+          print('major nodes', len(A.major), flush=True)
+          print('pass B', flush=True)
+          B = PassB(A.major); B.apply_file(SRC, locations=True)
+          print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
+
+          cells = {}
+          def bucket(k):
+              return cells.setdefault(k, {'m': [], 'j': [], 'g': []})
+
+          for cls, name, flat in B.lines:
+              seen = set()
+              for i in range(0, len(flat), 2):
+                  seen.add(cell(flat[i], flat[i + 1]))
+                  if i >= 2:
+                      la0, lo0, la1, lo1 = flat[i - 2], flat[i - 1], flat[i], flat[i + 1]
+                      n = int(max(abs(la1 - la0), abs(lo1 - lo0)) * PER_DEG * 2) + 1
+                      for s_ in range(1, n):
+                          f = s_ / n
+                          seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
+              for k in seen:
+                  bucket(k)['m'].append([cls, name, flat])
+
+          njunc = 0
+          for ref, names in B.names.items():
+              if len(names) > 1:
+                  la, lo = B.coords[ref]
+                  bucket(cell(la, lo))['j'].append([round(la, 5), round(lo, 5), sorted(names), sorted(A.major[ref])])
+                  njunc += 1
+
+          grid = {}
+          ngap = 0
+          for a, b, la, lo in B.short:
+              ba, bb = B.bear.get(a), B.bear.get(b)
+              if not ba or not bb:
+                  continue
+              if not any(abs(diff(x, y)) > 135 for x in ba for y in bb):
+                  continue
+              gk = (int(la / 0.0005), int(lo / 0.0005))
+              dup = False
+              for dx in (-1, 0, 1):
+                  for dy in (-1, 0, 1):
+                      for p in grid.get((gk[0] + dx, gk[1] + dy), ()):
+                          if hav(p[0], p[1], la, lo) < 40:
+                              dup = True
+              if dup:
+                  continue
+              grid.setdefault(gk, []).append((la, lo))
+              bucket(cell(la, lo))['g'].append([round(la, 5), round(lo, 5)])
+              ngap += 1
+
+          shutil.rmtree(OUT, ignore_errors=True)
+          os.makedirs(os.path.join(OUT, 'c'))
+          keys = []
+          total = 0
+          for (ix, iy), d in cells.items():
+              key = '%d_%d' % (ix, iy)
+              s = json.dumps(d, separators=(',', ':'), ensure_ascii=False)
+              with open(os.path.join(OUT, 'c', key + '.json'), 'w', encoding='utf-8') as f:
+                  f.write(s)
+              total += len(s.encode('utf-8'))
+              keys.append(key)
+          import time
+          meta = {'version': int(time.time()), 'cells': sorted(keys)}
+          with open(os.path.join(OUT, 'meta.json'), 'w') as f:
+              json.dump(meta, f, separators=(',', ':'))
+          print('cells', len(keys), 'junctions', njunc, 'gaps', ngap, 'MB raw %.1f' % (total / 1e6), flush=True)
+
+          PYEOF
+          python build_roads.py victoria.osm.pbf data
+          du -sh data
+
+      - name: Save data to the repo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data
+          git commit -m "Update Victoria road data" || echo "No changes"
+          git push
