@@ -135,17 +135,16 @@
   }
   function getOverpass(q, i) {
     if (i >= OVP.length) return Promise.reject(new Error('All road-data servers failed'));
-    // Give each public server a firm deadline. Without this, a stalled fetch can
-    // leave the map saying "loading roads" forever and prevent retries.
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timedOut = false;
-    var timer = setTimeout(function () {
-      timedOut = true;
-      if (controller) controller.abort();
-    }, 12000);
-    var options = { method:'GET', cache:'no-store' };
+    var timer = setTimeout(function () { if (controller) controller.abort(); }, 12000);
+    var options = {
+      method:'POST',
+      headers:{ 'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8' },
+      body:'data=' + encodeURIComponent(q),
+      cache:'no-store'
+    };
     if (controller) options.signal = controller.signal;
-    return fetch(OVP[i] + '?data=' + encodeURIComponent(q), options)
+    return fetch(OVP[i], options)
       .then(function (r) {
         if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
         return r.json();
@@ -154,9 +153,9 @@
         if (!j || !Array.isArray(j.elements)) throw new Error('Invalid Overpass response');
         return j;
       })
-      .catch(function () {
+      .catch(function (e) {
         if (i + 1 < OVP.length) return getOverpass(q, i + 1);
-        throw new Error(timedOut ? 'Road-data request timed out' : 'All road-data servers failed');
+        throw e || new Error('Road-data request failed');
       })
       .then(function (j) { clearTimeout(timer); return j; }, function (e) { clearTimeout(timer); throw e; });
   }
@@ -178,34 +177,30 @@
   function maybeFetchGaps(lat, lon) {
     if (!map || gapBusy || Date.now() < retryAt) return;
     if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 200) return;
-    gapBusy = true; setRoadStatus('loading roads');
+    gapBusy = true;
+    setRoadStatus('loading coloured roads');
     var at = lat + ',' + lon;
     var majorQuery = '[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|secondary)$"](around:1800,' + at + ');out geom;';
     var allRoadQuery = '[out:json][timeout:25];way["highway"](around:700,' + at + ');out geom;';
-    var p1 = getOverpass(majorQuery, 0).then(function (j) {
+
+    // Fetch and draw the coloured roads first. Junction detection is deliberately
+    // separate so a slow secondary request cannot hold up the map colours.
+    getOverpass(majorQuery, 0).then(function (j) {
       var count = drawMajor(j.elements || []);
-      if (count) setRoadStatus('coloured roads loaded');
-      else setRoadStatus('no major roads found nearby');
-      return { ok:true, count:count };
-    }).catch(function () {
-      roadLayer.clearLayers();
-      setRoadStatus('road data unavailable · retrying');
-      return { ok:false, count:0 };
-    });
-    var p2 = getOverpass(allRoadQuery, 0)
-      .then(function (j) { drawGaps(j.elements || []); return true; })
-      .catch(function () { return false; });
-    Promise.all([p1, p2]).then(function (result) {
-      var major = result[0], gapsOk = result[1];
-      if (major.ok) { gapCenter = [lat, lon]; retryDelay = 8000; }
-      else { retryAt = Date.now() + retryDelay; retryDelay = Math.min(60000, retryDelay * 2); }
-      if (!major.ok) setRoadStatus('road data unavailable');
-      else if (!major.count) setRoadStatus('no major roads found nearby');
-      else if (!gapsOk) setRoadStatus('coloured roads loaded · junction data unavailable');
-      else setRoadStatus('coloured roads loaded');
+      gapCenter = [lat, lon];
+      retryDelay = 8000;
+      setRoadStatus(count ? 'coloured roads loaded' : 'no major roads found nearby');
       gapBusy = false;
-    }).catch(function () {
-      setRoadStatus('road data unavailable');
+
+      // Load junction data in the background; it must never block road colours.
+      getOverpass(allRoadQuery, 0).then(function (all) {
+        drawGaps(all.elements || []);
+      }).catch(function () {
+        // Keep the coloured roads visible even if junction data is unavailable.
+      });
+    }).catch(function (e) {
+      roadLayer.clearLayers();
+      setRoadStatus('road data failed · ' + (e && e.message ? e.message : 'network/CORS error'));
       gapBusy = false;
       retryAt = Date.now() + retryDelay;
       retryDelay = Math.min(60000, retryDelay * 2);
