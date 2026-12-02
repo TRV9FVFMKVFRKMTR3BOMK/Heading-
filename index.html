@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Heading · v6</title>
+<title>Heading · v8</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -131,7 +131,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 (function () {
-  // Heading v6: GPS road-change confirmation and stale-response protection.
+  // Heading v8: pre-built Victoria road data (data/ folder) with live-server fallback.
   var heading = null, shown = null, gpsFresh = 0, moving = false;
   var lastLook = { t: 0, lat: null, lon: null };
   // Confirm road changes across multiple good GPS fixes to resist parallel-road drift.
@@ -150,7 +150,7 @@
     if (!el) return;
     var ready = gpsFix && baseTilesReady && roadDataReady && junctionDataReady;
     el.className = ready ? 'ready' : error ? 'error' : gpsFix ? 'loading' : 'waiting';
-    el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading map data' : 'Waiting for GPS fix';
+    el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading road and intersection data' : 'Waiting for GPS fix';
     el.setAttribute('aria-label', el.title);
   }
   if (window.L) {
@@ -176,7 +176,7 @@
     map.getPane('roadLabelPane').style.zIndex = 660;
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
-  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false, lastRoadFetch = 0;
+  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -191,28 +191,22 @@
   function getOverpass(q, i) {
     if (i >= OVP.length) return Promise.reject(new Error('All road-data servers failed'));
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = setTimeout(function () { if (controller) controller.abort(); }, 30000);
-    var options = {
-      method:'POST',
-      headers:{ 'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8' },
-      body:'data=' + encodeURIComponent(q),
-      cache:'no-store'
-    };
+    var timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; if (controller) controller.abort(); }, 9000);
+    var options = { method:'POST', headers:{ 'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8' },
+      body:'data=' + encodeURIComponent(q), cache:'no-store' };
     if (controller) options.signal = controller.signal;
-    return fetch(OVP[i], options)
-      .then(function (r) {
-        if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (j) {
-        if (!j || !Array.isArray(j.elements)) throw new Error('Invalid Overpass response');
-        return j;
-      })
-      .catch(function (e) {
-        if (i + 1 < OVP.length) return getOverpass(q, i + 1);
-        throw e || new Error('Road-data request failed');
-      })
-      .then(function (j) { clearTimeout(timer); return j; }, function (e) { clearTimeout(timer); throw e; });
+    return fetch(OVP[i], options).then(function (r) {
+      if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (!j || !Array.isArray(j.elements)) throw new Error('Invalid Overpass response');
+      clearTimeout(timer); return j;
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (i + 1 < OVP.length) return getOverpass(q, i + 1);
+      throw new Error(timedOut ? 'Road-data request timed out' : 'Road-data request failed');
+    });
   }
   var retryAt = 0, retryDelay = 8000;
   function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
@@ -268,48 +262,101 @@
     }
     return total;
   }
+  // ---- Pre-built road data: read from data/ in this site, no slow live servers ----
+  // LOCAL: null = still checking, false = no data built yet, object = data available.
+  var LOCAL = null, localCells = {}, localLoading = {}, localLast = null, localBusy = false;
+  var metaReady = fetch('data/meta.json', { cache:'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error('no data'); return r.json(); })
+    .then(function (m) { m.set = {}; m.cells.forEach(function (c) { m.set[c] = 1; }); LOCAL = m; })
+    .catch(function () { LOCAL = false; });
+  function cellKey(lat, lon) { return Math.floor((lon + 180) * 10) + '_' + Math.floor((lat + 90) * 10); }
+  function loadCell(k) {
+    if (localCells[k]) return Promise.resolve(localCells[k]);
+    if (!LOCAL.set[k]) return Promise.resolve(null);
+    if (localLoading[k]) return localLoading[k];
+    localLoading[k] = fetch('data/c/' + k + '.json?v=' + LOCAL.version)
+      .then(function (r) { if (!r.ok) throw new Error('cell'); return r.json(); })
+      .then(function (d) { localCells[k] = d; delete localLoading[k]; return d; })
+      .catch(function () { delete localLoading[k]; return null; });
+    return localLoading[k];
+  }
+  function maybeLoadLocal(lat, lon) {
+    if (localBusy) return;
+    if (localLast && dist(localLast[0], localLast[1], lat, lon) < 250) return;
+    localBusy = true; setRoadStatus('loading saved road data');
+    var cx = Math.floor((lon + 180) * 10), cy = Math.floor((lat + 90) * 10), keys = [];
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) keys.push((cx + dx) + '_' + (cy + dy));
+    Promise.all(keys.map(loadCell)).then(function (cells) {
+      var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
+      var dLat = 0.0135, dLon = 0.0135 / Math.cos(lat * Math.PI / 180);
+      var els = [], js = [], gs = [], seen = {};
+      cells.forEach(function (c) {
+        if (!c) return;
+        c.m.forEach(function (w) {
+          var f = w[2], i, inView = false;
+          for (i = 0; i < f.length; i += 2) {
+            if (Math.abs(f[i] - lat) < dLat && Math.abs(f[i + 1] - lon) < dLon) { inView = true; break; }
+          }
+          if (!inView) return;
+          var id = w[0] + '|' + w[1] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          if (seen[id]) return; seen[id] = 1;
+          var g = [];
+          for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
+          els.push({ tags:{ highway:NAMES[w[0]], name:w[1] }, geometry:g });
+        });
+        c.j.forEach(function (j) {
+          if (dist(lat, lon, j[0], j[1]) < 1000) js.push({ lat:j[0], lon:j[1], names:j[2], major:j[3] });
+        });
+        c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
+      });
+      if (!drawMajor(els)) roadLayer.clearLayers();
+      junctions = js;
+      gapLayer.clearLayers();
+      gs.forEach(function (p) {
+        L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
+      });
+      // Keep memory modest on long drives: drop cells that are no longer nearby.
+      Object.keys(localCells).forEach(function (k) { if (keys.indexOf(k) < 0) delete localCells[k]; });
+      roadDataReady = true; junctionDataReady = true; localLast = [lat, lon];
+      setRoadStatus('saved road data loaded'); updateGpsStatus();
+    }).catch(function () {
+      setRoadStatus('saved road data unavailable'); updateGpsStatus(true);
+    }).then(function () { localBusy = false; });
+  }
   function maybeFetchGaps(lat, lon) {
+    if (!map) return;
+    if (LOCAL === null) { metaReady.then(function () { maybeFetchGaps(lat, lon); }); return; }
+    // Inside Victoria: use the saved data. Elsewhere (or if none built): live servers as before.
+    if (LOCAL && LOCAL.set[cellKey(lat, lon)]) { maybeLoadLocal(lat, lon); return; }
     var now = Date.now();
-    if (!map || gapBusy || now < retryAt) return;
-    if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 600 && now - lastRoadFetch < 45000) return;
-    if (now - lastRoadFetch < 20000) return;
-    gapBusy = true;
-    lastRoadFetch = now;
-    setRoadStatus('loading coloured roads');
-    var at = lat + ',' + lon;
-    var majorQuery = '[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|secondary)$"](around:1800,' + at + ');out geom;';
-    var allRoadQuery = '[out:json][timeout:25];way["highway"](around:1200,' + at + ');out geom;';
-
-    // Fetch and draw the coloured roads first. Junction detection is deliberately
-    // separate so a slow secondary request cannot hold up the map colours.
-    getOverpass(majorQuery, 0).then(function (j) {
-      var count = drawMajor(j.elements || []);
-      gapCenter = [lat, lon];
-      retryDelay = 8000;
-      setRoadStatus(count ? 'coloured roads loaded' : 'no major roads found nearby');
-      roadDataReady = true;
-      updateGpsStatus();
-      gapBusy = false;
-
-      // Load junction data in the background; it must never block road colours.
-      getOverpass(allRoadQuery, 0).then(function (all) {
-        drawGaps(all.elements || []);
-        junctionDataReady = true;
+    var movedEnough = !gapCenter || dist(gapCenter[0], gapCenter[1], lat, lon) >= 350;
+    // Keep two independent jobs: a slow junction query must never block coloured roads.
+    if (!roadBusy && movedEnough && now - lastRoadFetch > 12000 && now >= retryAt) {
+      roadBusy = true; lastRoadFetch = now;
+      setRoadStatus('loading coloured roads');
+      var roadQ = '[out:json][timeout:8];way["highway"~"^(motorway|trunk|primary|secondary)$"](around:1000,' + lat + ',' + lon + ');out geom;';
+      getOverpass(roadQ, 0).then(function (j) {
+        var count = drawMajor(j.elements || []);
+        if (count) { roadDataReady = true; gapCenter = [lat, lon]; retryDelay = 8000; setRoadStatus('coloured roads loaded'); }
+        else { setRoadStatus('no major roads in map area'); }
         updateGpsStatus();
       }).catch(function () {
-        junctionDataReady = false;
-        updateGpsStatus(true);
-        // Keep the coloured roads visible even if junction data is unavailable.
-      });
-    }).catch(function (e) {
-      setRoadStatus('road refresh failed · keeping last map');
-      roadDataReady = false;
-      junctionDataReady = false;
-      updateGpsStatus(true);
-      gapBusy = false;
-      retryAt = Date.now() + retryDelay;
-      retryDelay = Math.min(60000, retryDelay * 2);
-    });
+        setRoadStatus('coloured road data unavailable'); updateGpsStatus(true);
+        retryAt = Date.now() + retryDelay; retryDelay = Math.min(45000, retryDelay * 2);
+      }).then(function () { roadBusy = false; });
+    }
+    if (!junctionBusy && movedEnough && now - lastJunctionFetch > 12000) {
+      junctionBusy = true; lastJunctionFetch = now;
+      var junctionQ = '[out:json][timeout:8];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$"](around:800,' + lat + ',' + lon + ');out geom;';
+      getOverpass(junctionQ, 0).then(function (j) {
+        drawGaps(j.elements || []);
+        junctionDataReady = true; updateGpsStatus();
+        if (!roadBusy) setRoadStatus(roadDataReady ? 'roads + intersections loaded' : 'intersection data loaded');
+      }).catch(function () {
+        junctionDataReady = false; updateGpsStatus(true);
+        if (!roadBusy) setRoadStatus('intersection data unavailable · retrying');
+      }).then(function () { junctionBusy = false; });
+    }
   }
   function drawGaps(els) {
     junctions = buildJunctions(els);
@@ -344,7 +391,7 @@
   }
   var junctions = [], aheadMarker = null, aheadSaid = '';
   var CARRD = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$/;
-  var MAJOR = /^(trunk|primary|secondary)$/;
+  var MAJOR = /^(motorway|trunk|primary|secondary|tertiary)$/;
   function buildJunctions(els) {
     var nodes = {}, out = [];
     els.forEach(function (w) {
@@ -473,7 +520,7 @@
       // upcoming-road panel available when stopped at lights.
       travelHeading = heading;
     }
-    if (travelHeading != null) updateAhead(c.latitude, c.longitude, travelHeading);
+    if (travelHeading != null && lastGpsAccuracy <= 60) updateAhead(c.latitude, c.longitude, travelHeading);
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
     if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
@@ -593,6 +640,8 @@
   }
   updateGpsStatus();
   draw();
+  // Cache the page, saved road data and viewed map tiles so it keeps working with weak signal.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
 </body>
