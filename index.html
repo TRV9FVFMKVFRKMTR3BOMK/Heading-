@@ -31,8 +31,7 @@
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
-  #legend { position:absolute; left:8px; top:8px; z-index:4; background:rgba(255,255,255,.92); color:#000; font:700 15px "Helvetica Neue",Arial,sans-serif; padding:5px 10px; border-radius:8px; border:2px solid #000; }
-  #legend i { display:inline-block; width:14px; height:14px; border-radius:50%; background:#ffd400; border:3px solid #000; vertical-align:-3px; margin-right:4px; box-sizing:border-box; }
+  #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.1); }
   #credit { position:absolute; left:6px; bottom:4px; font-size:11px; background:rgba(255,255,255,.85);
     color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
   #main { flex:none; padding:10px 12px 4px; }
@@ -77,8 +76,7 @@
       <button class="mb" id="zin" aria-label="Zoom in">+</button>
       <button class="mb" id="zout" aria-label="Zoom out">−</button>
     </div>
-    <div id="legend"><i></i> Median gap</div>
-    <div id="credit">© OpenStreetMap contributors © CARTO</div>
+    <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main"><div id="sign"><div id="street">Waiting for GPS</div></div></div>
 </div>
@@ -105,7 +103,7 @@
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:false, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { subdomains:'abcd', maxZoom:20 }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:20 }).addTo(map);
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
