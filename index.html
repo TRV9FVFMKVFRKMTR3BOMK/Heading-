@@ -13,11 +13,11 @@
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
   body { display:flex; flex-direction:column;
     padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
-  #compass { width:100%; height:100px; display:block; flex:none; }
-  #readout { display:flex; align-items:center; justify-content:space-between; padding:2px 18px 0; flex:none; }
+  #compass { width:100%; height:62px; display:block; flex:none; }
+  #readout { display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:none; }
   #mid { display:flex; flex-direction:column; align-items:center; }
-  #dir { font-size:104px; font-weight:800; line-height:1; }
-  .side { font-size:52px; font-weight:800; color:var(--dim); min-width:2.2em; }
+  #dir { font-size:76px; font-weight:800; line-height:1; }
+  .side { font-size:40px; font-weight:800; color:var(--dim); min-width:2.2em; }
   #rgt { text-align:right; }
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
@@ -70,11 +70,11 @@
   #gpsStatus.error #gpsLight { background:#e63946; box-shadow:0 0 8px rgba(230,57,70,.65); }
   @media (orientation:landscape) {
     body { display:grid; grid-template-columns:34% 1fr; grid-template-rows:auto 1fr auto; }
-    #compass { grid-column:1/3; height:76px; }
+    #compass { grid-column:1/3; height:54px; }
     #readout { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; align-content:center; justify-items:center; padding:0 8px; }
     #mid { grid-column:1/3; }
-    #dir { font-size:min(36vh,150px); }
-    .side { font-size:min(12vh,52px); min-width:0; }
+    #dir { font-size:min(24vh,100px); }
+    .side { font-size:min(8vh,40px); min-width:0; }
     #rgt { text-align:center; }
     #stage { grid-column:2; grid-row:2; padding-right:12px; }
     #mapwrap { margin:4px 0 0; }
@@ -173,7 +173,7 @@
     map.getPane('roadLabelPane').style.zIndex = 660;
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
-  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false;
+  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false, lastRoadFetch = 0;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -214,9 +214,9 @@
   var retryAt = 0, retryDelay = 8000;
   function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
   function drawMajor(els) {
-    roadLayer.clearLayers();
     var counts = { secondary:0, primary:0, trunk:0, motorway:0 };
     var labelCandidates = {};
+    var nextRoadLayer = L.layerGroup();
     // Slightly slimmer strokes keep the road network visible without hiding map detail.
     var styles = [
       ['secondary', '#20b65a', 1.9],
@@ -231,7 +231,7 @@
         var points = w.geometry.map(function (p) { return [p.lat, p.lon]; });
         var line = L.polyline(points,
           { pane:'roadPane', color:st[1], weight:st[2], opacity:0.94,
-            lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
+            lineCap:'round', lineJoin:'round', interactive:false }).addTo(nextRoadLayer);
 
         // Keep only the longest segment for each named road, avoiding repeated labels
         // where OpenStreetMap splits one road into many short ways.
@@ -258,16 +258,24 @@
         pane:'roadLabelPane', opacity:1, interactive:false
       });
     });
-    return counts.secondary + counts.primary + counts.trunk + counts.motorway;
+    var total = counts.secondary + counts.primary + counts.trunk + counts.motorway;
+    if (total) {
+      roadLayer.clearLayers();
+      nextRoadLayer.eachLayer(function (layer) { layer.addTo(roadLayer); });
+    }
+    return total;
   }
   function maybeFetchGaps(lat, lon) {
-    if (!map || gapBusy || Date.now() < retryAt) return;
-    if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 200) return;
+    var now = Date.now();
+    if (!map || gapBusy || now < retryAt) return;
+    if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 600 && now - lastRoadFetch < 45000) return;
+    if (now - lastRoadFetch < 20000) return;
     gapBusy = true;
+    lastRoadFetch = now;
     setRoadStatus('loading coloured roads');
     var at = lat + ',' + lon;
     var majorQuery = '[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|secondary)$"](around:1800,' + at + ');out geom;';
-    var allRoadQuery = '[out:json][timeout:25];way["highway"](around:700,' + at + ');out geom;';
+    var allRoadQuery = '[out:json][timeout:25];way["highway"](around:1200,' + at + ');out geom;';
 
     // Fetch and draw the coloured roads first. Junction detection is deliberately
     // separate so a slow secondary request cannot hold up the map colours.
@@ -291,8 +299,7 @@
         // Keep the coloured roads visible even if junction data is unavailable.
       });
     }).catch(function (e) {
-      roadLayer.clearLayers();
-      setRoadStatus('road data failed · ' + (e && e.message ? e.message : 'network/CORS error'));
+      setRoadStatus('road refresh failed · keeping last map');
       roadDataReady = false;
       junctionDataReady = false;
       updateGpsStatus(true);
@@ -450,9 +457,20 @@
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     $('speed').textContent = Math.round(kmh) + ' km/h';
-    moving = c.speed != null && c.speed >= 2 && c.heading != null && !isNaN(c.heading);
-    if (moving) { gpsFresh = Date.now(); setHeading(c.heading, 'gps'); updateAhead(c.latitude, c.longitude, c.heading); }
-    else clearAhead();
+    moving = c.speed != null && c.speed >= 1.2;
+    var travelHeading = null;
+    if (moving && c.heading != null && !isNaN(c.heading)) {
+      gpsFresh = Date.now();
+      setHeading(c.heading, 'gps');
+      travelHeading = norm(c.heading);
+    } else if (heading != null) {
+      // The phone compass is a fallback while moving and also keeps the
+      // upcoming-road panel available when stopped at lights.
+      travelHeading = heading;
+    }
+    if (travelHeading != null) updateAhead(c.latitude, c.longitude, travelHeading);
+    // If heading temporarily drops out, retain the last valid road panel
+    // rather than clearing it on a single noisy GPS update.
     if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
@@ -519,18 +537,18 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     for (var d = Math.floor((hd - half) / 5) * 5; d <= hd + half; d += 5) {
       var n = norm(d), x = cx + (d - hd) * PX, cardinal = LABELS[n];
-      var len = cardinal ? 28 : (n % 15 === 0 ? 18 : 10);
+      var len = cardinal ? 20 : (n % 15 === 0 ? 13 : 7);
       ctx.strokeStyle = cardinal ? (n === 0 ? '#ff5a4d' : '#ffffff') : '#8a96a2';
       ctx.lineWidth = cardinal ? 3 : 2;
       ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - 4 - len); ctx.stroke();
       if (cardinal) {
         ctx.fillStyle = n === 0 ? '#ff5a4d' : '#ffffff';
-        ctx.font = '800 ' + Math.min(48, h - 38) + 'px "Helvetica Neue",Arial,sans-serif';
-        ctx.fillText(cardinal, x, h - 38);
+        ctx.font = '800 ' + Math.max(18, Math.min(32, h - 22)) + 'px "Helvetica Neue",Arial,sans-serif';
+        ctx.fillText(cardinal, x, h - 25);
       }
     }
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(cx - 11, 0); ctx.lineTo(cx + 11, 0); ctx.lineTo(cx, 17); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - 9, 0); ctx.lineTo(cx + 9, 0); ctx.lineTo(cx, 12); ctx.fill();
 
     if (shown != null) {
       var names = ['N', 'E', 'S', 'W'], i = Math.round(shown / 90) % 4;
