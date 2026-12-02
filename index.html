@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Heading</title>
+<title>Heading · v6</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -121,7 +121,7 @@
     </div>
   </div>
 </div>
-<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false">Voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
+<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Voice announcements. iPhone may not resume audio playing in another app after speech.">Voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
 
 <div id="start">
   <p>Needs location and motion access to show your heading, map and street.</p>
@@ -131,8 +131,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
 (function () {
+  // Heading v6: GPS road-change confirmation and stale-response protection.
   var heading = null, shown = null, gpsFresh = 0, moving = false;
   var lastLook = { t: 0, lat: null, lon: null };
+  // Confirm road changes across multiple good GPS fixes to resist parallel-road drift.
+  var lookupSeq = 0, lastGpsAccuracy = 999, pendingRoad = '', pendingRoadCount = 0, pendingRoadAt = 0;
   var cv = document.getElementById('compass'), ctx = cv.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
   function norm(d) { return ((d % 360) + 360) % 360; }
@@ -147,7 +150,7 @@
     if (!el) return;
     var ready = gpsFix && baseTilesReady && roadDataReady && junctionDataReady;
     el.className = ready ? 'ready' : error ? 'error' : gpsFix ? 'loading' : 'waiting';
-    el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable' : gpsFix ? 'GPS active · loading map data' : 'Waiting for GPS fix';
+    el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading map data' : 'Waiting for GPS fix';
     el.setAttribute('aria-label', el.title);
   }
   if (window.L) {
@@ -431,6 +434,7 @@
     window.addEventListener('deviceorientation', onOrient, true);
     if (navigator.geolocation) {
       navigator.geolocation.watchPosition(onPos, function (err) {
+        gpsFix = false;
         $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
         updateGpsStatus(true);
       }, { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
@@ -456,6 +460,7 @@
     gpsFix = true;
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
+    lastGpsAccuracy = c.accuracy == null ? 999 : c.accuracy;
     $('speed').textContent = Math.round(kmh) + ' km/h';
     moving = c.speed != null && c.speed >= 1.2;
     var travelHeading = null;
@@ -474,7 +479,7 @@
     if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
-    if (now - lastLook.t > 4000 && (moved > 25 || lastLook.lat == null || now - lastLook.t > 20000)) {
+    if (lastGpsAccuracy <= 45 && now - lastLook.t > 5000 && (moved > 35 || lastLook.lat == null || now - lastLook.t > 25000)) {
       lastLook = { t:now, lat:c.latitude, lon:c.longitude };
       lookup(c.latitude, c.longitude);
     }
@@ -512,14 +517,36 @@
   }
 
   function lookup(lat, lon) {
-    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=' + lat + '&lon=' + lon;
+    // Ignore stale responses: a slow earlier request must not overwrite a newer fix.
+    var requestId = ++lookupSeq;
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=' + lat + '&lon=' + lon;
     fetch(url, { headers: { 'Accept-Language':'en-AU' } })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error('Road lookup failed'); return r.json(); })
       .then(function (j) {
+        if (requestId !== lookupSeq || lastGpsAccuracy > 45) return;
         var a = j.address || {};
         var road = a.road || a.pedestrian || a.footway || a.path || a.cycleway;
-        $('street').textContent = road || 'Off road';
-        announce(road);
+        if (!road) return;
+        var now = Date.now();
+        if (!lastRoad) {
+          // First reliable fix: show immediately so the display is useful at startup.
+          lastRoad = road; pendingRoad = ''; pendingRoadCount = 0;
+        } else if (road.toLowerCase() === lastRoad.toLowerCase()) {
+          pendingRoad = ''; pendingRoadCount = 0; pendingRoadAt = 0;
+        } else {
+          // Require two matching observations, separated in time, before switching roads.
+          if (pendingRoad.toLowerCase() === road.toLowerCase() && now - pendingRoadAt >= 2500) {
+            pendingRoadCount++;
+          } else {
+            pendingRoad = road; pendingRoadCount = 1;
+          }
+          pendingRoadAt = now;
+          if (pendingRoadCount < 2) return;
+          lastRoad = road; pendingRoad = ''; pendingRoadCount = 0;
+          aheadSaid = '';
+        }
+        $('street').textContent = lastRoad;
+        announce(lastRoad);
       })
       .catch(function () {});
   }
