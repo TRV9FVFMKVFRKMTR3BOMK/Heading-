@@ -32,6 +32,10 @@
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
   #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.1); }
+  #ahead { display:none; position:absolute; left:8px; bottom:32px; max-width:calc(100% - 16px); z-index:4;
+    background:#fff; color:#000; border:3px solid #000; border-radius:10px; padding:8px 14px;
+    font:800 26px "Helvetica Neue",Arial,sans-serif; }
+  #ahead.at { background:#e63946; color:#fff; }
   #credit { position:absolute; left:6px; bottom:4px; font-size:11px; background:rgba(255,255,255,.85);
     color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
   #main { flex:none; padding:10px 12px 4px; }
@@ -76,6 +80,7 @@
       <button class="mb" id="zin" aria-label="Zoom in">+</button>
       <button class="mb" id="zout" aria-label="Zoom out">−</button>
     </div>
+    <div id="ahead"></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main"><div id="sign"><div id="street">Waiting for GPS</div></div></div>
@@ -110,7 +115,7 @@
   } else {
     $('credit').textContent = 'Map failed to load';
   }
-  var gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false;
+  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -131,12 +136,13 @@
     if (!map || gapBusy) return;
     if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 200) return;
     gapBusy = true;
-    getOverpass('[out:json][timeout:15];way["highway"](around:500,' + lat + ',' + lon + ');out geom;', 0)
+    getOverpass('[out:json][timeout:15];way["highway"](around:700,' + lat + ',' + lon + ');out geom;', 0)
       .then(function (j) { gapCenter = [lat, lon]; drawGaps(j.elements || []); })
       .catch(function () {})
       .then(function () { gapBusy = false; });
   }
   function drawGaps(els) {
+    junctions = buildJunctions(els);
     var main = {}, pts = [];
     els.forEach(function (w) {
       if (!w.geometry || !w.nodes || !isMain(w)) return;
@@ -160,10 +166,80 @@
       if (pts.some(function (p) { return dist(p[0], p[1], m.lat, m.lon) < 20; })) return;
       pts.push([m.lat, m.lon]);
     });
-    gapLayer.clearLayers();
+    roadLayer.clearLayers(); gapLayer.clearLayers();
+    var ROADS = [
+      ['secondary', '#1fa85a', 5],
+      ['primary', '#ff8c00', 6],
+      ['trunk', '#e63946', 7],
+      ['motorway', '#e63946', 7]
+    ];
+    ROADS.forEach(function (st) {
+      els.forEach(function (w) {
+        if (!w.geometry || !w.tags || w.tags.highway !== st[0]) return;
+        L.polyline(w.geometry.map(function (p) { return [p.lat, p.lon]; }),
+          { color:st[1], weight:st[2], opacity:0.6, lineCap:'round', lineJoin:'round', interactive:false }).addTo(roadLayer);
+      });
+    });
     pts.forEach(function (p) {
       L.circleMarker(p, { radius:10, color:'#000', weight:3, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
     });
+  }
+  var junctions = [], aheadMarker = null, aheadSaid = '';
+  var CARRD = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)$/;
+  var MAJOR = /^(trunk|primary|secondary)$/;
+  function buildJunctions(els) {
+    var nodes = {}, out = [];
+    els.forEach(function (w) {
+      var t = w.tags;
+      if (!w.geometry || !w.nodes || !t || !CARRD.test(t.highway || '')) return;
+      var name = t.name || t.ref;
+      if (!name) return;
+      for (var i = 0; i < w.nodes.length; i++) {
+        var n = nodes[w.nodes[i]] || (nodes[w.nodes[i]] = { lat:w.geometry[i].lat, lon:w.geometry[i].lon, ways:[] });
+        n.ways.push({ name:name, major:MAJOR.test(t.highway) });
+      }
+    });
+    Object.keys(nodes).forEach(function (id) {
+      var n = nodes[id], names = [], major = [];
+      n.ways.forEach(function (x) {
+        if (names.indexOf(x.name) < 0) names.push(x.name);
+        if (x.major && major.indexOf(x.name) < 0) major.push(x.name);
+      });
+      if (names.length > 1 && major.length) out.push({ lat:n.lat, lon:n.lon, names:names, major:major });
+    });
+    return out;
+  }
+  function clearAhead() {
+    $('ahead').style.display = 'none'; aheadSaid = '';
+    if (aheadMarker && map) map.removeLayer(aheadMarker);
+  }
+  function updateAhead(lat, lon, hd) {
+    var cur = (lastRoad || '').toLowerCase(), best = null, bestD = 1e9;
+    for (var pass = 0; pass < 2 && !best; pass++) {
+      junctions.forEach(function (j) {
+        var d = dist(lat, lon, j.lat, j.lon);
+        if (d > 600 || d >= bestD) return;
+        var ang = Math.abs(diff(brg({ lat:lat, lon:lon }, j), hd));
+        if (d > 25 && ang > (pass ? 20 : 35)) return;
+        var onCur = j.names.some(function (n) { return n.toLowerCase() === cur; });
+        if (pass === 0 && !onCur) return;
+        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur; })[0];
+        if (!target) return;
+        best = { j:j, name:target, d:d }; bestD = d;
+      });
+    }
+    if (!best || best.d > 450) { clearAhead(); return; }
+    var at = best.d < 35, el = $('ahead');
+    var m = best.d >= 100 ? Math.round(best.d / 10) * 10 : Math.round(best.d / 5) * 5;
+    el.textContent = at ? 'At ' + best.name : best.name + '  ' + m + ' m';
+    el.className = at ? 'at' : '';
+    el.style.display = 'block';
+    if (map) {
+      if (!aheadMarker) aheadMarker = L.circleMarker([best.j.lat, best.j.lon], { radius:16, color:'#e63946', weight:5, fill:false, interactive:false });
+      aheadMarker.setLatLng([best.j.lat, best.j.lon]);
+      if (!map.hasLayer(aheadMarker)) aheadMarker.addTo(map);
+    }
+    if (voiceOn && best.d < 350 && aheadSaid !== best.name) { aheadSaid = best.name; say(best.name + ' ahead'); }
   }
   function setZoom(z) { zoom = Math.max(13, Math.min(20, z)); if (map) map.setView(map.getCenter(), zoom, { animate:false }); }
   $('zin').addEventListener('click', function () { setZoom(zoom + 1); });
@@ -213,7 +289,8 @@
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     $('speed').textContent = Math.round(kmh) + ' km/h';
     moving = c.speed != null && c.speed >= 2 && c.heading != null && !isNaN(c.heading);
-    if (moving) { gpsFresh = Date.now(); setHeading(c.heading, 'gps'); }
+    if (moving) { gpsFresh = Date.now(); setHeading(c.heading, 'gps'); updateAhead(c.latitude, c.longitude, c.heading); }
+    else clearAhead();
     if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
