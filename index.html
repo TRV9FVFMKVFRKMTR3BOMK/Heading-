@@ -20,17 +20,19 @@
   .side { font-size:52px; font-weight:800; color:var(--dim); min-width:2.2em; }
   #rgt { text-align:right; }
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
-  #mapwrap { flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
-    border-radius:10px; border:3px solid #333; background:#222; }
-  #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#222; transform-origin:50% 50%; }
+  #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
+    border-radius:10px; border:3px solid #333; background:#f2f2f2; }
+  #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
   #me { position:absolute; left:50%; top:50%; width:0; height:0; z-index:3; pointer-events:none;
     border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:42px solid #ff3b30;
     transform-origin:16px 21px; transform:translate(-16px,-21px);
     filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #000); }
-  #mapbtns { position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:8px; z-index:4; align-items:flex-end; }
+  #mapbtns { transform:translateZ(0); position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:8px; z-index:4; align-items:flex-end; }
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
+  #legend { position:absolute; left:8px; top:8px; z-index:4; background:rgba(255,255,255,.92); color:#000; font:700 15px "Helvetica Neue",Arial,sans-serif; padding:5px 10px; border-radius:8px; border:2px solid #000; }
+  #legend i { display:inline-block; width:14px; height:14px; border-radius:50%; background:#ffd400; border:3px solid #000; vertical-align:-3px; margin-right:4px; box-sizing:border-box; }
   #credit { position:absolute; left:6px; bottom:4px; font-size:11px; background:rgba(255,255,255,.85);
     color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
   #main { flex:none; padding:10px 12px 4px; }
@@ -65,17 +67,18 @@
 </head>
 <body>
 <canvas id="compass"></canvas>
-<div id="readout"><div class="side" id="lft">&#9664;&#xFE0E; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9654;&#xFE0E;</div></div>
+<div id="readout"><div class="side" id="lft">&#9666; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9656;</div></div>
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
     <div id="me"></div>
     <div id="mapbtns">
-      <button class="mb" id="orient">North up</button>
+      <button class="mb" id="orient">Map: North up</button>
       <button class="mb" id="zin" aria-label="Zoom in">+</button>
       <button class="mb" id="zout" aria-label="Zoom out">−</button>
     </div>
-    <div id="credit">© OpenStreetMap contributors</div>
+    <div id="legend"><i></i> Median gap</div>
+    <div id="credit">© OpenStreetMap contributors © CARTO</div>
   </div>
   <div id="main"><div id="sign"><div id="street">Waiting for GPS</div></div></div>
 </div>
@@ -102,18 +105,73 @@
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:false, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19 }).addTo(map);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { subdomains:'abcd', maxZoom:20 }).addTo(map);
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
   } else {
     $('credit').textContent = 'Map failed to load';
   }
-  function setZoom(z) { zoom = Math.max(13, Math.min(19, z)); if (map) map.setView(map.getCenter(), zoom, { animate:false }); }
+  var gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, gapBusy = false;
+  var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
+  function isMain(w) {
+    var t = w.tags || {};
+    return (t.oneway === 'yes' || t.oneway === '-1') && ARTERIAL.test(t.highway || '') && t.junction !== 'roundabout';
+  }
+  function brg(a, b) {
+    var r = Math.PI / 180, y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
+    var x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r);
+    return norm(Math.atan2(y, x) / r);
+  }
+  function getOverpass(q, i) {
+    return fetch(OVP[i] + '?data=' + encodeURIComponent(q))
+      .then(function (r) { if (!r.ok) throw new Error('bad'); return r.json(); })
+      .catch(function (e) { if (i + 1 < OVP.length) return getOverpass(q, i + 1); throw e; });
+  }
+  function maybeFetchGaps(lat, lon) {
+    if (!map || gapBusy) return;
+    if (gapCenter && dist(gapCenter[0], gapCenter[1], lat, lon) < 200) return;
+    gapBusy = true;
+    getOverpass('[out:json][timeout:15];way["highway"](around:500,' + lat + ',' + lon + ');out geom;', 0)
+      .then(function (j) { gapCenter = [lat, lon]; drawGaps(j.elements || []); })
+      .catch(function () {})
+      .then(function () { gapBusy = false; });
+  }
+  function drawGaps(els) {
+    var main = {}, pts = [];
+    els.forEach(function (w) {
+      if (!w.geometry || !w.nodes || !isMain(w)) return;
+      var g = w.geometry, rev = w.tags.oneway === '-1';
+      for (var i = 0; i < g.length; i++) {
+        var b = i < g.length - 1 ? brg(g[i], g[i + 1]) : brg(g[i - 1], g[i]);
+        if (rev) b = norm(b + 180);
+        (main[w.nodes[i]] = main[w.nodes[i]] || []).push(b);
+      }
+    });
+    els.forEach(function (w) {
+      if (!w.geometry || !w.nodes || isMain(w) || w.tags.junction === 'roundabout') return;
+      var g = w.geometry, len = 0, i;
+      for (i = 1; i < g.length; i++) len += dist(g[i - 1].lat, g[i - 1].lon, g[i].lat, g[i].lon);
+      if (len > 70) return;
+      var A = main[w.nodes[0]], B = main[w.nodes[w.nodes.length - 1]];
+      if (!A || !B) return;
+      var opp = A.some(function (x) { return B.some(function (y) { return Math.abs(diff(x, y)) > 135; }); });
+      if (!opp) return;
+      var m = g[Math.floor(g.length / 2)];
+      if (pts.some(function (p) { return dist(p[0], p[1], m.lat, m.lon) < 20; })) return;
+      pts.push([m.lat, m.lon]);
+    });
+    gapLayer.clearLayers();
+    pts.forEach(function (p) {
+      L.circleMarker(p, { radius:10, color:'#000', weight:3, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
+    });
+  }
+  function setZoom(z) { zoom = Math.max(13, Math.min(20, z)); if (map) map.setView(map.getCenter(), zoom, { animate:false }); }
   $('zin').addEventListener('click', function () { setZoom(zoom + 1); });
   $('zout').addEventListener('click', function () { setZoom(zoom - 1); });
   $('orient').addEventListener('click', function () {
-    headingUp = !headingUp; this.textContent = headingUp ? 'Heading up' : 'North up';
+    headingUp = !headingUp; this.textContent = headingUp ? 'Map: Heading up' : 'Map: North up';
   });
 
   function setHeading(h, source) {
@@ -140,6 +198,7 @@
   }
   $('go').addEventListener('click', function () {
     $('start').style.display = 'none';
+    if (hasTTS) { var u0 = new SpeechSynthesisUtterance(' '); u0.volume = 0; speechSynthesis.speak(u0); }
     if (typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission().catch(function () {}).then(startSensors);
@@ -157,7 +216,7 @@
     $('speed').textContent = Math.round(kmh) + ' km/h';
     moving = c.speed != null && c.speed >= 2 && c.heading != null && !isNaN(c.heading);
     if (moving) { gpsFresh = Date.now(); setHeading(c.heading, 'gps'); }
-    if (map) map.setView([c.latitude, c.longitude], zoom, { animate:false });
+    if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
     if (now - lastLook.t > 4000 && (moved > 25 || lastLook.lat == null || now - lastLook.t > 20000)) {
@@ -166,20 +225,37 @@
     }
   }
 
-  var voiceOn = false, lastSpoken = '';
+  var voiceOn = false, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
+  function pickVoice() {
+    if (!hasTTS) return;
+    var v = speechSynthesis.getVoices();
+    voiceObj = v.filter(function (x) { return x.lang === 'en-AU' || x.lang === 'en_AU'; })[0] ||
+               v.filter(function (x) { return /^en/.test(x.lang); })[0] || null;
+  }
+  if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text) {
+    if (!hasTTS) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-AU'; if (voiceObj) u.voice = voiceObj; u.volume = 1; u.rate = 1;
+    u.onerror = function (e) { if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') $('voice').textContent = 'Voice error'; };
+    var go = function () { speechSynthesis.resume(); speechSynthesis.speak(u); };
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 150); } else go();
+  }
   $('voice').addEventListener('click', function () {
+    if (!hasTTS) { this.textContent = 'No voice'; return; }
     voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
     this.textContent = voiceOn ? 'Voice on' : 'Voice off';
     lastSpoken = '';
-    if (voiceOn && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance('Voice on'));
+    if (voiceOn) { lastSpoken = lastRoad; say('Voice on' + (lastRoad ? '. ' + lastRoad : '')); }
   });
   function announce(road) {
-    if (!voiceOn || !road || road === lastSpoken || !('speechSynthesis' in window)) return;
+    if (road) lastRoad = road;
+    if (!voiceOn || !road || road === lastSpoken) return;
     lastSpoken = road;
-    var u = new SpeechSynthesisUtterance(road); u.lang = 'en-AU';
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    say(road);
   }
+
   function lookup(lat, lon) {
     var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=' + lat + '&lon=' + lon;
     fetch(url, { headers: { 'Accept-Language':'en-AU' } })
@@ -228,7 +304,7 @@
     var t = headingUp ? hd.toFixed(1) : 'n' + hd.toFixed(1);
     if (t !== lastT) {
       lastT = t;
-      $('map').style.transform = headingUp ? 'rotate(' + (-hd) + 'deg)' : 'none';
+      $('map').style.transform = 'rotate(' + (headingUp ? -hd : 0) + 'deg)';
       $('me').style.transform = 'translate(-16px,-21px) rotate(' + (headingUp ? 0 : hd) + 'deg)';
     }
     requestAnimationFrame(draw);
