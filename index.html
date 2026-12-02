@@ -22,7 +22,7 @@
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
     border-radius:10px; border:3px solid #333; background:#222; }
-  #map { position:absolute; width:180%; height:180%; left:-40%; top:-40%; background:#222; transform-origin:50% 50%; }
+  #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#222; transform-origin:50% 50%; }
   #me { position:absolute; left:50%; top:50%; width:0; height:0; z-index:3; pointer-events:none;
     border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:42px solid #ff3b30;
     transform-origin:16px 21px; transform:translate(-16px,-21px);
@@ -65,7 +65,7 @@
 </head>
 <body>
 <canvas id="compass"></canvas>
-<div id="readout"><div class="side" id="lft">◀ <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> ▶</div></div>
+<div id="readout"><div class="side" id="lft">&#9664;&#xFE0E; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9654;&#xFE0E;</div></div>
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
@@ -194,13 +194,14 @@
   }
 
   // Compass strip + map rotation
-  var PX = 7, LABELS = { 0:'N', 90:'E', 180:'S', 270:'W' };
+  var PX = 3, LABELS = { 0:'N', 90:'E', 180:'S', 270:'W' };
   function draw() {
     var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     if (heading != null) shown = shown == null ? heading : norm(shown + diff(heading, shown) * 0.2);
+    PX = w / 130;
     var hd = shown == null ? 0 : shown, cx = w / 2, half = w / 2 / PX + 10;
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     for (var d = Math.floor((hd - half) / 5) * 5; d <= hd + half; d += 5) {
