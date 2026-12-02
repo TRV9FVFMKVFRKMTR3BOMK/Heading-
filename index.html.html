@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06090d">
+<title>Heading</title>
+<style>
+  :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --red:#ff5a4d; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
+  #compass { width:100%; height:112px; display:block; flex:none; }
+  #readout { display:flex; align-items:center; justify-content:space-between; padding:6px 18px 0; flex:none; }
+  #mid { display:flex; flex-direction:column; align-items:center; }
+  .side { font-size:60px; font-weight:800; color:var(--dim); min-width:2.2em; }
+  #rgt { text-align:right; }
+  #dir { font-size:128px; font-weight:800; line-height:1; }
+  #deg { font-size:44px; font-weight:600; color:var(--dim); font-variant-numeric:tabular-nums; }
+  #main { flex:1; display:flex; align-items:center; justify-content:center; padding:16px; }
+  #sign { width:100%; background:var(--sign); border:4px solid var(--ink); border-radius:10px;
+    padding:32px 16px; text-align:center; }
+  #street { font-size:clamp(44px,14vw,96px); font-weight:800; line-height:1.05; overflow-wrap:anywhere; }
+  #meta { display:flex; justify-content:space-between; padding:0 20px 14px; color:var(--dim);
+    font-size:24px; font-weight:600; flex:none; font-variant-numeric:tabular-nums; align-items:center; }
+  #voice { font:inherit; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:6px 14px; }
+  #voice[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  @media (orientation:landscape) {
+    body { display:grid; grid-template-columns:36% 1fr; grid-template-rows:auto 1fr auto; }
+    #compass { grid-column:1/3; height:84px; }
+    #readout { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; align-content:center; justify-items:center; padding:0 8px; }
+    #mid { grid-column:1/3; }
+    .side { font-size:min(12vh,52px); min-width:0; }
+    #rgt { text-align:center; }
+    #dir { font-size:min(34vh,160px); }
+    #deg { font-size:min(10vh,48px); }
+    #main { grid-column:2; grid-row:2; padding:8px 20px 8px 0; }
+    #sign { padding:3vh 16px; }
+    #street { font-size:clamp(36px,16vh,92px); }
+    #meta { grid-column:1/3; grid-row:3; padding:0 20px 8px; }
+  }
+  #start { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; z-index:5; }
+  #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
+  #start button { font:inherit; font-size:24px; font-weight:700; padding:18px 40px; border-radius:12px;
+    border:0; background:var(--ink); color:var(--bg); }
+  #start button:focus-visible { outline:4px solid var(--sign); outline-offset:3px; }
+</style>
+</head>
+<body>
+<canvas id="compass"></canvas>
+<div id="readout"><div class="side" id="lft">◀ <span id="lc">–</span></div><div id="mid"><span id="dir">–</span><span id="deg"></span></div><div class="side" id="rgt"><span id="rc">–</span> ▶</div></div>
+<div id="main"><div id="sign"><div id="street">Waiting for GPS</div></div></div>
+<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false">Voice off</button><span id="src">no heading</span></div>
+
+<div id="start">
+  <p>Needs location and motion access to show your heading and street.</p>
+  <button id="go">Start</button>
+</div>
+
+<script>
+(function () {
+  var heading = null, shown = null, gpsFresh = 0, moving = false;
+  var lastLook = { t: 0, lat: null, lon: null };
+  var cv = document.getElementById('compass'), ctx = cv.getContext('2d');
+  var $ = function (id) { return document.getElementById(id); };
+
+  function norm(d) { return ((d % 360) + 360) % 360; }
+  function diff(a, b) { return ((a - b + 540) % 360) - 180; }
+
+  function setHeading(h, source) {
+    if (h == null || isNaN(h)) return;
+    if (source === 'compass' && moving && Date.now() - gpsFresh < 4000) return;
+    $('src').textContent = source === 'gps' ? 'GPS heading' : 'compass';
+    heading = norm(h);
+  }
+
+  // Compass sensor (iOS + Android)
+  function onOrient(e) {
+    var h = null;
+    if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+    else if (e.alpha != null && (e.absolute || e.type === 'deviceorientationabsolute')) h = 360 - e.alpha;
+    if (h != null) setHeading(h, 'compass');
+  }
+
+  function startSensors() {
+    window.addEventListener('deviceorientationabsolute', onOrient, true);
+    window.addEventListener('deviceorientation', onOrient, true);
+    if (navigator.geolocation) {
+      navigator.geolocation.watchPosition(onPos, function (err) {
+        $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
+      }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+    }
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+  }
+
+  $('go').addEventListener('click', function () {
+    $('start').style.display = 'none';
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().catch(function () {}).then(startSensors);
+    } else startSensors();
+  });
+
+  function dist(la1, lo1, la2, lo2) {
+    var R = 6371000, r = Math.PI / 180;
+    var a = Math.sin((la2 - la1) * r / 2) ** 2 +
+      Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function onPos(p) {
+    var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
+    $('speed').textContent = Math.round(kmh) + ' km/h';
+    moving = c.speed != null && c.speed >= 2 && c.heading != null && !isNaN(c.heading);
+    if (moving) { gpsFresh = Date.now(); setHeading(c.heading, 'gps'); }
+    var now = Date.now();
+    var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
+    if (now - lastLook.t > 4000 && (moved > 25 || lastLook.lat == null || now - lastLook.t > 20000)) {
+      lastLook = { t: now, lat: c.latitude, lon: c.longitude };
+      lookup(c.latitude, c.longitude);
+    }
+  }
+
+  var voiceOn = false, lastSpoken = '';
+  $('voice').addEventListener('click', function () {
+    voiceOn = !voiceOn;
+    this.setAttribute('aria-pressed', voiceOn);
+    this.textContent = voiceOn ? 'Voice on' : 'Voice off';
+    lastSpoken = '';
+    if (voiceOn && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance('Voice on'));
+  });
+  function announce(road) {
+    if (!voiceOn || !road || road === lastSpoken || !('speechSynthesis' in window)) return;
+    lastSpoken = road;
+    var u = new SpeechSynthesisUtterance(road); u.lang = 'en-AU';
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+
+  function lookup(lat, lon) {
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=' +
+      lat + '&lon=' + lon;
+    fetch(url, { headers: { 'Accept-Language': 'en-AU' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var a = j.address || {};
+        var road = a.road || a.pedestrian || a.footway || a.path || a.cycleway;
+        $('street').textContent = road || 'Off road';
+        announce(road);
+      })
+      .catch(function () {});
+  }
+
+  // Compass strip
+  var PX = 7, LABELS = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+  function draw() {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (heading != null) {
+      shown = shown == null ? heading : norm(shown + diff(heading, shown) * 0.2);
+    }
+    var hd = shown == null ? 0 : shown, cx = w / 2, half = w / 2 / PX + 10;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (var d = Math.floor((hd - half) / 5) * 5; d <= hd + half; d += 5) {
+      var n = norm(d), x = cx + (d - hd) * PX, cardinal = LABELS[n];
+      var len = cardinal ? 30 : (n % 15 === 0 ? 20 : 11);
+      ctx.strokeStyle = cardinal ? (n === 0 ? '#ff5a4d' : '#ffffff') : '#8a96a2';
+      ctx.lineWidth = cardinal ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - 4 - len); ctx.stroke();
+      if (cardinal) {
+        ctx.fillStyle = n === 0 ? '#ff5a4d' : '#ffffff';
+        ctx.font = '800 ' + Math.min(52, h - 40) + 'px "Helvetica Neue",Arial,sans-serif';
+        ctx.fillText(cardinal, x, h - 40);
+      }
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(cx - 11, 0); ctx.lineTo(cx + 11, 0); ctx.lineTo(cx, 17); ctx.fill();
+
+    if (shown != null) {
+      var names = ['N', 'E', 'S', 'W'];
+      var i = Math.round(shown / 90) % 4;
+      $('dir').textContent = names[i];
+      $('lc').textContent = names[(i + 3) % 4];
+      $('rc').textContent = names[(i + 1) % 4];
+      $('deg').textContent = String(Math.round(shown) % 360).padStart(3, '0') + '°';
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
