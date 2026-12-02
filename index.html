@@ -135,8 +135,17 @@
   }
   function getOverpass(q, i) {
     if (i >= OVP.length) return Promise.reject(new Error('All road-data servers failed'));
-    // Try each public Overpass instance in turn; some are intermittently busy.
-    return fetch(OVP[i] + '?data=' + encodeURIComponent(q), { method:'GET', cache:'no-store' })
+    // Give each public server a firm deadline. Without this, a stalled fetch can
+    // leave the map saying "loading roads" forever and prevent retries.
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timedOut = false;
+    var timer = setTimeout(function () {
+      timedOut = true;
+      if (controller) controller.abort();
+    }, 12000);
+    var options = { method:'GET', cache:'no-store' };
+    if (controller) options.signal = controller.signal;
+    return fetch(OVP[i] + '?data=' + encodeURIComponent(q), options)
       .then(function (r) {
         if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
         return r.json();
@@ -145,7 +154,11 @@
         if (!j || !Array.isArray(j.elements)) throw new Error('Invalid Overpass response');
         return j;
       })
-      .catch(function () { return getOverpass(q, i + 1); });
+      .catch(function () {
+        if (i + 1 < OVP.length) return getOverpass(q, i + 1);
+        throw new Error(timedOut ? 'Road-data request timed out' : 'All road-data servers failed');
+      })
+      .then(function (j) { clearTimeout(timer); return j; }, function (e) { clearTimeout(timer); throw e; });
   }
   var retryAt = 0, retryDelay = 8000;
   function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
@@ -171,8 +184,14 @@
     var allRoadQuery = '[out:json][timeout:25];way["highway"](around:700,' + at + ');out geom;';
     var p1 = getOverpass(majorQuery, 0).then(function (j) {
       var count = drawMajor(j.elements || []);
+      if (count) setRoadStatus('coloured roads loaded');
+      else setRoadStatus('no major roads found nearby');
       return { ok:true, count:count };
-    }).catch(function () { roadLayer.clearLayers(); return { ok:false, count:0 }; });
+    }).catch(function () {
+      roadLayer.clearLayers();
+      setRoadStatus('road data unavailable · retrying');
+      return { ok:false, count:0 };
+    });
     var p2 = getOverpass(allRoadQuery, 0)
       .then(function (j) { drawGaps(j.elements || []); return true; })
       .catch(function () { return false; });
