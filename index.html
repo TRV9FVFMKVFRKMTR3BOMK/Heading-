@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Heading · v8</title>
+<title>Heading · v9</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -484,7 +484,7 @@
         gpsFix = false;
         $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
         updateGpsStatus(true);
-      }, { enableHighAccuracy:true, maximumAge:1000, timeout:20000 });
+      }, { enableHighAccuracy:true, maximumAge:0, timeout:20000 });
     }
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
   }
@@ -520,10 +520,13 @@
       // upcoming-road panel available when stopped at lights.
       travelHeading = heading;
     }
-    if (travelHeading != null && lastGpsAccuracy <= 60) updateAhead(c.latitude, c.longitude, travelHeading);
+    var okTs = p.timestamp > 1e12 && Math.abs(Date.now() - p.timestamp) < 10000;
+    fix = { lat:c.latitude, lon:c.longitude, v:(c.speed != null && c.speed > 0 ? c.speed : 0),
+            h:(moving && c.heading != null && !isNaN(c.heading) ? c.heading : null),
+            ts:(okTs ? p.timestamp : Date.now()), acc:lastGpsAccuracy };
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
-    if (map) { map.setView([c.latitude, c.longitude], zoom, { animate:false }); maybeFetchGaps(c.latitude, c.longitude); }
+    if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
     if (lastGpsAccuracy <= 45 && now - lastLook.t > 5000 && (moved > 35 || lastLook.lat == null || now - lastLook.t > 25000)) {
@@ -600,7 +603,48 @@
 
   // Compass strip + map rotation
   var PX = 3, LABELS = { 0:'N', 90:'E', 180:'S', 270:'W' };
+  // ---- Smooth position: GPS only updates about once a second, and each fix is already a
+  // moment old. Predict where the car is now from the last fix (speed + direction), and glide
+  // the map towards that every frame so the arrow moves continuously instead of in steps.
+  var fix = null, disp = null, dispT = 0, aheadT = 0, stepT = 0, lastView = '';
+  function predicted(now) {
+    if (!fix) return null;
+    var dt = Math.min(2.5, Math.max(0, (now - fix.ts) / 1000)), d = fix.v * dt;
+    if (!(d > 0) || fix.h == null) return { lat:fix.lat, lon:fix.lon };
+    var r = Math.PI / 180;
+    return { lat:fix.lat + d * Math.cos(fix.h * r) / 111320,
+             lon:fix.lon + d * Math.sin(fix.h * r) / (111320 * Math.cos(fix.lat * r)) };
+  }
+  function stepMap() {
+    var now = Date.now();
+    if (now - stepT < 30) return;
+    stepT = now;
+    var t = predicted(now);
+    if (!t) return;
+    if (!disp || dist(disp.lat, disp.lon, t.lat, t.lon) > 80) disp = { lat:t.lat, lon:t.lon };
+    else {
+      var a = 1 - Math.exp(-Math.min(0.1, (now - dispT) / 1000) / 0.12);
+      disp.lat += (t.lat - disp.lat) * a; disp.lon += (t.lon - disp.lon) * a;
+    }
+    dispT = now;
+    if (map) {
+      var key = disp.lat.toFixed(6) + ',' + disp.lon.toFixed(6) + ',' + zoom;
+      if (key !== lastView) { lastView = key; map.setView([disp.lat, disp.lon], zoom, { animate:false }); }
+    }
+    if (now - aheadT > 250) {
+      aheadT = now;
+      var th = fix.h != null ? fix.h : heading;
+      if (th != null && fix.acc <= 60) updateAhead(disp.lat, disp.lon, norm(th));
+    }
+  }
+  if (map && window.ResizeObserver) {
+    // If the map box changes size (e.g. the road panel changes height), Leaflet must re-measure,
+    // otherwise the map centre drifts away from the arrow.
+    new ResizeObserver(function () { map.invalidateSize({ animate:false, pan:false }); lastView = ''; }).observe($('mapwrap'));
+  }
+
   function draw() {
+    stepMap();
     var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
