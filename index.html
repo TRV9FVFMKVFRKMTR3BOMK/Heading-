@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Heading · v9</title>
+<title>Heading · v14</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -13,20 +13,32 @@
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
   body { display:flex; flex-direction:column;
     padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
-  #compass { width:100%; height:62px; display:block; flex:none; }
+  #compass { width:100%; height:46px; display:block; flex:none; }
   #readout { display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:none; }
   #mid { display:flex; flex-direction:column; align-items:center; }
-  #dir { font-size:76px; font-weight:800; line-height:1; }
-  .side { font-size:40px; font-weight:800; color:var(--dim); min-width:2.2em; }
+  #dir { font-size:62px; font-weight:800; line-height:1; }
+  .side { font-size:34px; font-weight:800; color:var(--dim); min-width:2.2em; }
   #rgt { text-align:right; }
+  .tl { width:14px; height:30px; border-radius:7px; background:#111; border:2px solid #fff; box-sizing:border-box;
+        position:relative; transform:rotate(var(--rot, 0deg)); box-shadow:0 0 3px rgba(0,0,0,.6); }
+  .tl::before { content:''; position:absolute; left:50%; margin-left:-3px; top:3px; width:6px; height:6px; border-radius:50%;
+        background:#ff3b30; box-shadow:0 7px 0 #ffc400, 0 14px 0 #34c759; }
+  .cam { width:30px; height:30px; border-radius:50%; border:3px solid #fff; box-sizing:border-box; display:flex; align-items:center;
+         justify-content:center; font:800 13px "Helvetica Neue",Arial,sans-serif; color:#fff; box-shadow:0 0 4px rgba(0,0,0,.7);
+         transform:rotate(var(--rot, 0deg)); }
+  .cam.R { background:#d62839; } .cam.S { background:#ff9500; color:#000; } .cam.B { background:#7a3cff; } .cam.C { background:#444; }
+  #camalert { display:none; position:absolute; left:8px; top:8px; z-index:4; max-width:calc(100% - 200px); padding:6px 12px;
+              border:3px solid #fff; border-radius:10px; color:#fff; background:#d62839; line-height:1.1; box-shadow:0 0 6px rgba(0,0,0,.6); }
+  #camalert.S { background:#ff9500; color:#000; border-color:#000; } #camalert.B { background:#7a3cff; } #camalert.C { background:#444; }
+  #camalert b { display:block; font:800 16px "Helvetica Neue",Arial,sans-serif; }
+  #camalert span { display:block; font:800 32px "Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
     border-radius:10px; border:3px solid #333; background:#f2f2f2; }
   #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
-  #me { position:absolute; left:50%; top:50%; width:0; height:0; z-index:3; pointer-events:none;
-    border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:42px solid #ff3b30;
-    transform-origin:16px 21px; transform:translate(-16px,-21px);
-    filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 2px #000); }
+  #me { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; z-index:3; pointer-events:none;
+    transform-origin:50% 50%; transform:rotate(0deg); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+  #me svg { width:100%; height:100%; display:block; }
   #mapbtns { transform:translateZ(0); position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:8px; z-index:4; align-items:flex-end; }
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
@@ -60,7 +72,7 @@
     color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
   #meta { display:flex; justify-content:space-between; padding:0 20px 10px; color:var(--dim);
     font-size:22px; font-weight:600; flex:none; font-variant-numeric:tabular-nums; align-items:center; }
-  #voice { font:inherit; font-size:20px; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:4px 12px; }
+  #voice { font:inherit; font-size:17px; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:4px 12px; }
   #voice[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
   #gpsStatus { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:88px; color:var(--ink); font-size:20px; font-weight:700; }
   #gpsLight { width:13px; height:13px; border-radius:50%; background:#7b8490; box-shadow:0 0 0 2px rgba(255,255,255,.18); flex:none; }
@@ -70,7 +82,7 @@
   #gpsStatus.error #gpsLight { background:#e63946; box-shadow:0 0 8px rgba(230,57,70,.65); }
   @media (orientation:landscape) {
     body { display:grid; grid-template-columns:34% 1fr; grid-template-rows:auto 1fr auto; }
-    #compass { grid-column:1/3; height:54px; }
+    #compass { grid-column:1/3; height:42px; }
     #readout { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; align-content:center; justify-items:center; padding:0 8px; }
     #mid { grid-column:1/3; }
     #dir { font-size:min(24vh,100px); }
@@ -97,13 +109,15 @@
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
-    <div id="me"></div>
+    <div id="me"><svg viewBox="0 0 46 46"><path d="M23 3 L40 41 L23 32 L6 41 Z" fill="#1a73e8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></svg></div>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
       <button class="mb" id="zin" aria-label="Zoom in">+</button>
       <button class="mb" id="zout" aria-label="Zoom out">−</button>
     </div>
     <div id="ahead"></div>
+    <button class="mb" id="lbl" style="position:absolute;left:8px;bottom:34px;z-index:4;height:42px;min-width:0;font-size:15px;padding:0 12px">Labels: Large</button>
+    <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main">
@@ -121,10 +135,11 @@
     </div>
   </div>
 </div>
-<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Voice announcements. iPhone may not resume audio playing in another app after speech.">Voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
+<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed speed and red-light cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
 
 <div id="start">
   <p>Needs location and motion access to show your heading, map and street.</p>
+  <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Camera locations: Victorian Government road safety camera data (CC BY).</p>
   <button id="go">Start</button>
 </div>
 
@@ -157,10 +172,21 @@
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:false, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
-    var baseTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom:19, maxZoom:20 });
-    baseTiles.on('load', function () { baseTilesReady = true; updateGpsStatus(); });
-    baseTiles.on('tileerror', function () { updateGpsStatus(true); });
-    baseTiles.addTo(map);
+    // Large labels: ask for tiles one zoom level out and draw them twice the size. Roads stay in the
+    // same place but the street names are twice as big (and a little softer).
+    var bigLabels = true, baseTiles = null;
+    var makeTiles = function () {
+      var o = bigLabels ? { tileSize:512, zoomOffset:-1, maxNativeZoom:20, maxZoom:20 } : { maxNativeZoom:19, maxZoom:20 };
+      var t = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', o);
+      t.on('load', function () { baseTilesReady = true; updateGpsStatus(); });
+      t.on('tileerror', function () { updateGpsStatus(true); });
+      return t;
+    };
+    baseTiles = makeTiles(); baseTiles.addTo(map);
+    $('lbl').addEventListener('click', function () {
+      bigLabels = !bigLabels; this.textContent = bigLabels ? 'Labels: Large' : 'Labels: Normal';
+      map.removeLayer(baseTiles); baseTiles = makeTiles(); baseTiles.addTo(map);
+    });
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
@@ -176,7 +202,7 @@
     map.getPane('roadLabelPane').style.zIndex = 660;
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
-  var roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
+  var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -210,7 +236,20 @@
   }
   var retryAt = 0, retryDelay = 8000;
   function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
+  // Roads that appear in the map data but don't exist yet (e.g. under construction).
+  // They are not drawn, not used for intersections, and if the street lookup returns one
+  // it is shown as the real road instead. Add lower-case name prefixes to hide more.
+  var HIDE_ROADS = ['north east link'];
+  var HIDDEN_SHOWN_AS = 'Metropolitan Ring Road';
+  function hidden(n) {
+    n = (n || '').toLowerCase();
+    for (var i = 0; i < HIDE_ROADS.length; i++) if (n.indexOf(HIDE_ROADS[i]) === 0) return true;
+    return false;
+  }
+  function fixName(n) { return hidden(n) ? HIDDEN_SHOWN_AS : n; }
+
   function drawMajor(els) {
+    els = els.filter(function (w) { return !(w.tags && hidden(w.tags.name || w.tags.ref)); });
     var counts = { secondary:0, primary:0, trunk:0, motorway:0 };
     var labelCandidates = {};
     var nextRoadLayer = L.layerGroup();
@@ -280,6 +319,58 @@
       .catch(function () { delete localLoading[k]; return null; });
     return localLoading[k];
   }
+  // ---- Current road from the saved data: instant, no waiting on the street-name server.
+  // Finds the nearest major road within ~18 m that runs the same way as you're travelling.
+  var snapWays = [], snapName = '', snapAt = 0;
+  // Every major road within maxD metres, nearest first. ok = it runs the way you're heading.
+  function roadsNear(lat, lon, hd, maxD) {
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 111320, found = {};
+    for (var k = 0; k < snapWays.length; k++) {
+      var w = snapWays[k];
+      if (lat < w.b[0] || lat > w.b[1] || lon < w.b[2] || lon > w.b[3]) continue;
+      var g = w.g;
+      for (var i = 1; i < g.length; i++) {
+        var ax = (g[i - 1].lon - lon) * kx, ay = (g[i - 1].lat - lat) * ky;
+        var dx = (g[i].lon - lon) * kx - ax, dy = (g[i].lat - lat) * ky - ay, l2 = dx * dx + dy * dy;
+        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+        if (d >= maxD) continue;
+        var ok = true;
+        if (hd != null) { var a = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)); ok = a <= 35 || a >= 145; }
+        var f = found[w.name];
+        if (!f || d < f.d) found[w.name] = { name:w.name, d:d, ok:ok };
+      }
+    }
+    return Object.keys(found).map(function (n) { return found[n]; }).sort(function (x, y) { return x.d - y.d; });
+  }
+  // Decide the current road from one GPS fix.
+  //  - nearest road running your way, clearly closer than the current one: switch;
+  //  - mid-turn (phone compass has swung but GPS direction hasn't caught up): switch to the
+  //    road you're on even though the GPS direction still points the old way.
+  function roadFromFix(lat, lon, hd, turning) {
+    var list = roadsNear(lat, lon, hd, 25), cur = (lastRoad || '').toLowerCase(), curE = null, i;
+    for (i = 0; i < list.length; i++) if (list[i].name.toLowerCase() === cur) { curE = list[i]; break; }
+    var compat = null;
+    for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { compat = list[i]; break; }
+    var pick = null;
+    if (!curE || curE.d > 18) pick = compat;
+    else if (compat && compat.name.toLowerCase() !== cur && compat.d + 3 < curE.d) pick = compat;
+    else if (turning && list[0].name.toLowerCase() !== cur && list[0].d < 8 && list[0].d + 5 < curE.d) pick = list[0];
+    if (pick) { snapName = pick.name; snapAt = Date.now(); if (pick.name.toLowerCase() !== cur) setRoadNow(pick.name); }
+    else if (curE && curE.d < 18) { snapName = lastRoad; snapAt = Date.now(); }
+  }
+  // Short history of the phone compass, to tell when you are turning right now.
+  var cHist = [], rawCompass = null;
+  function turning() {
+    var now = Date.now(), m = 0;
+    if (rawCompass == null) return false;
+    for (var i = 0; i < cHist.length; i++) if (now - cHist[i].t < 3000) m = Math.max(m, Math.abs(diff(rawCompass, cHist[i].h)));
+    return m > 35;
+  }
+  function setRoadNow(name) {
+    lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
+    $('street').textContent = name; announce(name);
+  }
   function maybeLoadLocal(lat, lon) {
     if (localBusy) return;
     if (localLast && dist(localLast[0], localLast[1], lat, lon) < 250) return;
@@ -289,7 +380,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = 0.0135, dLon = 0.0135 / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], seen = {};
+      var els = [], js = [], gs = [], ts = [], cs = [], seen = {};
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -305,12 +396,30 @@
           els.push({ tags:{ highway:NAMES[w[0]], name:w[1] }, geometry:g });
         });
         c.j.forEach(function (j) {
-          if (dist(lat, lon, j[0], j[1]) < 1000) js.push({ lat:j[0], lon:j[1], names:j[2], major:j[3] });
+          if (dist(lat, lon, j[0], j[1]) >= 1000) return;
+          var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
+          if (nm.length > 1 && mj.length) js.push({ lat:j[0], lon:j[1], names:nm, major:mj });
         });
         c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
+        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 1000) ts.push(t); });
+        (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < 1500) cs.push({ lat:m[0], lon:m[1], kind:m[2], label:m[3] || '' }); });
       });
       if (!drawMajor(els)) roadLayer.clearLayers();
+      snapWays = els.filter(function (w) { return w.tags.name && !hidden(w.tags.name) && w.geometry.length > 1; }).map(function (w) {
+        var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
+        return { name:w.tags.name, g:w.geometry,
+                 b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
+                    Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
+      });
       junctions = js;
+      camList = cs; camLayer.clearLayers();
+      cs.forEach(function (m) {
+        var ic = L.divIcon({ className:'', html:'<div class="cam ' + m.kind + '">' + (m.kind === 'B' ? 'RS' : m.kind === 'C' ? '' : m.kind) + '</div>', iconSize:[30, 30], iconAnchor:[15, 15] });
+        L.marker([m.lat, m.lon], { icon:ic, interactive:false, keyboard:false }).addTo(camLayer);
+      });
+      tlLayer.clearLayers();
+      var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
+      ts.forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       gapLayer.clearLayers();
       gs.forEach(function (p) {
         L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
@@ -398,7 +507,7 @@
       var t = w.tags;
       if (!w.geometry || !w.nodes || !t || !CARRD.test(t.highway || '')) return;
       var name = t.name || t.ref;
-      if (!name) return;
+      if (!name || hidden(name)) return;
       for (var i = 0; i < w.nodes.length; i++) {
         var n = nodes[w.nodes[i]] || (nodes[w.nodes[i]] = { lat:w.geometry[i].lat, lon:w.geometry[i].lon, ways:[] });
         n.ways.push({ name:name, major:MAJOR.test(t.highway) });
@@ -456,7 +565,27 @@
       aheadMarker.setLatLng([best.j.lat, best.j.lon]);
       if (!map.hasLayer(aheadMarker)) aheadMarker.addTo(map);
     }
-    if (voiceOn && best.d < 350 && aheadSaid !== best.name) { aheadSaid = best.name; say(best.name + ' ahead'); }
+  }
+  // ---- Fixed speed / red-light cameras ahead ----
+  var camList = [], camSaid = {}, CAMNAME = { R:'Red light camera', S:'Speed camera', B:'Red light and speed camera', C:'Camera' };
+  function camAhead(lat, lon, hd) {
+    var best = null, bestD = 520;
+    for (var i = 0; i < camList.length; i++) {
+      var m = camList[i], d = dist(lat, lon, m.lat, m.lon);
+      if (d >= bestD) continue;
+      if (d > 40) {
+        var b = norm(Math.atan2((m.lon - lon) * Math.cos(lat * Math.PI / 180), m.lat - lat) * 180 / Math.PI);
+        if (Math.abs(diff(b, hd)) > 30) continue;
+      }
+      best = m; bestD = d;
+    }
+    var el = $('camalert');
+    if (!best) { el.style.display = 'none'; return; }
+    var dd = bestD >= 100 ? Math.round(bestD / 10) * 10 : Math.round(bestD / 5) * 5;
+    el.className = best.kind; el.style.display = 'block';
+    $('camtype').textContent = CAMNAME[best.kind] || 'Camera'; $('camdist').textContent = dd + ' m';
+    var id = best.lat + ',' + best.lon;
+    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; say((CAMNAME[best.kind] || 'Camera') + ' ahead'); }
   }
   function setZoom(z) { zoom = Math.max(13, Math.min(20, z)); if (map) map.setView(map.getCenter(), zoom, { animate:false }); }
   $('zin').addEventListener('click', function () { setZoom(zoom + 1); });
@@ -474,7 +603,15 @@
     var h = null;
     if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
     else if (e.alpha != null && (e.absolute || e.type === 'deviceorientationabsolute')) h = 360 - e.alpha;
-    if (h != null) setHeading(h, 'compass');
+    if (h != null) {
+      rawCompass = norm(h);
+      var tn = Date.now();
+      if (!cHist.length || tn - cHist[cHist.length - 1].t >= 100) {
+        cHist.push({ t:tn, h:rawCompass });
+        while (cHist.length && tn - cHist[0].t > 3500) cHist.shift();
+      }
+      setHeading(h, 'compass');
+    }
   }
   function startSensors() {
     window.addEventListener('deviceorientationabsolute', onOrient, true);
@@ -526,6 +663,7 @@
             ts:(okTs ? p.timestamp : Date.now()), acc:lastGpsAccuracy };
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
+    if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
@@ -555,15 +693,11 @@
     if (!hasTTS) { this.textContent = 'No voice'; return; }
     voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
-    this.textContent = voiceOn ? 'Voice on' : 'Voice off';
-    lastSpoken = '';
-    if (voiceOn) { lastSpoken = lastRoad; say('Voice on' + (lastRoad ? '. ' + lastRoad : '')); }
+    this.textContent = voiceOn ? 'Camera voice on' : 'Camera voice off';
+    if (voiceOn) say('Camera warnings on');
   });
   function announce(road) {
-    if (road) lastRoad = road;
-    if (!voiceOn || !road || road === lastSpoken) return;
-    lastSpoken = road;
-    say(road);
+    if (road) lastRoad = road;   // street names are never spoken
   }
 
   function lookup(lat, lon) {
@@ -577,6 +711,8 @@
         var a = j.address || {};
         var road = a.road || a.pedestrian || a.footway || a.path || a.cycleway;
         if (!road) return;
+        road = fixName(road);
+        if (Date.now() - snapAt < 5000 && snapName && road.toLowerCase() !== snapName.toLowerCase()) return;
         var now = Date.now();
         if (!lastRoad) {
           // First reliable fix: show immediately so the display is useful at startup.
@@ -635,6 +771,7 @@
       aheadT = now;
       var th = fix.h != null ? fix.h : heading;
       if (th != null && fix.acc <= 60) updateAhead(disp.lat, disp.lon, norm(th));
+      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else $('camalert').style.display = 'none';
     }
   }
   if (map && window.ResizeObserver) {
@@ -661,12 +798,12 @@
       ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - 4 - len); ctx.stroke();
       if (cardinal) {
         ctx.fillStyle = n === 0 ? '#ff5a4d' : '#ffffff';
-        ctx.font = '800 ' + Math.max(18, Math.min(32, h - 22)) + 'px "Helvetica Neue",Arial,sans-serif';
-        ctx.fillText(cardinal, x, h - 25);
+        ctx.font = '800 ' + Math.max(18, Math.min(32, h - 20)) + 'px "Helvetica Neue",Arial,sans-serif';
+        ctx.fillText(cardinal, x, h - 23);
       }
     }
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.moveTo(cx - 9, 0); ctx.lineTo(cx + 9, 0); ctx.lineTo(cx, 12); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - 8, 0); ctx.lineTo(cx + 8, 0); ctx.lineTo(cx, 9); ctx.fill();
 
     if (shown != null) {
       var names = ['N', 'E', 'S', 'W'], i = Math.round(shown / 90) % 4;
@@ -678,7 +815,8 @@
     if (t !== lastT) {
       lastT = t;
       $('map').style.transform = 'rotate(' + (headingUp ? -hd : 0) + 'deg)';
-      $('me').style.transform = 'translate(-16px,-21px) rotate(' + (headingUp ? 0 : hd) + 'deg)';
+      $('map').style.setProperty('--rot', (headingUp ? hd : 0) + 'deg');
+      $('me').style.transform = 'rotate(' + (headingUp ? 0 : hd) + 'deg)';
     }
     requestAnimationFrame(draw);
   }
