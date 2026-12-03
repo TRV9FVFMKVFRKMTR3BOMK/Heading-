@@ -1,0 +1,285 @@
+matched intersection | C | Hoddle Street at the intersection of Hoddle Street and Victoria Street, Abbotsford | Abbotsford
+matched intersection | C | Blackshaws Road at the intersection of Blackshaws Road and Millers Road, Altona North | Altona North
+NOT PLACED: Intersection of Blackshaws Road and Millers Road, Alton North | Altona North | C
+matched intersection | C | Kooyong Road at the intersection of Kooyong Road and Dandenong Road, Armadale | Armadale
+matched intersection | C | Kooyong Rd at the intersection of Kooyong Road and Malvern Road, Armadale | Armadale
+matched intersection | C | Wells Road at the intersection of Wells Road and Palm Grove Boulevard, Aspendale Gardens | Aspendale Gardens
+matched intersection | C | Wells Road at the intersection of Wells Road and Nurten Parade, Aspendale Gardens | Aspendale Gardens
+NOT PLACED: Intersection of Balwyn Road and Whitehorse Road, Balwyn | Balwyn | C
+matched intersection | C | Whitehorse Road at the intersection of Whitehorse Road and Burke Road, Balwyn | Balwyn
+matched intersection | C | Doncaster Road at the intersection of Doncaster Road and Gardenia Road, Balwyn North | Balwyn North
+matched intersection | C | Scoresby Road at the intersection of Scoresby Road and Mountain Highway, Bayswater | Bayswater
+NOT PLACED: Intersection of Bayswater Road and Mountain Highway, Bayswater | Bayswater | C
+matched intersection | C | Dorset Road at the intersection of Dorset Road and Canterbury Road, Bayswater North | Bayswater North
+matched intersection | C | Canterbury Road at the intersection of Canterbury Road and Bayswater Road, Bayswater North | Bayswater North
+NOT PLACED: At the intersection of Thompson Road and Separation Street, Bell Park | Bell Park | C
+NOT PLACED: At the intersection of Settlement Road and Torquay Road, Belmont | Belmont | C
+matched intersection | C | High Street at the intersection of High Street and Don Street, Bendigo | Bendigo
+matched intersection | C | Centre Road at the intersection of Centre Road and Warrigal Road, Bentleigh East | Bentleigh East
+matched intersection | C | Whitehorse Road at the intersection of Whitehorse Road and Surrey Road, Blackburn | Blackburn
+matched intersection | C | Station Street at the intersection of Station Street and Thames Street, Box Hill | Box Hill
+matched intersection | C | Elgar Road at the intersection of Elgar Road and Arnold Street, Box Hill | Box Hill
+matched intersection | C | Canterbury Road at the intersection of Canterbury Road and Station Street, Box Hill | Box Hill
+matched intersection | C | Whitehorse Road at the intersection of Whitehorse Road and Elgar Road, Box Hill | Box Hill
+NOT PLACED: Middleborough Road at the intersection of Middleborough Road and Eastern Freeway, Box Hill North | Box Hill North | C
+matched intersection | C | Springvale Road at the intersection of Springvale Road and Lower Dandenong Road, Braeside | Braeside
+matched intersection | C | Duke Street at the intersection of Duke Street and Ballarat Road, Braybrook | Braybrook
+matched intersection | C | Bay Street at the intersection of Bay Street and St Kilda Street, Brighton | Brighton
+matched intersection | C | Thomas Street at the intersection of Thomas Street and North Road, Brighton East | Brighton East
+NOT PLACED: At the intersection of Nepean Highway and Centre Road, Brighton East | Brighton East | C
+matched intersection | C | Melville Road at the intersection of Melville Road and Albion Street, Brunswick West | Brunswick West
+NOT PLACED: At the intersection of Plenty Road and Kingsbury Drive, Bundoora | Bundoora | C
+NOT PLACED: Intersection of Warrigal Road and Highbury Road, Burwood | Burwood | C
+matched intersection | C | Blackburn Road at the intersection of Blackburn Road and Burwood Highway, Burwood East | Burwood East
+matched intersection | C | Glen Iris Road at the intersection of Glen Iris Road and Toorak Road, Camberwell | Camberwell
+matched intersection | C | Prospect Hill Road at the intersection of Prospect Hill Road and Burke Road, Camberwell | Camberwell
+matched intersection | C | Seymour Grove at the intersection of Seymour Grove and Camberwell Road, Camberwell | Camberwell
+NOT PLACED: Intersection of Toorak Road and Burke Road, Camberwell | Camberwell | C
+matched intersection | C | Sydney Road at the intersection of Sydney Road and Barry Road, Campbellfield | Campbellfield
+matched intersection | C | Hume Highway at the intersection of Hume Highway and Somerton Road, Campbellfield | Campbellfield
+matched intersection | C | Sydney Road at the intersection of Sydney Road and Mahoneys Road, Campbellfield | Campbellfield
+matched intersection | C | Victoria Parade at the intersection of Victoria Parade and Nicholson Street, Carlton | Carlton
+matched intersection | C | Princes Street at the intersection of Princes Street and Rathdowne Street, Carlton | Carlton
+matched intersection | C | Nicholson Street at the intersection of Nicholson Street and Elgin Street, Carlton | Carlton
+NOT PLACED: Hall Road at the intersection of Hall Road and Dandenong-Frankston Road, Carrum Downs | Carrum Downs | C
+matched intersection | C | Glen Eira Road at the intersection of Glen Eira Road and Kooyong Road, Caulfield | Caulfield
+matched intersection | C | Balaclava Road at the intersection of Balaclava Road and Kooyong Road, Caulfield North | Caulfield North
+matched intersection | C | Dandenong Road at the intersection of Dandenong Road and Orrong Road, Caulfield North | Caulfield North
+matched intersection | C | Hawthorn Road at the intersection of Hawthorn Road and Inkerman Road, Caulfield North | Caulfield North
+NOT PLACED: Intersection of Glen Eira Road and Kooyong Road, Caulfield North | Caulfield North | C
+matched intersection | C | Warrigal Road at the intersection of Warrigal Road and Batesford Road, Chadstone | Chadstone
+matched intersection | C | Park Road at the intersection of Park Road and Charman Road, Cheltenham | Cheltenham
+matched intersection | C | Warrigal Road at the intersection of Warrigal Road and Centre Dandenong Road, Cheltenham | Cheltenham
+NOT PLACED: CityLink, Burnley Tunnel approximately 2140 metres after tunnel entrance, Cremorne | CityLink Burnley Tunnel Cremorne | C
+NOT PLACED: CityLink, Burnley Tunnel approximately 430 metres after tunnel entrance, Southbank | CityLink Burnley Tunnel Southbank | C
+NOT PLACED: CityLink, Domain Tunnel, Southbank, approximately 1195 after tunnel entrance, Melbourne | CityLink Domain Tunnel Melbourne | C
+NOT PLACED: CityLink, Domain Tunnel approximately 725m after tunnel entrance, Melbourne | CityLink Domain Tunnel Melbourne | C
+matched intersection | C | Centre Road at the intersection of Centre Road and Buckland Street, Clayton | Clayton
+NOT PLACED: Intersection of Wellington Road and Blackburn Road, Clayton | Clayton | C
+matched intersection | C | Centre Road at the intersection of Centre Road and Springs Road, Clayton South | Clayton South
+NOT PLACED: At the intersection of Murray Road and Elizabeth Street, Coburg | Coburg | C
+NOT PLACED: Harding Street at the intersection of Sydney Road, Coburg | Coburg | C
+matched intersection | C | Munro Street at the intersection of Munro Street and Sydney Road, Coburg | Coburg
+matched intersection | C | Gaffney Street at the intersection of Gaffney Street and Sydney Road, Coburg | Coburg
+NOT PLACED: Hoodle Street at the intersection of Hoddle Street and Johnston Street, Collingwood | Collingwood | C
+matched intersection | C | Johnston Street at the intersection of Johnston Street and Hoddle Street, Collingwood | Collingwood
+matched intersection | C | Johnston Street at the intersection of Johnston Street and Wellington Street, Collingwood | Collingwood
+matched intersection | C | Pascoe Vale Road at the intersection of Pascoe Vale Road and Reservoir Drive, Coolaroo | Coolaroo
+NOT PLACED: At the intersection of Princes Highway and Station Street, Corio | Corio | C
+matched intersection | C | South Gippsland Highway at the intersection of South Gippsland Highway and Thompsons Road, Cranbourne North | Cranbourne North
+matched intersection | C | Mt Dandenong Road at the intersection of Mt Dandenong Road and Dorset Road, Croydon | Croydon
+matched intersection | C | Barry Road at the intersection of Barry Road and King Street, Dallas | Dallas
+matched intersection | C | Stud Road at the intersection of Stud Road and Heatherton Road, Dandenong | Dandenong
+matched intersection | C | Foster Street at the intersection of Foster Street and McCrae Street, Dandenong | Dandenong
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Gladstone Road, Dandenong | Dandenong
+NOT PLACED: Lonsdale Street at the intersection of Lonsdale Street and Webster Street, Dandenong | Dandenong | C
+matched intersection | C | Gladstone Road at the intersection of Gladstone Road and Heatherton Road, Dandenong North | Dandenong North
+matched intersection | C | Victoria Street at the intersection of Victoria Street and Doncaster Road, Doncaster | Doncaster
+matched intersection | C | Williamsons Road at the intersection of Williamsons Road and Doncaster Road, Doncaster | Doncaster
+NOT PLACED: Heatherton Road at the intersection of Heatherton Road and Monash Freeway, Doveton | Doveton | C
+matched intersection | C | Nicholson Street at the intersection of Nicholson Street and Albert Street, East Melbourne | East Melbourne
+matched intersection | C | Nicholson Street at the intersection of Nicholson Street and Victoria Parade, East Melbourne | East Melbourne
+matched intersection | C | Hoddle Street at the intersection of Hoddle Street and Wellington Parade, East Melbourne | East Melbourne
+matched intersection | C | Hoddle Street at the intersection of Hoddle Street and Victoria Parade, East Melbourne | East Melbourne
+NOT PLACED: EastLink, Mullum Mullum Tunnel, approximately 600m prior to tunnel exit, Donvale | EastLink Donvale | C
+NOT PLACED: EastLink, Melba Tunnel, approximately 500m prior to tunnel exit, Donvale | EastLink Donvale | C
+NOT PLACED: EastLink Southbound, Dandenong Bypass Bridge, Keysborough | EastLink Keysborough | C
+NOT PLACED: EastLink Northbound, Dandenong Bypass Bridge, Keysborough | EastLink Keysborough | C
+NOT PLACED: EastLink Southbound, Wellington Road Bridge, Rowville | EastLink Rowville | C
+NOT PLACED: EastLink Northbound, Wellington Road Bridge, Rowville | EastLink Rowville | C
+matched intersection | C | Ogilvie Avenue at the intersection of Ogilvie Avenue and High Street, Echuca | Echuca
+matched intersection | C | Glen Eira Road at the intersectionfo Glen Eira Road and Hotham Street, Elsternwick | Elsternwick
+NOT PLACED: Heatherton Road at the intersection of Heatherton Road and Monash Freeway, Endeavour Hills | Endeavour Hills | C
+NOT PLACED: Princes Highway at the intersection of Princes Highway and South Gippsland Freeway, Eumemmerring | Eumemmerring | C
+NOT PLACED: Intersection of Heidelberg Road and Station Street, Fairfield | Fairfield | C
+matched intersection | C | Burwood Highway at the intersection of Burwood Highway and Brenock Park Drive, Ferntree Gully | Ferntree Gully
+matched intersection | C | Alexandra Parade at the intersection of Alexandra Parade and Brunswick Street, Fitzroy | Fitzroy
+matched intersection | C | Alexandra Parade at the intersection of Alexandra Parade and Smith Street, Fitzroy North | Fitzroy North
+matched intersection | C | Alexandra Parade at the intersection of Alexandra Parade and George Street, Fitzroy North | Fitzroy North
+matched intersection | C | Geelong Road at the intersection of Geelong Road and Droop Street, Footscray | Footscray
+matched intersection | C | Gordon Street at the intersection of Gordon Street and Barkly Street, Footscray | Footscray
+NOT PLACED: At the intersection of Springvale Road and Canterbury Road, Forest Hill | Forest Hill | C
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Davey Street, Frankston | Frankston
+NOT PLACED: Dandenong-Frankston Road at the intersection of Dandenong-Frankston Road and Skye Road, Frankston | Frankston | C
+NOT PLACED: Intersection of Church Street and Shannon Avenue, Geelong West | Geelong West | C
+matched intersection | C | High Street at the intersection of High Street and Summerhill Road, Glen Iris | Glen Iris
+NOT PLACED: Monash Freeway, Northbound approximately 290m south of High Street, Glen Iris | Glen Iris | C
+NOT PLACED: Monash Freeway, Southbound approximately 470m south of High Street, Glen Iris | Glen Iris | C
+matched intersection | C | Springvale Road at the intersection of Springvale Road and High Street Road, Glen Waverley | Glen Waverley
+NOT PLACED: Intersection of Blackburn Road and High Street, Glen Waverley | Glen Waverley | C
+NOT PLACED: Intersection of Waverley Road and Blackburn Road, Glen Waverley | Glen Waverley | C
+matched intersection | C | Greensborough Highway at the intersection of Greensborough Highway and Grimshaw Street, Greensborough | Greensborough
+NOT PLACED: Princes Highway at the intersection of Princes Highway and Pioneer Road, Grovedale | Grovedale | C
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Fitzgerald Road, Hallam | Hallam
+matched intersection | C | Hallam Road at the intersection of Hallam Road and Fordholm Road, Hampton Park | Hampton Park
+NOT PLACED: At the intersection of Barkers Road and Glenferrie Road, Hawthorn | Hawthorn | C
+matched intersection | C | Glenferrie Road at the intersection of Glenferrie Road and Burwood Road, Hawthorn | Hawthorn
+NOT PLACED: Intersection-Rosanna-Road-and-Darebin-Street-Northbound-Heidelberg | Heidelberg | C
+NOT PLACED: Intersection of Rosanna Road and Darebin Street, Southbound, Heidelberg | Heidelberg | C
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Highett Road, Highett | Highett
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Karen Street, Highett | Highett
+NOT PLACED: Intersection of Nepean Highway and Highett Road, Highett | Highett | C
+NOT PLACED: Hume Freeway, Northbound Mount Fraser, Beveridge | Hume Freeway Beveridge | C
+NOT PLACED: Hume Freeway, Southbound Mount Fraser, Beveridge | Hume Freeway Beveridge | C
+NOT PLACED: Hume Freeway, Northbound 101m south of Broadford-Flowerdale Road, Broadford | Hume Freeway Broadford | C
+NOT PLACED: Hume Freeway, Southbound 109m south of Broadford-Flowerdale Road, Broadford | Hume Freeway Broadford | C
+NOT PLACED: Hume Freeway, Southbound 65m south of Amaroo Road, Craigieburn | Hume Freeway Craigieburn | C
+NOT PLACED: Hume Freeway, Northbound 66m south of Amaroo Road, Craigieburn | Hume Freeway Craigieburn | C
+NOT PLACED: Hume Freeway, Northbound 65m south of O'Harns Road, Epping | Hume Freeway Epping | C
+NOT PLACED: Hume Freeway, Southbound 60m sout of O'Hearns Road, Epping | Hume Freeway Epping | C
+NOT PLACED: Hume Freeway, Southbound Station Street, Wallan East | Hume Freeway Wallan East | C
+NOT PLACED: Hume Freeway, Northbound Station Street, Wallan East | Hume Freeway Wallan East | C
+NOT PLACED: Loddon Valley Highway at the intersection of Loddon Valley Highway and Calder Highway, Ironbark | Ironbark | C
+matched intersection | C | Epsom Road at the intersection of Epsom Road and Smithfield Road, Kensington | Kensington
+NOT PLACED: Macauley Road at the intersection of Macauley Road and Stubbs Street, Kensington | Kensington | C
+matched intersection | C | Denmark Street at the intersection of Denmark Street and High Street South, Kew | Kew
+NOT PLACED: Intersection of Chandler Highway and Eastern Freeway, Kew | Kew | C
+NOT PLACED: Intersection of Glenferrie Road and Wellingston Street, Kew | Kew | C
+matched intersection | C | Charles Street at the intersection of Charles Street and Cotham Road, Kew | Kew
+matched intersection | C | Denmark Street at the intersection of Denmark Street and Barkers Road, Kew | Kew
+matched intersection | C | Harp Road at the intersection of Harp Road and Burke Road, Kew East | Kew East
+matched intersection | C | Burke Road at the intersection of Burke Road and Old Burke Road, Kew East | Kew East
+matched intersection | C | Canterbury Road at the intersection of Canterbury Road and Colchester Road, Kilsyth South | Kilsyth South
+NOT PLACED: At the intersection of Plenty Road and Dunne Street, Kingsbury | Kingsbury | C
+matched intersection | C | Geelong Street at the intersection of Geelong Street and Geelong Road, Kingsville | Kingsville
+NOT PLACED: Sturt Street at the intersection of Sturt Street and Gillies Street, Lake Gardens | Lake Gardens | C
+matched intersection | C | South Gippsland Highway at the intersection of South Gippsland Highway and Lynbrook Boulevard, Lynbrook | Lynbrook
+matched intersection | C | Ashley Street at the intersection of Ashley Street and Churchill Avenue, Maidstone | Maidstone
+matched intersection | C | Ballarat Road at the intersection of Ballarat Road and Churchill Avenue, Maidstone | Maidstone
+matched intersection | C | Ballarat Road at the intersection of Ballarat Road and Ashley Street, Maidstone | Maidstone
+NOT PLACED: Intersection of Warrigal Road and Batesford Road, Malvern East | Malvern East | C
+NOT PLACED: Dandenong Road at the intersection of Dandenong Road and Warrigal Road, Malvern East | Malvern East | C
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Belgrave Road, Malvern East | Malvern East
+NOT PLACED: Intersection of Warrigal Road and Batesford Road, Malvern East | Malvern East | C
+NOT PLACED: Swan Street at the intersection of Swan Street and Batman Avenue, Melbourne | Melbourne | C
+matched intersection | C | Elizabeth Street at the intersection of Elizabeth Street and Victoria Street, Melbourne | Melbourne
+matched intersection | C | Punt Road at the intersection of Punt Road and Commercial Road, Melbourne | Melbourne
+matched intersection | C | St Kilda Road at the intersection of St Kilda Road and Union Street, Melbourne | Melbourne
+matched intersection | C | Exhibition Street at the intersection of Exhibition Street and Victoria Street, Melbourne | Melbourne
+matched intersection | C | Flinders Street at the intersection of Flinders Street and William Street, Melbourne | Melbourne
+matched intersection | C | Elizabeth Street at the intersection of Elizabeth Street and La Trobe Street, Melbourne | Melbourne
+matched intersection | C | Terminal Drive at the intersection of Terminal Drive and Centre Road, Melbourne Airport | Melbourne Airport
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Warrigal Road, Mentone | Mentone
+NOT PLACED: Midland Highway, Eastbound at Bagshot level crossing 40m west of Peatlings Road, Bagshot | Midland Highway Bagshot Eastbound | C
+NOT PLACED: Midland Highway, Westbound at Bagshot level crossing 40m west of Peatlings Road, Bagshot | Midland Highway Bagshot Westbound | C
+matched intersection | C | Fifteenth Street at the intersection of Fifteenth Street and San Mateo Avenue, Mildura | Mildura
+matched intersection | C | Maribyrnong Road at the intersection of Maribyrnong Road and Mt Alexander Road, Moonee Ponds | Moonee Ponds
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Bungower Road, Mornington | Mornington
+matched intersection | C | Nepean Highway at the intersection of Nepean Highway and Main Street, Mornington | Mornington
+NOT PLACED: Intersection of Ferntree Gully Road and Stephensons Road, Mount Waverley | Mount Waverley | C
+matched intersection | C | Highbury Road at the intersection of Highbury Road and Huntingdale Road, Mount Waverley | Mount Waverley
+matched intersection | C | High Street Road at the intersection of High Street Road and Huntingdale Road, Mount Waverley | Mount Waverley
+matched intersection | C | High Street Road at the intersection of High Street Road and Stephensons Road, Mount Waverley | Mount Waverley
+matched intersection | C | Waverley Road at the intersection of Waverley Road and Blackburn Road, Mount Waverley | Mount Waverley
+NOT PLACED: Intersection of Blackburn Road and Monash Freeway, Mount Waverley | Mount Waverley | C
+matched intersection | C | Springvale Road at the intersection of Springvale Road and Wellington Road, Mulgrave | Mulgrave
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Webb Street, Narre Warren | Narre Warren
+NOT PLACED: At the intersection of Narre Warren North Road and Ernst Wanke Road, Narre Warren | Naree Warren | C
+NOT PLACED: At the intersection of Narre Warren North Road and Ernst Wanke Road, Narre Warren North | Narre Warren North | C
+matched intersection | C | Shannon Avenue at the intersection of Shannon Avenue and Noble Street, Newtown | Newtown
+matched intersection | C | Lightwood Road at the intersection of Lightwood Road and Corrigan Road, Noble Park | Noble Park
+matched intersection | C | Heatherton Road at the intersection of Heatherton Road and Corrigan Road, Noble Park | Noble Park
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Elonera Road, Noble Park North | Noble Park North
+matched intersection | C | The Boulevard at the intersection of The Boulevard and Melbourne Road, Norlane | Norlane
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Sparks Road, Norlane | Norlane
+matched intersection | C | St Georges Road at the intersection of St Georges Road and Arthurton Road, Northcote | Northcote
+NOT PLACED: Maroondah Highway at the intersection of Maroondah Highway and Springvale Road, Nunawading | Nunawading | C
+matched intersection | C | Warrigal Road at the intersection of Warrigal Road and North Road, Oakleigh | Oakleigh
+NOT PLACED: At the intersection of North Road and Clayton Road, Oakleigh East | Oakleigh East | C
+matched intersection | C | Princes Highway at the intersection of Princes Highway and Huntingdale Road, Oakleigh East | Oakleigh East
+matched intersection | C | Dandenong Road at the intersection of Dandenong Road and Clayton Road, Oakleigh East | Oakleigh East
+matched intersection | C | Centre Road at the intersection of Centre Road and Huntingdale Road, Oakleigh South | Oakleigh South
+NOT PLACED: Intersection of Royal Parade and Cemetrey Road West, Parkville | Parkville | C
+matched intersection | C | Cemetery Road West at the intersection of Cemetery Road West and Royal Parade, Parkville | Parkville
+matched intersection | C | Royal Parade at the intersection of Royal Parade and Gatehouse Street, Parkville | Parkville
+matched intersection | C | Flemington Road at the intersection of Flemington Road and Gatehouse Street, Parkville | Parkville
+matched intersection | C | Sussex Street at the intersection of Sussex Street and O'Hea Street, Pascoe Vale South | Pascoe Vale South
+NOT PLACED: Peninsula Link Freeway, Southbound, Ballarto Road Bridge, Carrum Downs | Peninsula Link Carrum Downs | C
+NOT PLACED: Peninsula Link Freeway, Southbound, Ballarto Road Bridge, Carrum Downs - Point-to-point | Peninsula Link Carrum Downs | S
+NOT PLACED: Peninsula Link Freeway and Skye Road Bridge Southbound, Frankston - Point-to-point | Peninsula Link Frankston | S
+NOT PLACED: Peninsula Link Freeway and Skye Road Bridge Southbound, Frankston | Peninsula Link Frankston | C
+NOT PLACED: Peninsula Link Freeway and Skye Road Bridge Northbound, Frankston | Peninsula Link Frankston | C
+NOT PLACED: Peninsula Link Freeway and Skye Road Bridge Northbound, Frankston - Point-to-point | Peninsula Link Frankston | S
+NOT PLACED: Peninsula Link Freeway, Northbound, Ballarto Road Bridge, Frankston North | Peninsula Link Frankston North | C
+NOT PLACED: Peninsula Link Freeway, Northbound, Ballarto Road Bridge, Frankston North - Point-to-point | Peninsula Link Frankston North | S
+NOT PLACED: Peninsula Link Freeway and Eramosa Road West Bridge Northbound, Moorooduc  - Point-to-point | Peninsula Link Moorooduc | S
+NOT PLACED: Peninsula Link Freeway and Eramosa Road West Bridge Northbound, Moorooduc | Peninsula Link Moorooduc | C
+NOT PLACED: Peninsula Link Freeway and Eramosa Road West Bridge Southbound, Moorooduc - Point-to-point | Peninsula Link Moorooduc | S
+NOT PLACED: Peninsula Link Freeway and Eramosa Road West Bridge Southbound, Moorooduc | Peninsula Link Moorooduc | C
+NOT PLACED: Peninsula Link Freeway and Mornington-Tyabb Road Bridge Southbound, Moorooduc - Point-to-point | Peninsula Link Moorooduc | S
+NOT PLACED: Peninsula Link Freeway and Mornington-Tyabb Road Bridge Southbound, Moorooduc | Peninsula Link Moorooduc | C
+NOT PLACED: Peninsula Link Freeway and Loders Road Bridge Northbound, Moorooduc | Peninsula Link Moorooduc | C
+NOT PLACED: Peninsula Link Freeway and Loders Road Bridge Northbound, Moorooduc - Point-to-point | Peninsula Link Moorooduc | S
+NOT PLACED: At the intersection of Princess Freeway and Forsyth Road Bridge, Point Cook | Point Cook | S
+matched intersection | C | Punt Road at the intersection of Punt Road and High Street, Prahran | Prahran
+matched intersection | C | Bell Street at the intersection of Bell Street and St Georges Road, Preston | Preston
+matched intersection | C | Gilbert Road at the intersection of Gilbert Road and Bell Street, Preston | Preston
+matched intersection | C | Albert Street at the intersection of Albert Street and Gower Street, Preston | Preston
+matched intersection | C | Bell Street at the intersection of Bell Street and Plenty Road, Preston | Preston
+NOT PLACED: Intersection of Bell Street and Gilbert Road, Preston | Preston | C
+matched intersection | C | Gilbert Road at the intersection of Gilbert Road and Murray Road, Preston | Preston
+NOT PLACED: Princes Freeway, Avalon Road Bridge, Geelong Bound, Avalon | Princes Freeway Avalon | C
+NOT PLACED: Princes Freeway, Avalon Road Bridge, Melbourne Bound, Lara | Princes Freeway Lara | C
+NOT PLACED: Princes Freeway, Point Wilson Road Bridge, Melbourne Bound, Little River | Princes Freeway Little River | S
+NOT PLACED: Princes Freeway, Point Wilson Road Bridge, Geelong Bound, Point Wilson | Princes Freeway Point Wilson | S
+matched intersection | C | Ringwood Street at the intersection of Ringwood Street and Maroondah Highway, Ringwood | Ringwood
+NOT PLACED: At the intersection of Maroondah Highway and Mount Dandenong Road, Ringwood | Ringwood | C
+NOT PLACED: At the intersection of Maroondah Highway and Ringwood Bypass, Ringwood | Ringwood | C
+NOT PLACED: At the intersection of Brighton Road and Glen Eira Road, Ripponlea | Ripponlea | C
+NOT PLACED: At the intersection of Rosanna Road and Banyule Road, Northbound,Rosanna | Rosanna | C
+matched intersection | C | Stud Road at the intersection of Stud Road and Wellington Road, Rowville | Rowville
+matched intersection | C | York Street at the intersection of York Street and MacArthur Street, Sale | Sale
+matched intersection | C | Stud Road at the intersection of Stud Road and Ferntree Gully Road, Scoresby | Scoresby
+NOT PLACED: Frankston Freeway off ramp at the intersection of Frankston Freeway off ramp and Dandenong-Frankston Road, Seaford | Seaford | C
+matched intersection | C | Wyndham Street at the intersection of Wyndham Street and High Street, Shepparton | Shepparton
+NOT PLACED: At the intersection of Moorabool Street and Fyans Street, South Geelong | South Geelong | C
+NOT PLACED: Latrobe Terrace at the intersection of Latrobe Terrace and Fyans Street, South Geelong | South Geelong | C
+matched intersection | C | City Road at the intersection of City Road and Montague Street, South Melbourne | South Melbourne
+matched intersection | C | Kings Way at the intersection of Kings Way and Park Street, South Melbourne | South Melbourne
+matched intersection | C | Punt Road at the intersection of Punt Road and Toorak Road, South Yarra | South Yarra
+NOT PLACED: Alexandra Avenue at the intersection of Alexandra Avenue and Church Street, South Yarra | South Yarra | C
+matched intersection | C | St Kilda Road at the intersection of St Kilda Road and Fitzroy Street, St Kilda | St Kilda
+matched intersection | C | Dandenong Road at the intersection of Dandenong Road and Chapel Street, St Kilda | St Kilda
+NOT PLACED: At the intersection of Fitzroy Street and Princes Street, St Kilda | St Kilda | C
+matched intersection | C | Barkly Street at the intersection of Barkly Street and Carlisle Street, St Kilda | St Kilda
+matched intersection | C | Alma Road at the intersection of Alma Road and Chapel Street, St Kilda | St Kilda
+matched intersection | C | Fitzroy Street at the interseciton of Fitzroy Street and Lakeside Drive, St Kilda | St Kilda
+matched intersection | C | Hotham Street at the intersection of Hotham Street and Balaclava Road, St Kilda East | St Kilda East
+NOT PLACED: At the intersection of McIvor Road and Reservoir Road, Strathdale | Strathdale | C
+NOT PLACED: At the intersection of Pascoe Vale Road and Peck Avenue, Strathmore | Strathmore | C
+NOT PLACED: Intersection of Canterbury Road and Warrigal Road, Surrey Hills | Surrey Hills | C
+matched intersection | C | Union Road at the intersection of Union Road and Mont Albert Road, Surrey Hills | Surrey Hills
+matched intersection | C | Kings Road at the intersection of Kings Road and Melton Highway, Taylors Lakes | Taylors Lakes
+matched intersection | C | Manningham Road at the intersection of Manningham Road and Macedon Road, Templestowe Lower | Templestowe Lower
+matched intersection | C | High Street at the intersection of High Street and Verene Avenue, Templestowe Lower | Templestowe Lower
+matched intersection | C | Mahoneys Road at the intersection of Mahoneys Road and High Street, Thomastown | Thomastown
+NOT PLACED: Intersection of St Geroges Road and Normanby Avenue, Thornbury | Thornbury | C
+matched intersection | C | St Georges Road at the interseciton of ST Georges Road and Normanby Avenue, Thornbury | Thornbury
+NOT PLACED: At the intersection of Canterbury Road and Mitcham Road, Vermont | Vermont | C
+matched intersection | C | Burwood Highway at the intersection of Burwood Highway and Springvale Road, Vermont South | Vermont South
+matched intersection | C | Mountain Highway at the intersection of Mountain Highway and Wantirna Road, Wantirna | Wantirna
+matched intersection | C | Boronia Road at the intersection of Boronia Road and Wantirna Road, Wantirna | Wantirna
+matched intersection | C | Burwood Highway at the intersection of Burwood Highway and Stud Road, Wantirna South | Wantirna South
+matched intersection | C | High Street Road at the intersection of High Street Road and Stud Road, Wantirna South | Wantirna South
+matched intersection | C | Raglan Parade at the intersection of Raglan Parade and Mahoneys Road, Warrnambool | Warrnambool
+matched intersection | C | Greensborough Highway at the intersection of Greensborough Highway and Grimshaw Street, Watsonia | Watsonia
+matched intersection | C | Grimshaw Street at the intersection of Grimshaw Street and Macorna Street, Watsonia North | Watsonia North
+matched intersection | C | King Street at the intersection of King Street and Hawke Street, West Melbourne | West Melbourne
+NOT PLACED: LaTrobe Street at the intersection of LaTrobe Street and Spencer Street, West Melbourne | West Melbourne | C
+matched intersection | C | Peel Street at the intersection of Peel Street and Victoria Street, West Melbourne | West Melbourne
+NOT PLACED: At the intersection of Spencer Street and Dudley Street, West Melbourne | West Melbourne | C
+NOT PLACED: Intersection of King Street and LaTrobe Street, West Melbourne | West Melbourne | C
+NOT PLACED: Western Ring Road, Southbound Western Highway North Side Gantry, Ardeer | Western Ring Road Ardeer | C
+NOT PLACED: Western Ring Road, Eastbound West of Sydney Road, Broadmeadows | Western Ring Road Broadmeadows | C
+NOT PLACED: Western Ring Road, Northbound Western Highway Off Ramp, South Side Gantry, Deer Park | Western Ring Road Deer Park | C
+NOT PLACED: Western Ring Road, Northbound Keilor Park Drive, Keilor East | Western Ring Road Keilor East | C
+NOT PLACED: Western Ring Road, Southbound, Fullarton Road Bridge, Keilor Park | Western Ring Road Keilor Park | C
+NOT PLACED: Western Ring Road, Northbound Boundary Road South Side Gantry, Laverton North | Western Ring Road Laverton North | C
+NOT PLACED: Western Ring Road, Southbound Boundary Road, North Side Gantry, Sunshine West | Western Ring Road Sunshine West | C
+NOT PLACED: Western Ring Road, Glenroy, Westbound, approximately 600 metres West of Sydney Road | Western Ring Road, Glenroy | C
+NOT PLACED: Intersection of Princess Freeway and Forsyths Road Bridge, Williams Landing | Williams Landing | C
+NOT PLACED: Lincoln Causeway at the intersection of Lincoln Causeway and Hume Highway ramp, Wodonga | Wodonga | C
+matched intersection | C | Williamstown Road at the intersection of Williamstown Road and Somerville Road, Yarraville | Yarraville
+NOT PLACED: At the intersection of Francis Street and Wembley Avenue, Yarraville | Yarraville | C
+matched intersection | C | Somerville Road at the intersection of Somerville Road and Geelong Road, Yarraville | Yarraville
+NOT PLACED: At the intersection of Francis Street and Wembley Avenue, Yarraville | Yarraville | C
