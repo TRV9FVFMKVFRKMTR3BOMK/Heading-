@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0d1b2e">
 <title>Heading · v15</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
-  :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
+  :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
   * { box-sizing:border-box; margin:0; }
   html,body { height:100%; background:var(--bg); color:var(--ink);
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
-  body { display:flex; flex-direction:column;
+  html { background:var(--grad) fixed; }
+  body { background:transparent; display:flex; flex-direction:column;
     padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
   #compass { width:100%; height:46px; display:block; flex:none; }
   #readout { display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:none; }
@@ -43,7 +44,8 @@
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
-  #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.1); }
+  #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.3) brightness(.96); }
+  #map.big .leaflet-tile-pane { filter:grayscale(1) contrast(1.4) brightness(.95); }
   /* Road names sit above the coloured road strokes with a light halo for legibility. */
   #map .road-label { background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.9);
     border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.55); color:#fff;
@@ -96,7 +98,7 @@
     #nextRoad { min-height:64px; padding:6px 10px; }
     #meta { grid-column:1/3; grid-row:3; padding:0 20px 6px; }
   }
-  #start { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column;
+  #start { position:fixed; inset:0; background:var(--grad); display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; z-index:2000; }
   #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
   #start button { font:inherit; font-size:24px; font-weight:700; padding:18px 40px; border-radius:12px;
@@ -123,7 +125,6 @@
       <button class="mb" id="orient">Map: North up</button>
     </div>
     <div id="ahead"></div>
-    <button class="mb" id="lbl" style="position:absolute;left:8px;bottom:30px;z-index:4;height:26px;min-width:0;font-size:12px;padding:0 8px;border-width:1.5px;border-radius:7px">Aa Large</button>
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
@@ -181,19 +182,16 @@
       .setView([-37.8136, 144.9631], zoom);
     // Large labels: ask for tiles one zoom level out and draw them twice the size. Roads stay in the
     // same place but the street names are twice as big (and a little softer).
-    var bigLabels = true, baseTiles = null;
+    var bigLabels = false, baseTiles = null;
     var makeTiles = function () {
       var o = bigLabels ? { tileSize:512, zoomOffset:-1, maxNativeZoom:20, maxZoom:20 } : { maxNativeZoom:19, maxZoom:20 };
+      $('map').classList.toggle('big', bigLabels);
       var t = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', o);
       t.on('load', function () { baseTilesReady = true; updateGpsStatus(); });
       t.on('tileerror', function () { updateGpsStatus(true); });
       return t;
     };
     baseTiles = makeTiles(); baseTiles.addTo(map);
-    $('lbl').addEventListener('click', function () {
-      bigLabels = !bigLabels; this.textContent = bigLabels ? 'Aa Large' : 'Aa Normal';
-      map.removeLayer(baseTiles); baseTiles = makeTiles(); baseTiles.addTo(map);
-    });
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
@@ -206,7 +204,7 @@
     map.getPane('roadPane').style.zIndex = 450;
     map.getPane('roadPane').style.pointerEvents = 'none';
     map.createPane('roadLabelPane');
-    map.getPane('roadLabelPane').style.zIndex = 660;
+    map.getPane('roadLabelPane').style.zIndex = 590;   // below markers (600) so your arrow, lights and cameras sit on top
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
   var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
@@ -257,6 +255,20 @@
   // State route numbers such as "46", "M80" or "B37" are not road names.
   function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,\/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$/.test((n || '').trim()); }
 
+  // Round off sharp corners so bends look like curves rather than zig-zags (corner cutting).
+  function chaikin(pts, n) {
+    for (var k = 0; k < n; k++) {
+      if (pts.length < 3 || pts.length > 400) return pts;
+      var out = [pts[0]];
+      for (var i = 0; i < pts.length - 1; i++) {
+        var a = pts[i], b = pts[i + 1];
+        out.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]], [0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+      }
+      out.push(pts[pts.length - 1]);
+      pts = out;
+    }
+    return pts;
+  }
   function drawMajor(els) {
     els = els.filter(function (w) { return !(w.tags && hidden(w.tags.name || w.tags.ref)); });
     var counts = { secondary:0, primary:0, trunk:0, motorway:0 };
@@ -265,18 +277,19 @@
     var zf = zoom >= 16 ? 1 : zoom >= 14 ? 0.85 : 0.7;
     // Slightly slimmer strokes keep the road network visible without hiding map detail.
     var styles = [
-      ['secondary', '#20b65a', 1.9],
-      ['primary', '#ff9800', 2.5],
-      ['trunk', '#ed3434', 3.1],
-      ['motorway', '#ed3434', 3.1]
+      ['secondary', '#4fbf7e', 1.9],
+      ['primary', '#f4a340', 2.5],
+      ['trunk', '#e45a5a', 3.1],
+      ['motorway', '#e45a5a', 3.1]
     ];
     styles.forEach(function (st) {
       els.forEach(function (w) {
         if (!w.geometry || w.geometry.length < 2 || !w.tags || w.tags.highway !== st[0]) return;
         counts[st[0]]++;
         var points = w.geometry.map(function (p) { return [p.lat, p.lon]; });
-        var line = L.polyline(points,
-          { pane:'roadPane', color:st[1], weight:Math.max(1.4, st[2] * zf), opacity:0.94, smoothFactor:(zoom <= 14 ? 3 : 1.5),
+        var drawPts = zoom >= 14 ? chaikin(points, zoom >= 16 ? 2 : 1) : points;
+        var line = L.polyline(drawPts,
+          { pane:'roadPane', color:st[1], weight:Math.max(1.4, st[2] * zf), opacity:0.65, smoothFactor:(zoom <= 14 ? 2 : 0.8),
             lineCap:'round', lineJoin:'round', interactive:false }).addTo(nextRoadLayer);
 
         // Keep only the longest segment for each named road, avoiding repeated labels
