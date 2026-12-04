@@ -82,6 +82,28 @@
   #gpsStatus.loading #gpsLight { background:#f0b429; box-shadow:0 0 8px rgba(240,180,41,.65); }
   #gpsStatus.ready #gpsLight { background:#20df58; box-shadow:0 0 10px rgba(32,223,88,.75); }
   #gpsStatus.error #gpsLight { background:#e63946; box-shadow:0 0 8px rgba(230,57,70,.65); }
+
+  /* ---- Layout v2: maximum map. Compass ticks sit behind the big heading; speed / voice / GPS float on the map. ---- */
+  #top { display:contents; }
+  #mapwrap #meta { position:absolute; left:8px; bottom:26px; z-index:4; padding:0; gap:8px; justify-content:flex-start; flex:none; }
+  #mapwrap #speed { background:rgba(8,17,31,.82); color:#fff; font-size:24px; font-weight:800; padding:3px 10px; border-radius:10px; }
+  #mapwrap #voice { font-size:12px; font-weight:700; padding:0 9px; height:30px; background:rgba(8,17,31,.82); border-color:rgba(255,255,255,.7); }
+  #mapwrap #voice[aria-pressed=true] { background:#fff; color:#0d1b2e; }
+  #mapwrap #gpsStatus { min-width:0; gap:5px; background:rgba(8,17,31,.82); border-radius:10px; padding:5px 9px; font-size:12px; }
+  #recentre { bottom:70px; }
+  @media (orientation:portrait) {
+    #top { display:block; position:relative; height:82px; flex:none; }
+    #compass { position:absolute; left:0; top:0; width:100%; height:100%; }
+    #readout { position:absolute; left:0; right:0; top:8px; height:64px; padding:0 16px; pointer-events:none; }
+    #dir { font-size:58px; text-shadow:0 2px 10px rgba(0,0,0,.45); }
+    .side { font-size:28px; min-width:1.6em; }
+    #mapwrap { margin:0; border:0; border-radius:0; }
+    #main { padding:6px 8px 4px; gap:6px; }
+    #sign { padding:4px 10px 5px; }
+    #currentLabel { font-size:11px; }
+    #street { font-size:clamp(26px,7.4vw,40px); }
+    #nextRoad { min-height:68px; padding:7px 12px; }
+  }
   @media (orientation:landscape) {
     body { display:grid; grid-template-columns:34% 1fr; grid-template-rows:auto 1fr auto; }
     #compass { grid-column:1/3; height:42px; }
@@ -96,7 +118,6 @@
     #sign { padding:6px 10px; }
     #street { font-size:clamp(25px,7vh,42px); }
     #nextRoad { min-height:64px; padding:6px 10px; }
-    #meta { grid-column:1/3; grid-row:3; padding:0 20px 6px; }
   }
   #start { position:fixed; inset:0; background:var(--grad); display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; z-index:2000; }
@@ -115,8 +136,8 @@
 </style>
 </head>
 <body>
-<canvas id="compass"></canvas>
-<div id="readout"><div class="side" id="lft">&#9666; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9656;</div></div>
+<div id="top"><canvas id="compass"></canvas>
+<div id="readout"><div class="side" id="lft">&#9666; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9656;</div></div></div>
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
@@ -126,6 +147,7 @@
     </div>
     <div id="ahead"></div>
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
+    <div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed traffic cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main">
@@ -143,7 +165,6 @@
     </div>
   </div>
 </div>
-<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed traffic cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
 
 <div id="start">
   <p>Needs location and motion access to show your heading, map and street.</p>
@@ -958,9 +979,11 @@
       ctx.lineWidth = cardinal ? 3 : 2;
       ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - 4 - len); ctx.stroke();
       if (cardinal) {
-        ctx.fillStyle = n === 0 ? '#ff5a4d' : '#ffffff';
-        ctx.font = '800 ' + Math.max(18, Math.min(32, h - 20)) + 'px "Helvetica Neue",Arial,sans-serif';
-        ctx.fillText(cardinal, x, h - 23);
+        if (Math.abs(x - cx) > 62) {
+          ctx.fillStyle = n === 0 ? '#ff7a6e' : 'rgba(255,255,255,.8)';
+          ctx.font = '800 20px "Helvetica Neue",Arial,sans-serif';
+          ctx.fillText(cardinal, x, h - 27);
+        }
       }
     }
     ctx.fillStyle = '#ffffff';
