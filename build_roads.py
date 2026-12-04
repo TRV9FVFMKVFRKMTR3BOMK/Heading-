@@ -5,7 +5,7 @@ SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
 CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
-RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?$')   # route numbers like 46, M80, B37
+RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
@@ -223,6 +223,7 @@ except Exception as e:
 # ---------------- Freeway exits and whether an on-ramp lets you re-enter ----------------
 FW = {'motorway', 'trunk'}
 LINKS = {'motorway_link', 'trunk_link'}
+FWNAME = re.compile(r'freeway|fwy|ring road|tollway|motorway|bypass|expressway|highway', re.I)   # trunk roads only count as freeways if named like one
 
 class LinkPass(osmium.SimpleHandler):
     def __init__(self):
@@ -261,8 +262,9 @@ class NodePass(osmium.SimpleHandler):
         except Exception:
             return
         name = t.get('name') or ''
+        rf = t.get('ref') or ''
         rev = t.get('oneway') == '-1'
-        fwd_ok = hw in FW and (t.get('oneway') in ('yes', '-1') or hw == 'motorway')
+        fwd_ok = hw == 'motorway' or (hw == 'trunk' and t.get('oneway') in ('yes', '-1') and bool(FWNAME.search(name)))
         for i, (ref, la, lo) in enumerate(pts):
             if ref not in self.wanted:
                 continue
@@ -272,7 +274,7 @@ class NodePass(osmium.SimpleHandler):
                 b = brg(pts[i - 1][1], pts[i - 1][2], la, lo)
             if rev:
                 b = (b + 180) % 360
-            self.info.setdefault(ref, []).append((hw, name, b, fwd_ok))
+            self.info.setdefault(ref, []).append((hw, name, b, fwd_ok, rf))
 
 nexit = 0
 exit_report = []
@@ -288,12 +290,12 @@ try:
         wanted.add(L['pts'][0][0]); wanted.add(L['pts'][-1][0])
     NP = NodePass(wanted); NP.apply_file(SRC, locations=True)
     def fw_at(ref):
-        return [(n, b) for hw, n, b, ok in NP.info.get(ref, []) if hw in FW and ok and n]
+        return [(n, b, rf) for hw, n, b, ok, rf in NP.info.get(ref, []) if hw in FW and ok and n]
     def chain_end(L):
         cur, seen = L, 0
         while seen < 6:
             nxt = [x for x in by_start.get(cur['pts'][-1][0], []) if x is not cur]
-            if not nxt or any(hw in CARRD for hw, *_ in NP.info.get(cur['pts'][-1][0], [])):
+            if not nxt or any(x[0] in CARRD for x in NP.info.get(cur['pts'][-1][0], [])):
                 break
             cur = nxt[0]; seen += 1
         return cur
@@ -301,7 +303,7 @@ try:
         cur, seen = L, 0
         while seen < 6:
             prv = [x for x in by_end.get(cur['pts'][0][0], []) if x is not cur]
-            if not prv or any(hw in CARRD for hw, *_ in NP.info.get(cur['pts'][0][0], [])):
+            if not prv or any(x[0] in CARRD for x in NP.info.get(cur['pts'][0][0], [])):
                 break
             cur = prv[0]; seen += 1
         return cur
@@ -316,23 +318,23 @@ try:
         u = first['pts'][0]
         if fw_at(u[0]):
             continue                       # that is an exit ramp running into another ramp, not an on-ramp
-        entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0]))
-    done = set()
+        entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0], f[0][2]))
+    done = {}
     for L in links:
         s = L['pts'][0]
         f = fw_at(s[0])
         if not f:
             continue
-        fname, fb = f[0]
+        fname, fb, fref = f[0]
         last = chain_end(L)
         t = last['pts'][-1]
         info = NP.info.get(t[0], [])
         cross, leads = '', False
-        others = [(hw, n) for hw, n, b, ok in info if hw in CARRD and n and n != fname and not RC.match(n)]
-        fwo = [n for hw, n, b, ok in info if hw in FW and n and n != fname]
+        others = [(hw, n) for hw, n, b, ok, rf in info if hw in CARRD and n and n != fname and not RC.match(n)]
+        fwo = [n for hw, n, b, ok, rf in info if hw == 'motorway' and n and n != fname and not (fref and rf == fref)]
         if fwo:
             cross, leads = fwo[0], True
-        elif any(n == fname for hw, n, b, ok in info if hw in FW):
+        elif any((n == fname or (fref and rf == fref)) for hw, n, b, ok, rf in info if hw in FW and ok):
             continue                       # ramp that just rejoins the same freeway
         elif others:
             rank = {'motorway': 5, 'trunk': 4, 'primary': 3, 'secondary': 2, 'tertiary': 1}
@@ -345,8 +347,8 @@ try:
             reent = -2
         else:
             best = None
-            for ula, ulo, vla, vlo, vb, vn in entries:
-                if vn != fname:
+            for ula, ulo, vla, vlo, vb, vn, vref in entries:
+                if vn != fname and not (fref and vref == fref):
                     continue
                 if abs(ula - t[1]) > 0.006 or abs(ulo - t[2]) > 0.008:
                     continue
@@ -362,9 +364,13 @@ try:
                 reent = int(round(best / 10.0) * 10)
         key = (round(s[1], 4), round(s[2], 4), cross)
         if key in done:
+            old = done[key]
+            if reent >= 0 and old[4] < 0:
+                old[4] = reent
             continue
-        done.add(key)
-        bucket(cell(s[1], s[2]))['x'].append([round(s[1], 5), round(s[2], 5), int(round(fb)), cross, reent, fname])
+        ent = [round(s[1], 5), round(s[2], 5), int(round(fb)), cross, reent, fname]
+        done[key] = ent
+        bucket(cell(s[1], s[2]))['x'].append(ent)
         nexit += 1
         exit_report.append('%s | exit to %s | %s' % (fname, cross or '?', 'leads to freeway' if reent == -2 else ('on-ramp %d m' % reent if reent >= 0 else 'NO RE-ENTRY')))
 except Exception as e:

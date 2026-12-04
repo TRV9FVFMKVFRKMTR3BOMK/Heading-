@@ -255,7 +255,7 @@
   }
   function fixName(n) { return hidden(n) ? HIDDEN_SHOWN_AS : n; }
   // State route numbers such as "46", "M80" or "B37" are not road names.
-  function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?$/.test((n || '').trim()); }
+  function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,\/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$/.test((n || '').trim()); }
 
   function drawMajor(els) {
     els = els.filter(function (w) { return !(w.tags && hidden(w.tags.name || w.tags.ref)); });
@@ -331,7 +331,7 @@
   }
   // ---- Current road from the saved data: instant, no waiting on the street-name server.
   // Finds the nearest major road within ~18 m that runs the same way as you're travelling.
-  var snapWays = [], snapName = '', snapAt = 0;
+  var snapWays = [], snapName = '', snapAt = 0, snapUnnamedAt = 0;
   // Every major road within maxD metres, nearest first. ok = it runs the way you're heading.
   function roadsNear(lat, lon, hd, maxD) {
     var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 111320, found = {};
@@ -358,7 +358,17 @@
   //  - mid-turn (phone compass has swung but GPS direction hasn't caught up): switch to the
   //    road you're on even though the GPS direction still points the old way.
   function roadFromFix(lat, lon, hd, turning) {
-    var list = roadsNear(lat, lon, hd, 25), cur = (lastRoad || '').toLowerCase(), curE = null, i;
+    var all = roadsNear(lat, lon, hd, 25), cur = (lastRoad || '').toLowerCase(), curE = null, i;
+    var list = all.filter(function (r) { return r.name !== '~'; });
+    // On a major road that has no proper name (only a route number): keep the last real name.
+    var unn = null;
+    for (i = 0; i < all.length; i++) if (all[i].name === '~' && all[i].ok && all[i].d < 12) { unn = all[i]; break; }
+    if (unn) {
+      var nm = null;
+      for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { nm = list[i]; break; }
+      if (!nm || nm.d > unn.d + 2) { snapUnnamedAt = Date.now(); return; }
+    }
+    if (!list.length) return;
     for (i = 0; i < list.length; i++) if (list[i].name.toLowerCase() === cur) { curE = list[i]; break; }
     var compat = null;
     for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { compat = list[i]; break; }
@@ -439,17 +449,30 @@
         (c.x || []).forEach(function (x) { if (dist(lat, lon, x[0], x[1]) < 3500) xs.push({ lat:x[0], lon:x[1], brg:x[2], cross:x[3] || '', re:x[4], fw:x[5] || '' }); });
       });
       if (!drawMajor(els)) roadLayer.clearLayers();
-      snapWays = els.filter(function (w) { return w.tags.name && !hidden(w.tags.name) && !isRouteCode(w.tags.name) && w.geometry.length > 1; }).map(function (w) {
+      snapWays = els.filter(function (w) { return !(w.tags.name && hidden(w.tags.name)) && w.geometry.length > 1; }).map(function (w) {
         var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
-        return { name:w.tags.name, g:w.geometry,
+        return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry,
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
       });
       junctions = js; exitList = xs;
+      // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
+      var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
+      if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
+      cs = clusterPts(cs.map(function (m) { return [m.lat, m.lon]; }), 60).map(function (p) { return { lat:p[0], lon:p[1], kind:'C', label:'' }; });
       camList = cs; camLayer.clearLayers();
       var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
-      cs.forEach(function (m) { L.marker([m.lat, m.lon], { icon:camIcon, interactive:false, keyboard:false }).addTo(camLayer); });
+      cs.forEach(function (m) {
+        var mk = L.marker([m.lat, m.lon], { icon:camIcon, interactive:true, keyboard:false }).addTo(camLayer);
+        mk.on('click', function () {
+          if (!confirm('Hide this camera? It stays hidden on this phone.')) return;
+          var h = []; try { h = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
+          h.push([m.lat, m.lon]);
+          try { localStorage.setItem('hiddenCams', JSON.stringify(h)); } catch (e) {}
+          localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+        });
+      });
       tlLayer.clearLayers();
       var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
       clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
@@ -585,7 +608,7 @@
       });
     }
     if (!best || best.d > 450) { clearAhead(); return; }
-    var at = best.d < 35;
+    var at = best.d < 50;
     var near = !at && best.d < 120;
     var m = best.d >= 100 ? Math.round(best.d / 10) * 10 : Math.round(best.d / 5) * 5;
     var panel = $('nextRoad');
@@ -597,11 +620,6 @@
     $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
     // Retain the existing in-map banner element for compatibility, but keep it hidden.
     $('ahead').style.display = 'none';
-    if (map) {
-      if (!aheadMarker) aheadMarker = L.circleMarker([best.j.lat, best.j.lon], { radius:16, color:'#e63946', weight:5, fill:false, interactive:false });
-      aheadMarker.setLatLng([best.j.lat, best.j.lon]);
-      if (!map.hasLayer(aheadMarker)) aheadMarker.addTo(map);
-    }
   }
   // ---- Freeway exits ahead: shown in the road panel with on-ramp (re-entry) information ----
   var exitList = [], exitActive = false;
@@ -785,8 +803,11 @@
                v.filter(function (x) { return /^en/.test(x.lang); })[0] || null;
   }
   if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function mixAudio() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} }
+  mixAudio();
   function say(text) {
     if (!hasTTS) return;
+    mixAudio();
     var u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-AU'; if (voiceObj) u.voice = voiceObj; u.volume = 1; u.rate = 1;
     u.onerror = function (e) { if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') $('voice').textContent = 'Voice error'; };
@@ -811,7 +832,7 @@
     fetch(url, { headers: { 'Accept-Language':'en-AU' } })
       .then(function (r) { if (!r.ok) throw new Error('Road lookup failed'); return r.json(); })
       .then(function (j) {
-        if (requestId !== lookupSeq || lastGpsAccuracy > 45) return;
+        if (requestId !== lookupSeq || lastGpsAccuracy > 45 || Date.now() - snapUnnamedAt < 6000) return;
         var a = j.address || {};
         var road = a.road || a.pedestrian || a.footway || a.path || a.cycleway;
         if (!road) return;
