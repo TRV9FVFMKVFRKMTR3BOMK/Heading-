@@ -870,7 +870,7 @@
       if (mv) {
         var H = $('map').clientHeight || 400, W = $('map').clientWidth || 300;
         var ext = headingUp ? H : Math.abs(Math.cos(hh)) * H + Math.abs(Math.sin(hh)) * W;
-        tgt = 0.2 * ext * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoom));
+        tgt = 0.11 * ext * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoom));
       }
       lookS += (tgt - lookS) * 0.04;
       off.la = lookS * Math.cos(hh) / 111320;
