@@ -85,7 +85,9 @@
 
   /* ---- Layout v2: maximum map. Compass ticks sit behind the big heading; speed / voice / GPS float on the map. ---- */
   #top { display:contents; }
-  #mapwrap #meta { position:absolute; left:8px; bottom:26px; z-index:4; padding:0; gap:8px; justify-content:flex-start; flex:none; }
+  #mapwrap #meta { position:absolute; left:8px; right:8px; bottom:26px; z-index:4; padding:0; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; pointer-events:none; }
+  #mapwrap #meta > * { pointer-events:auto; }
+  #mapwrap #speed { justify-self:start; } #mapwrap #voice { justify-self:center; } #mapwrap #gpsStatus { justify-self:end; }
   #mapwrap #speed { background:rgba(8,17,31,.82); color:#fff; font-size:24px; font-weight:800; padding:3px 10px; border-radius:10px; }
   #mapwrap #voice { font-size:12px; font-weight:700; padding:0 9px; height:30px; background:rgba(8,17,31,.82); border-color:rgba(255,255,255,.7); }
   #mapwrap #voice[aria-pressed=true] { background:#fff; color:#0d1b2e; }
