@@ -1,9 +1,11 @@
-import io, json, math, os, re, shutil, sys, time, urllib.parse, urllib.request
+import json, math, os, re, shutil, sys, time
 import osmium
 
 SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
+CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
+RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
@@ -36,7 +38,10 @@ class PassA(osmium.SimpleHandler):
         t = w.tags
         if t.get('highway') not in MAJOR:
             return
-        name = t.get('name') or t.get('ref')
+        name = t.get('name') or ''
+        if not name:
+            ref_ = t.get('ref') or ''
+            name = '' if RC.match(ref_) else ref_
         if not name:
             return
         for n in w.nodes:
@@ -62,7 +67,10 @@ class PassB(osmium.SimpleHandler):
             return
         if len(pts) < 2:
             return
-        name = t.get('name') or t.get('ref')
+        name = t.get('name') or ''
+        if not name:
+            ref_ = t.get('ref') or ''
+            name = '' if RC.match(ref_) else ref_
         oneway = t.get('oneway')
         roundabout = t.get('junction') == 'roundabout'
         if hw in COLOUR:
@@ -112,7 +120,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 'j': [], 'g': [], 't': [], 'c': []})
+    return cells.setdefault(k, {'m': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
 for cls, name, flat in B.lines:
     seen = set()
@@ -161,148 +169,207 @@ for a, b, la, lo in B.short:
     ngap += 1
 
 
-# ---------------- Fixed speed / red-light cameras (Victorian Government open data, CC BY) ----------------
-UA = {'User-Agent': 'Mozilla/5.0 (compatible; HeadingApp personal build)'}
-CKAN = 'https://discover.data.vic.gov.au/api/3/action/package_show?id=road-safety-camera-network-fixed-camera-locations'
-FALLBACK_URLS = ['https://www.vic.gov.au/sites/default/files/2023-03/fixed-camera-locations-january-2023.xlsx']
-VIC = (-39.3, 140.9, -33.9, 150.1)   # south, west, north, east
-
-def http_get(url, timeout=60):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
-
-def in_vic(la, lo):
-    return VIC[0] <= la <= VIC[2] and VIC[1] <= lo <= VIC[3]
-
-def parse_cameras(data, label):
-    """Read every sheet; work out the columns from their headings; return a list of dicts."""
-    import openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    out = []
-    for ws in wb.worksheets:
-        rows = [list(r) for r in ws.iter_rows(values_only=True)]
-        hi = None
-        for i, r_ in enumerate(rows[:15]):
-            cells = [c for c in r_ if isinstance(c, str) and c.strip()]
-            if len(cells) >= 2:
-                hi = i
-                break
-        if hi is None:
-            continue
-        head = [str(c).strip().lower() if c is not None else '' for c in rows[hi]]
-        def col(*keys):
-            for k in keys:
-                for j, h in enumerate(head):
-                    if k in h:
-                        return j
-            return None
-        c_lat, c_lon = col('lat'), col('lon', 'lng')
-        c_loc = col('location', 'site', 'address', 'intersection', 'road')
-        c_sub = col('suburb', 'town', 'locality')
-        for r_ in rows[hi + 1:]:
-            def val(j):
-                return str(r_[j]).strip() if j is not None and j < len(r_) and r_[j] is not None else ''
-            loc, sub = val(c_loc), val(c_sub)
-            lat = lon = None
-            try:
-                if c_lat is not None and c_lon is not None:
-                    lat, lon = float(r_[c_lat]), float(r_[c_lon])
-            except (TypeError, ValueError):
-                lat = lon = None
-            if not loc and lat is None:
-                continue
-            text = (ws.title + ' ' + ' '.join(str(c) for c in r_ if c is not None)).lower()
-            red, spd = 'red' in text, ('speed' in text or 'point' in text or 'average' in text)
-            kind = 'B' if red and spd else 'R' if red else 'S' if spd else 'C'
-            out.append({'loc': loc, 'sub': sub, 'lat': lat, 'lon': lon, 'kind': kind})
-    print('camera file', label, '->', len(out), 'rows', flush=True)
-    return out
-
-def find_camera_rows():
-    local = os.environ.get('CAMERA_FILE')
-    if local:
-        return parse_cameras(open(local, 'rb').read(), local)
-    urls = []
-    try:
-        meta = json.loads(http_get(CKAN).decode('utf-8'))
-        res = [x for x in meta['result']['resources'] if str(x.get('url', '')).lower().endswith(('.xlsx', '.xls'))]
-        res.sort(key=lambda x: (x.get('created') or '', x.get('name') or ''), reverse=True)
-        urls = [x['url'] for x in res]
-    except Exception as e:
-        print('camera catalogue lookup failed:', e, flush=True)
-    for u in urls[:4] + FALLBACK_URLS:
-        try:
-            rows = parse_cameras(http_get(u), u)
-            if len(rows) >= 20:
-                return rows
-        except Exception as e:
-            print('camera file failed', u, e, flush=True)
-    return []
-
-_geo = {}
-def geocode(q):
-    if q in _geo:
-        return _geo[q]
-    pos = None
-    try:
-        url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&bounded=1&viewbox=%s,%s,%s,%s&q=%s' % (
-            VIC[1], VIC[2], VIC[3], VIC[0], urllib.parse.quote(q))
-        j = json.loads(http_get(url, 30).decode('utf-8'))
-        if j:
-            pos = (float(j[0]['lat']), float(j[0]['lon']))
-        time.sleep(1.1)
-    except Exception as e:
-        print('geocode failed', q, e, flush=True)
-    _geo[q] = pos
-    return pos
-
-def place_camera(c):
-    if c['lat'] is not None and in_vic(c['lat'], c['lon']):
-        return c['lat'], c['lon'], 'coordinates'
-    parts = [p.strip() for p in re.split(r'\s*(?:&|/|\band\b|\bat\b|\bcnr\b| - |,|;)\s*', c['loc']) if re.search('[A-Za-z]', p)]
-    parts = [norm_road(p) for p in parts if norm_road(p)]
-    centre = geocode(c['sub'] + ', Victoria, Australia') if c['sub'] else None
-    if len(parts) >= 2:
-        for i1 in range(len(parts)):
-            for i2 in range(i1 + 1, len(parts)):
-                key = tuple(sorted((parts[i1], parts[i2])))
-                hits = JIDX.get(key)
-                if hits:
-                    if len(hits) > 1 and centre:
-                        hits = sorted(hits, key=lambda h: hav(h[0], h[1], centre[0], centre[1]))
-                    return hits[0][0], hits[0][1], 'matched intersection'
-    pos = geocode((c['loc'] + ', ' + c['sub'] + ', Victoria, Australia').strip(', '))
-    if pos:
-        return pos[0], pos[1], 'address lookup'
-    return None
+# ---------------- Traffic cameras: OpenStreetMap + optional my_cameras.csv ----------------
+class Cam(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.pts = []
+    def node(self, n):
+        t = n.tags
+        enf = t.get('enforcement')
+        if not (t.get('highway') == 'speed_camera' or (enf and enf != 'no')):
+            return
+        if not n.location.valid():
+            return
+        label = t.get('name') or t.get('description') or ''
+        self.pts.append((n.location.lat, n.location.lon, label[:80]))
 
 ncam = 0
 cam_report = []
 try:
-    rows = find_camera_rows()
-    placed = []
-    for c in rows:
-        p = place_camera(c)
-        if not p:
-            cam_report.append('NOT PLACED: %s | %s | %s' % (c['loc'], c['sub'], c['kind']))
+    cams = []
+    if CAMERAS and os.path.exists(CAMERAS):
+        C = Cam(); C.apply_file(CAMERAS)
+        cams += C.pts
+        cam_report.append('OpenStreetMap cameras read: %d' % len(C.pts))
+    else:
+        cam_report.append('No OpenStreetMap camera file given')
+    nuser = 0
+    for fn in ('my_cameras.csv', 'cameras.csv'):
+        if os.path.exists(fn):
+            for line in open(fn, encoding='utf-8-sig'):
+                parts = [x.strip() for x in line.strip().split(',', 2)]
+                try:
+                    la, lo = float(parts[0]), float(parts[1])
+                except (ValueError, IndexError):
+                    continue
+                if 33 < abs(la) < 40 and 140 < lo < 151:
+                    cams.append((la, lo, parts[2][:80] if len(parts) > 2 else ''))
+                    nuser += 1
+    cam_report.append('Cameras from your own file: %d' % nuser)
+    cgrid = {}
+    for la, lo, label in cams:
+        gk = (int(la / 0.0005), int(lo / 0.0005))
+        if any(hav(p[0], p[1], la, lo) < 25 for dx in (-1, 0, 1) for dy in (-1, 0, 1) for p in cgrid.get((gk[0] + dx, gk[1] + dy), ())):
             continue
-        la, lo, how = p
-        near = [q for q in placed if hav(la, lo, q[0], q[1]) < 25]
-        if near:
-            ent = near[0][2]            # same spot: merge into one marker (red light + speed = 'B')
-            if ent[2] != c['kind'] and c['kind'] != 'C':
-                ent[2] = c['kind'] if ent[2] == 'C' else 'B'
-            continue
-        label = (c['loc'] + (', ' + c['sub'] if c['sub'] else ''))[:80]
-        ent = [round(la, 5), round(lo, 5), c['kind'], label]
-        bucket(cell(la, lo))['c'].append(ent)
-        placed.append((la, lo, ent))
-        cam_report.append('%s | %s | %s | %s' % (how, c['kind'], c['loc'], c['sub']))
-    ncam = len(placed)
+        cgrid.setdefault(gk, []).append((la, lo))
+        bucket(cell(la, lo))['c'].append([round(la, 5), round(lo, 5), 'C', label])
+        ncam += 1
+    cam_report.append('Cameras saved (merged within 25 m): %d' % ncam)
 except Exception as e:
     print('Camera step failed (road data is unaffected):', e, flush=True)
     cam_report.append('Camera step failed: %s' % e)
+
+# ---------------- Freeway exits and whether an on-ramp lets you re-enter ----------------
+FW = {'motorway', 'trunk'}
+LINKS = {'motorway_link', 'trunk_link'}
+
+class LinkPass(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+    def way(self, w):
+        t = w.tags
+        if t.get('highway') not in LINKS:
+            return
+        try:
+            pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+        except Exception:
+            return
+        if len(pts) < 2:
+            return
+        if t.get('oneway') == '-1':
+            pts.reverse()
+        dest = (t.get('destination') or t.get('destination:street') or t.get('name') or '').split(';')[0].strip()
+        self.links.append({'pts': pts, 'dest': dest})
+
+class NodePass(osmium.SimpleHandler):
+    """For the wanted nodes, which roads (and travel bearings) pass through them."""
+    def __init__(self, wanted):
+        super().__init__()
+        self.wanted = wanted
+        self.info = {}
+    def way(self, w):
+        t = w.tags
+        hw = t.get('highway')
+        if hw not in CARRD and hw not in LINKS:
+            return
+        if not any(n.ref in self.wanted for n in w.nodes):
+            return
+        try:
+            pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+        except Exception:
+            return
+        name = t.get('name') or ''
+        rev = t.get('oneway') == '-1'
+        fwd_ok = hw in FW and (t.get('oneway') in ('yes', '-1') or hw == 'motorway')
+        for i, (ref, la, lo) in enumerate(pts):
+            if ref not in self.wanted:
+                continue
+            if i < len(pts) - 1:
+                b = brg(la, lo, pts[i + 1][1], pts[i + 1][2])
+            else:
+                b = brg(pts[i - 1][1], pts[i - 1][2], la, lo)
+            if rev:
+                b = (b + 180) % 360
+            self.info.setdefault(ref, []).append((hw, name, b, fwd_ok))
+
+nexit = 0
+exit_report = []
+try:
+    LP = LinkPass(); LP.apply_file(SRC, locations=True)
+    links = LP.links
+    by_start, by_end = {}, {}
+    for L in links:
+        by_start.setdefault(L['pts'][0][0], []).append(L)
+        by_end.setdefault(L['pts'][-1][0], []).append(L)
+    wanted = set()
+    for L in links:
+        wanted.add(L['pts'][0][0]); wanted.add(L['pts'][-1][0])
+    NP = NodePass(wanted); NP.apply_file(SRC, locations=True)
+    def fw_at(ref):
+        return [(n, b) for hw, n, b, ok in NP.info.get(ref, []) if hw in FW and ok and n]
+    def chain_end(L):
+        cur, seen = L, 0
+        while seen < 6:
+            nxt = [x for x in by_start.get(cur['pts'][-1][0], []) if x is not cur]
+            if not nxt or any(hw in CARRD for hw, *_ in NP.info.get(cur['pts'][-1][0], [])):
+                break
+            cur = nxt[0]; seen += 1
+        return cur
+    def chain_start(L):
+        cur, seen = L, 0
+        while seen < 6:
+            prv = [x for x in by_end.get(cur['pts'][0][0], []) if x is not cur]
+            if not prv or any(hw in CARRD for hw, *_ in NP.info.get(cur['pts'][0][0], [])):
+                break
+            cur = prv[0]; seen += 1
+        return cur
+    # on-ramps: ramp start (on a cross road) -> where it joins a freeway
+    entries = []
+    for L in links:
+        v = L['pts'][-1]
+        f = fw_at(v[0])
+        if not f:
+            continue
+        first = chain_start(L)
+        u = first['pts'][0]
+        if fw_at(u[0]):
+            continue                       # that is an exit ramp running into another ramp, not an on-ramp
+        entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0]))
+    done = set()
+    for L in links:
+        s = L['pts'][0]
+        f = fw_at(s[0])
+        if not f:
+            continue
+        fname, fb = f[0]
+        last = chain_end(L)
+        t = last['pts'][-1]
+        info = NP.info.get(t[0], [])
+        cross, leads = '', False
+        others = [(hw, n) for hw, n, b, ok in info if hw in CARRD and n and n != fname and not RC.match(n)]
+        fwo = [n for hw, n, b, ok in info if hw in FW and n and n != fname]
+        if fwo:
+            cross, leads = fwo[0], True
+        elif any(n == fname for hw, n, b, ok in info if hw in FW):
+            continue                       # ramp that just rejoins the same freeway
+        elif others:
+            rank = {'motorway': 5, 'trunk': 4, 'primary': 3, 'secondary': 2, 'tertiary': 1}
+            others.sort(key=lambda x: -rank.get(x[0], 0))
+            cross = others[0][1]
+        else:
+            cross = last['dest'] or L['dest']
+        reent = -1
+        if leads:
+            reent = -2
+        else:
+            best = None
+            for ula, ulo, vla, vlo, vb, vn in entries:
+                if vn != fname:
+                    continue
+                if abs(ula - t[1]) > 0.006 or abs(ulo - t[2]) > 0.008:
+                    continue
+                du = hav(t[1], t[2], ula, ulo)
+                if du > 400:
+                    continue
+                dv = hav(s[1], s[2], vla, vlo)
+                if dv > 1500 or abs(diff(brg(s[1], s[2], vla, vlo), fb)) > 70 or abs(diff(vb, fb)) > 60:
+                    continue
+                if best is None or du < best:
+                    best = du
+            if best is not None:
+                reent = int(round(best / 10.0) * 10)
+        key = (round(s[1], 4), round(s[2], 4), cross)
+        if key in done:
+            continue
+        done.add(key)
+        bucket(cell(s[1], s[2]))['x'].append([round(s[1], 5), round(s[2], 5), int(round(fb)), cross, reent, fname])
+        nexit += 1
+        exit_report.append('%s | exit to %s | %s' % (fname, cross or '?', 'leads to freeway' if reent == -2 else ('on-ramp %d m' % reent if reent >= 0 else 'NO RE-ENTRY')))
+except Exception as e:
+    print('Exit step failed (road data is unaffected):', e, flush=True)
+    exit_report.append('Exit step failed: %s' % e)
 
 # Traffic lights: OpenStreetMap often has one node per approach, so merge nodes within 25 m.
 class Sig(osmium.SimpleHandler):
@@ -344,7 +411,9 @@ for (ix, iy), d in cells.items():
 import time
 with open(os.path.join(OUT, 'cameras_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(cam_report))
+with open(os.path.join(OUT, 'exits_report.txt'), 'w', encoding='utf-8') as f:
+    f.write('\n'.join(exit_report))
 meta = {'version': int(time.time()), 'cells': sorted(keys)}
 with open(os.path.join(OUT, 'meta.json'), 'w') as f:
     json.dump(meta, f, separators=(',', ':'))
-print('cells', len(keys), 'junctions', njunc, 'gaps', ngap, 'traffic lights', nsig, 'cameras', ncam, 'MB raw %.1f' % (total / 1e6), flush=True)
+print('cells', len(keys), 'junctions', njunc, 'gaps', ngap, 'traffic lights', nsig, 'cameras', ncam, 'exits', nexit, 'MB raw %.1f' % (total / 1e6), flush=True)

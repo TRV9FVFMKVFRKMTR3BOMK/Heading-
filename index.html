@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Heading · v14</title>
+<title>Heading · v15</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#000; --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -36,9 +36,9 @@
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
     border-radius:10px; border:3px solid #333; background:#f2f2f2; }
   #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
-  #me { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; z-index:3; pointer-events:none;
-    transform-origin:50% 50%; transform:rotate(0deg); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
-  #me svg { width:100%; height:100%; display:block; }
+  #meArrow { width:46px; height:46px; transform-origin:50% 50%; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+  #meArrow svg { width:100%; height:100%; display:block; }
+  #recentre { display:none; position:absolute; right:8px; bottom:30px; z-index:5; height:40px; min-width:0; font-size:16px; padding:0 14px; }
   #mapbtns { transform:translateZ(0); position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:8px; z-index:4; align-items:flex-end; }
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
@@ -101,6 +101,15 @@
   #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
   #start button { font:inherit; font-size:24px; font-weight:700; padding:18px 40px; border-radius:12px;
     border:0; background:var(--ink); color:var(--bg); }
+  #nextRoad.exit-ok { background:#1b8a3a; color:#fff; border-color:#fff; }
+  #nextRoad.exit-fw { background:#1a5fb4; color:#fff; border-color:#fff; }
+  #nextRoad.exit-bad { color:#fff; border-color:#ffd400;
+    background:repeating-linear-gradient(135deg,#b3001b 0 14px,#7d0013 14px 28px); animation:exitpulse 1s ease-in-out infinite; }
+  #nextRoad.exit-bad #nextRoadState { opacity:1; font-size:16px; font-weight:900; letter-spacing:.03em; }
+  @keyframes exitpulse { 50% { box-shadow:0 0 0 5px rgba(255,212,0,.9); } }
+  .cam { background:#1a1a1a; font-size:0; }
+  .cam svg { width:20px; height:20px; display:block; }
+  #camalert { background:#d62839; color:#fff; border-color:#fff; }
 </style>
 </head>
 <body>
@@ -109,14 +118,14 @@
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
-    <div id="me"><svg viewBox="0 0 46 46"><path d="M23 3 L40 41 L23 32 L6 41 Z" fill="#1a73e8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></svg></div>
+    <button class="mb" id="recentre">Re-centre</button>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
       <button class="mb" id="zin" aria-label="Zoom in">+</button>
       <button class="mb" id="zout" aria-label="Zoom out">−</button>
     </div>
     <div id="ahead"></div>
-    <button class="mb" id="lbl" style="position:absolute;left:8px;bottom:34px;z-index:4;height:42px;min-width:0;font-size:15px;padding:0 12px">Labels: Large</button>
+    <button class="mb" id="lbl" style="position:absolute;left:8px;bottom:30px;z-index:4;height:26px;min-width:0;font-size:12px;padding:0 8px;border-width:1.5px;border-radius:7px">Aa Large</button>
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
@@ -135,11 +144,11 @@
     </div>
   </div>
 </div>
-<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed speed and red-light cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
+<div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed traffic cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
 
 <div id="start">
   <p>Needs location and motion access to show your heading, map and street.</p>
-  <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Camera locations: Victorian Government road safety camera data (CC BY).</p>
+  <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="go">Start</button>
 </div>
 
@@ -169,7 +178,7 @@
     el.setAttribute('aria-label', el.title);
   }
   if (window.L) {
-    map = L.map('map', { zoomControl:false, attributionControl:false, dragging:false, touchZoom:false,
+    map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
     // Large labels: ask for tiles one zoom level out and draw them twice the size. Roads stay in the
@@ -184,7 +193,7 @@
     };
     baseTiles = makeTiles(); baseTiles.addTo(map);
     $('lbl').addEventListener('click', function () {
-      bigLabels = !bigLabels; this.textContent = bigLabels ? 'Labels: Large' : 'Labels: Normal';
+      bigLabels = !bigLabels; this.textContent = bigLabels ? 'Aa Large' : 'Aa Normal';
       map.removeLayer(baseTiles); baseTiles = makeTiles(); baseTiles.addTo(map);
     });
     setTimeout(function () { map.invalidateSize(); }, 300);
@@ -247,12 +256,15 @@
     return false;
   }
   function fixName(n) { return hidden(n) ? HIDDEN_SHOWN_AS : n; }
+  // State route numbers such as "46", "M80" or "B37" are not road names.
+  function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?$/.test((n || '').trim()); }
 
   function drawMajor(els) {
     els = els.filter(function (w) { return !(w.tags && hidden(w.tags.name || w.tags.ref)); });
     var counts = { secondary:0, primary:0, trunk:0, motorway:0 };
     var labelCandidates = {};
     var nextRoadLayer = L.layerGroup();
+    var zf = zoom >= 16 ? 1 : zoom >= 14 ? 0.85 : 0.7;
     // Slightly slimmer strokes keep the road network visible without hiding map detail.
     var styles = [
       ['secondary', '#20b65a', 1.9],
@@ -266,13 +278,13 @@
         counts[st[0]]++;
         var points = w.geometry.map(function (p) { return [p.lat, p.lon]; });
         var line = L.polyline(points,
-          { pane:'roadPane', color:st[1], weight:st[2], opacity:0.94,
+          { pane:'roadPane', color:st[1], weight:Math.max(1.4, st[2] * zf), opacity:0.94, smoothFactor:(zoom <= 14 ? 3 : 1.5),
             lineCap:'round', lineJoin:'round', interactive:false }).addTo(nextRoadLayer);
 
         // Keep only the longest segment for each named road, avoiding repeated labels
         // where OpenStreetMap splits one road into many short ways.
         var roadName = w.tags.name || w.tags.ref;
-        if (roadName) {
+        if (roadName && !isRouteCode(roadName)) {
           var length = 0;
           for (var i = 1; i < points.length; i++) {
             length += dist(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
@@ -288,7 +300,7 @@
     Object.keys(labelCandidates).forEach(function (key) {
       var item = labelCandidates[key];
       // A longer minimum avoids labels bunching up at closely spaced junctions.
-      if (item.length < 250) return;
+      if (zoom <= 14 || item.length < 250) return;
       item.line.bindTooltip(item.name, {
         permanent:true, direction:'center', className:'road-label',
         pane:'roadLabelPane', opacity:1, interactive:false
@@ -371,19 +383,42 @@
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
     $('street').textContent = name; announce(name);
   }
+  // Window radius (metres) that covers the visible map at the current zoom, so colours reach the edges.
+  function viewR(lat) {
+    var el = $('mapwrap'), w = el.clientWidth || 360, h = el.clientHeight || 300;
+    var mpp = 156543.03 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom);
+    return Math.max(1500, 0.5 * Math.sqrt(w * w + h * h) * mpp * 1.25);
+  }
+  // Merge points closer than r metres into one at their centre (one symbol per intersection).
+  function clusterPts(pts, r) {
+    var out = [];
+    pts.forEach(function (p) {
+      for (var i = 0; i < out.length; i++) {
+        if (dist(out[i].la, out[i].lo, p[0], p[1]) < r) {
+          out[i].la = (out[i].la * out[i].n + p[0]) / (out[i].n + 1);
+          out[i].lo = (out[i].lo * out[i].n + p[1]) / (out[i].n + 1); out[i].n++; return;
+        }
+      }
+      out.push({ la:p[0], lo:p[1], n:1 });
+    });
+    return out.map(function (o) { return [o.la, o.lo]; });
+  }
+  var localZ = 0, reloadWanted = false;
   function maybeLoadLocal(lat, lon) {
     if (localBusy) return;
-    if (localLast && dist(localLast[0], localLast[1], lat, lon) < 250) return;
+    var R = viewR(lat);
+    if (localLast && localZ === zoom && dist(localLast[0], localLast[1], lat, lon) < Math.max(250, R / 8)) return;
     localBusy = true; setRoadStatus('loading saved road data');
     var cx = Math.floor((lon + 180) * 10), cy = Math.floor((lat + 90) * 10), keys = [];
     for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) keys.push((cx + dx) + '_' + (cy + dy));
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
-      var dLat = 0.0135, dLon = 0.0135 / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], ts = [], cs = [], seen = {};
+      var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
+      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {};
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
+          if (zoom <= 12 && w[0] === 0) return;   // widest zoom: freeways and main roads only
           var f = w[2], i, inView = false;
           for (i = 0; i < f.length; i += 2) {
             if (Math.abs(f[i] - lat) < dLat && Math.abs(f[i + 1] - lon) < dLon) { inView = true; break; }
@@ -400,37 +435,40 @@
           var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
           if (nm.length > 1 && mj.length) js.push({ lat:j[0], lon:j[1], names:nm, major:mj });
         });
-        c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
-        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 1000) ts.push(t); });
-        (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < 1500) cs.push({ lat:m[0], lon:m[1], kind:m[2], label:m[3] || '' }); });
+        if (zoom >= 16) c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
+        if (zoom >= 15) (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < Math.max(1000, R)) ts.push(t); });
+        (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < Math.max(1500, R)) cs.push({ lat:m[0], lon:m[1], kind:'C', label:m[3] || '' }); });
+        (c.x || []).forEach(function (x) { if (dist(lat, lon, x[0], x[1]) < 3500) xs.push({ lat:x[0], lon:x[1], brg:x[2], cross:x[3] || '', re:x[4], fw:x[5] || '' }); });
       });
       if (!drawMajor(els)) roadLayer.clearLayers();
-      snapWays = els.filter(function (w) { return w.tags.name && !hidden(w.tags.name) && w.geometry.length > 1; }).map(function (w) {
+      snapWays = els.filter(function (w) { return w.tags.name && !hidden(w.tags.name) && !isRouteCode(w.tags.name) && w.geometry.length > 1; }).map(function (w) {
         var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
         return { name:w.tags.name, g:w.geometry,
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
       });
-      junctions = js;
+      junctions = js; exitList = xs;
       camList = cs; camLayer.clearLayers();
-      cs.forEach(function (m) {
-        var ic = L.divIcon({ className:'', html:'<div class="cam ' + m.kind + '">' + (m.kind === 'B' ? 'RS' : m.kind === 'C' ? '' : m.kind) + '</div>', iconSize:[30, 30], iconAnchor:[15, 15] });
-        L.marker([m.lat, m.lon], { icon:ic, interactive:false, keyboard:false }).addTo(camLayer);
-      });
+      var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
+        html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
+      cs.forEach(function (m) { L.marker([m.lat, m.lon], { icon:camIcon, interactive:false, keyboard:false }).addTo(camLayer); });
       tlLayer.clearLayers();
       var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
-      ts.forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
+      clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       gapLayer.clearLayers();
       gs.forEach(function (p) {
         L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
       });
       // Keep memory modest on long drives: drop cells that are no longer nearby.
       Object.keys(localCells).forEach(function (k) { if (keys.indexOf(k) < 0) delete localCells[k]; });
-      roadDataReady = true; junctionDataReady = true; localLast = [lat, lon];
+      roadDataReady = true; junctionDataReady = true; localLast = [lat, lon]; localZ = zoom;
       setRoadStatus('saved road data loaded'); updateGpsStatus();
     }).catch(function () {
       setRoadStatus('saved road data unavailable'); updateGpsStatus(true);
-    }).then(function () { localBusy = false; });
+    }).then(function () {
+      localBusy = false;
+      if (reloadWanted) { reloadWanted = false; localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon); }
+    });
   }
   function maybeFetchGaps(lat, lon) {
     if (!map) return;
@@ -543,7 +581,7 @@
         if (d > 25 && ang > (pass ? 20 : 35)) return;
         var onCur = j.names.some(function (n) { return n.toLowerCase() === cur; });
         if (pass === 0 && !onCur) return;
-        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur; })[0];
+        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur && !isRouteCode(n); })[0];
         if (!target) return;
         best = { j:j, name:target, d:d }; bestD = d;
       });
@@ -555,6 +593,7 @@
     var panel = $('nextRoad');
     panel.className = 'visible' + (at ? ' at' : near ? ' near' : '');
     panel.style.display = 'flex';
+    $('nextRoadLabel').textContent = 'NEXT MAJOR ROAD';
     $('nextRoadName').textContent = best.name;
     $('nextRoadDistance').textContent = at ? 'AT INTERSECTION' : m + ' m';
     $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
@@ -566,8 +605,34 @@
       if (!map.hasLayer(aheadMarker)) aheadMarker.addTo(map);
     }
   }
-  // ---- Fixed speed / red-light cameras ahead ----
-  var camList = [], camSaid = {}, CAMNAME = { R:'Red light camera', S:'Speed camera', B:'Red light and speed camera', C:'Camera' };
+  // ---- Freeway exits ahead: shown in the road panel with on-ramp (re-entry) information ----
+  var exitList = [], exitActive = false;
+  function fmtDist(d) { return d >= 1000 ? (d / 1000).toFixed(1) + ' km' : (d >= 500 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10) + ' m'; }
+  function exitAhead(lat, lon, hd) {
+    var best = null, bestD = 2000, near = null;
+    for (var i = 0; i < exitList.length; i++) {
+      var x = exitList[i], d = dist(lat, lon, x.lat, x.lon);
+      if (d >= bestD || d < 15) continue;
+      if (Math.abs(diff(x.brg, hd)) > 35) continue;
+      if (d > 150 && Math.abs(diff(brg({ lat:lat, lon:lon }, x), hd)) > 25) continue;
+      if (!near) near = roadsNear(lat, lon, hd, 30);
+      var f = (x.fw || '').toLowerCase();
+      if (!f || !near.some(function (r) { return r.ok && r.name.toLowerCase() === f; })) continue;
+      best = x; bestD = d;
+    }
+    if (!best) return false;
+    var panel = $('nextRoad');
+    panel.className = 'visible ' + (best.re === -2 ? 'exit-fw' : best.re >= 0 ? 'exit-ok' : 'exit-bad');
+    panel.style.display = 'flex';
+    $('nextRoadLabel').textContent = best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT';
+    $('nextRoadName').textContent = best.cross || 'Exit ahead';
+    $('nextRoadDistance').textContent = fmtDist(bestD);
+    $('nextRoadState').textContent = best.re >= 0 ? 'On-ramp ' + best.re + ' m after exit · re-entry OK' : best.re === -2 ? 'Leads to another freeway' : 'NO RE-ENTRY';
+    if (aheadMarker && map) map.removeLayer(aheadMarker);
+    return true;
+  }
+  // ---- Fixed traffic cameras ahead ----
+  var camList = [], camSaid = {}, CAMNAME = { C:'Traffic camera' };
   function camAhead(lat, lon, hd) {
     var best = null, bestD = 520;
     for (var i = 0; i < camList.length; i++) {
@@ -582,16 +647,44 @@
     var el = $('camalert');
     if (!best) { el.style.display = 'none'; return; }
     var dd = bestD >= 100 ? Math.round(bestD / 10) * 10 : Math.round(bestD / 5) * 5;
-    el.className = best.kind; el.style.display = 'block';
-    $('camtype').textContent = CAMNAME[best.kind] || 'Camera'; $('camdist').textContent = dd + ' m';
+    el.className = ''; el.style.display = 'block';
+    $('camtype').textContent = 'Traffic camera'; $('camdist').textContent = dd + ' m';
     var id = best.lat + ',' + best.lon;
-    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; say((CAMNAME[best.kind] || 'Camera') + ' ahead'); }
+    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; say('Traffic camera ahead'); }
   }
-  function setZoom(z) { zoom = Math.max(13, Math.min(20, z)); if (map) map.setView(map.getCenter(), zoom, { animate:false }); }
+  function setZoom(z) {
+    zoom = Math.max(12, Math.min(20, z));
+    if (map) map.setView(map.getCenter(), zoom, { animate:false });
+    if (fix) { localLast = null; if (localBusy) reloadWanted = true; else maybeFetchGaps(fix.lat, fix.lon); }
+    if (!following) startPanTimer();
+  }
+  // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
+  var meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
+  function startPanTimer() { clearTimeout(panTimer); panTimer = setTimeout(resumeFollow, 4000); }
+  function resumeFollow() {
+    clearTimeout(panTimer);
+    if (!map || following || !disp) { $('recentre').style.display = 'none'; return; }
+    var tok = ++resumeTok;
+    returning = true;
+    map.panTo([disp.lat + off.la, disp.lon + off.lo], { animate:true, duration:0.6 });
+    setTimeout(function () {
+      if (tok !== resumeTok) return;
+      following = true; returning = false; lastView = ''; $('recentre').style.display = 'none';
+    }, 700);
+  }
+  if (map) {
+    map.on('dragstart', function () { resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block'; });
+    map.on('dragend', startPanTimer);
+  }
+  $('recentre').addEventListener('click', resumeFollow);
   $('zin').addEventListener('click', function () { setZoom(zoom + 1); });
   $('zout').addEventListener('click', function () { setZoom(zoom - 1); });
   $('orient').addEventListener('click', function () {
     headingUp = !headingUp; this.textContent = headingUp ? 'Map: Heading up' : 'Map: North up';
+    if (map) {
+      if (headingUp) { map.dragging.disable(); resumeTok++; following = true; returning = false; lastView = ''; $('recentre').style.display = 'none'; }
+      else map.dragging.enable();
+    }
   });
 
   function setHeading(h, source) {
@@ -764,13 +857,36 @@
     }
     dispT = now;
     if (map) {
-      var key = disp.lat.toFixed(6) + ',' + disp.lon.toFixed(6) + ',' + zoom;
-      if (key !== lastView) { lastView = key; map.setView([disp.lat, disp.lon], zoom, { animate:false }); }
+      if (!meMarker) {
+        meMarker = L.marker([disp.lat, disp.lon], { interactive:false, keyboard:false, zIndexOffset:1000,
+          icon:L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23],
+            html:'<div id="meArrow"><svg viewBox="0 0 46 46"><path d="M23 3 L40 41 L23 32 L6 41 Z" fill="#1a73e8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></svg></div>' }) }).addTo(map);
+        lastT = '';
+      }
+      meMarker.setLatLng([disp.lat, disp.lon]);
+      // Look-ahead: put the arrow back from the middle (about 20% of the map) so more road ahead shows.
+      var mv = fix && fix.v >= 2, hh = (shown != null ? shown : (heading || 0)) * Math.PI / 180;
+      var tgt = 0;
+      if (mv) {
+        var H = $('map').clientHeight || 400, W = $('map').clientWidth || 300;
+        var ext = headingUp ? H : Math.abs(Math.cos(hh)) * H + Math.abs(Math.sin(hh)) * W;
+        tgt = 0.2 * ext * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoom));
+      }
+      lookS += (tgt - lookS) * 0.04;
+      off.la = lookS * Math.cos(hh) / 111320;
+      off.lo = lookS * Math.sin(hh) / (111320 * Math.cos(disp.lat * Math.PI / 180));
+      if (following) {
+        var key = (disp.lat + off.la).toFixed(6) + ',' + (disp.lon + off.lo).toFixed(6) + ',' + zoom;
+        if (key !== lastView) { lastView = key; map.setView([disp.lat + off.la, disp.lon + off.lo], zoom, { animate:false }); }
+      }
     }
     if (now - aheadT > 250) {
       aheadT = now;
       var th = fix.h != null ? fix.h : heading;
-      if (th != null && fix.acc <= 60) updateAhead(disp.lat, disp.lon, norm(th));
+      var exShown = false;
+      if (th != null && fix.acc <= 60 && fix.v >= 2) exShown = exitAhead(disp.lat, disp.lon, norm(th));
+      if (th != null && fix.acc <= 60) { if (!exShown) updateAhead(disp.lat, disp.lon, norm(th)); }
+      else if (!exShown) clearAhead();
       if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else $('camalert').style.display = 'none';
     }
   }
@@ -816,7 +932,7 @@
       lastT = t;
       $('map').style.transform = 'rotate(' + (headingUp ? -hd : 0) + 'deg)';
       $('map').style.setProperty('--rot', (headingUp ? hd : 0) + 'deg');
-      $('me').style.transform = 'rotate(' + (headingUp ? 0 : hd) + 'deg)';
+      var ma = $('meArrow'); if (ma) ma.style.transform = 'rotate(' + hd + 'deg)';
     }
     requestAnimationFrame(draw);
   }
