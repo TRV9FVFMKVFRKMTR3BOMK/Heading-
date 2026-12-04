@@ -19,21 +19,24 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y osmium-tool
-          pip install osmium openpyxl
+          pip install osmium
 
       - name: Download Australia map data
         run: curl -L --fail --retry 3 -o australia.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
 
       - name: Keep roads, cut out Victoria
         run: |
-          osmium tags-filter australia.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street -o roads.osm.pbf
+          osmium tags-filter australia.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
           osmium tags-filter victoria.osm.pbf n/highway=traffic_signals -o signals.osm.pbf
-          ls -lh victoria.osm.pbf signals.osm.pbf
+          osmium tags-filter australia.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
+          osmium extract -b 140.9,-39.3,150.1,-33.9 cams_all.osm.pbf -o cameras.osm.pbf
+          ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf
 
       - name: Build road data
         run: |
-          python build_roads.py victoria.osm.pbf data signals.osm.pbf
+          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf
+          cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
           du -sh data
 
       - name: Save data to the repo
