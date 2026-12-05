@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v20</title>
+<title>Heading · v21</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -18,7 +18,6 @@
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
   html { background:#0d1b2e; }
   body { background:transparent; display:flex; flex-direction:column;
-    position:fixed; top:0; left:0; right:0; height:100vh; height:100lvh;
     padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
   #compass { width:100%; height:46px; display:block; flex:none; }
   #readout { display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:none; }
@@ -1068,11 +1067,6 @@
   // Cache the page, saved road data and viewed map tiles so it keeps working with weak signal.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
-</script>
-<script>
-(function(){function d(){var e=document.getElementById('diag');if(!e){e=document.createElement('div');e.id='diag';e.style.cssText='position:fixed;top:50px;left:4px;z-index:99999;background:#000c;color:#0f0;font:12px monospace;padding:2px 4px';document.body.appendChild(e);}
-e.textContent='inner '+innerHeight+' screen '+screen.height+' body '+document.body.clientHeight+' sa '+(window.navigator.standalone?'app':'tab');}
-addEventListener('load',function(){d();setTimeout(d,800)});addEventListener('resize',d);})();
 </script>
 </body>
 </html>
