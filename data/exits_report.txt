@@ -17,9 +17,6 @@ Eastern Freeway | exit to Blackburn Road | NO RE-ENTRY
 Eastern Freeway | exit to Middleborough Road | on-ramp 30 m
 Eastern Freeway | exit to Tram Road | NO RE-ENTRY
 Eastern Freeway | exit to Burke Road | NO RE-ENTRY
-Princes Highway | exit to South Gippsland Freeway | leads to freeway
-Princes Highway | exit to South Gippsland Freeway | leads to freeway
-Princes Highway | exit to South Gippsland Freeway | leads to freeway
 Monash Freeway | exit to Springvale Road | NO RE-ENTRY
 Hume Highway | exit to Snowy Mountains Highway | NO RE-ENTRY
 Federal Highway | exit to Sutton Road | on-ramp 10 m
@@ -30,7 +27,6 @@ Monaro Highway | exit to Canberra Avenue | NO RE-ENTRY
 Monash Freeway | exit to Forster Road | on-ramp 90 m
 Monash Freeway | exit to Forster Road | on-ramp 10 m
 Capital Circle | exit to Canberra Avenue | NO RE-ENTRY
-Monaro Highway | exit to Lanyon Drive | on-ramp 20 m
 Calder Freeway | exit to Green Gully Road Offramp | NO RE-ENTRY
 Monaro Highway | exit to Hindmarsh Drive | on-ramp 150 m
 Monaro Highway | exit to Hindmarsh Drive | on-ramp 140 m
@@ -67,18 +63,15 @@ Western Freeway | exit to Ballan-Daylesford Road | on-ramp 30 m
 Yarra Glen | exit to Cotter Road | NO RE-ENTRY
 CityLink | exit to Dynon Road | NO RE-ENTRY
 Princes Freeway | exit to Morwell-Traralgon Road | NO RE-ENTRY
-South Gippsland Freeway | exit to Princes Highway | NO RE-ENTRY
-South Gippsland Freeway | exit to Princes Highway | NO RE-ENTRY
-South Gippsland Freeway | exit to South Gippsland Highway | NO RE-ENTRY
-South Gippsland Highway | exit to South Gippsland Freeway | leads to freeway
-South Gippsland Highway | exit to South Gippsland Freeway | leads to freeway
+South Gippsland Freeway | exit to Princes Highway | on-ramp 120 m
+South Gippsland Freeway | exit to Princes Highway | on-ramp 50 m
+South Gippsland Freeway | exit to South Gippsland Highway | on-ramp 10 m
 Princes Freeway | exit to O'Shea Road | on-ramp 30 m
-Western Freeway | exit to Melton Highway | NO RE-ENTRY
+Western Freeway | exit to Melton Highway | on-ramp 30 m
 CityLink | exit to Batman Avenue | NO RE-ENTRY
 Hoddle Street Offramp | exit to Hoddle Street | NO RE-ENTRY
 CityLink | exit to Power Street | on-ramp 0 m
 Calder Freeway | exit to Diggers Rest | on-ramp 50 m
-Princes Highway | exit to Huntingdale Road | NO RE-ENTRY
 Hume Freeway | exit to Glenrowan Road | NO RE-ENTRY
 Calder Freeway | exit to Keilor Road | on-ramp 20 m
 Parkes Way | exit to Commonwealth Avenue | on-ramp 30 m
@@ -96,20 +89,15 @@ Mornington Peninsula Freeway | exit to Palmerston Avenue | NO RE-ENTRY
 Monaro Highway | exit to Dairy Road | on-ramp 10 m
 Tullamarine Freeway | exit to Melrose Drive | NO RE-ENTRY
 Tullamarine Freeway | exit to English Street | on-ramp 20 m
-Princes Highway | exit to Wellington Road | on-ramp 130 m
 Princes Highway | exit to Moe | on-ramp 20 m
 Princes Highway | exit to Princes Way | on-ramp 50 m
 Princes Freeway | exit to Strzelecki Highway | on-ramp 290 m
-Melton Highway | exit to Western Freeway | leads to freeway
 Federal Highway | exit to McKeahnie Lane | on-ramp 10 m
-Melton Highway | exit to Western Freeway | leads to freeway
 Western Freeway | exit to Garrards Lane | on-ramp 10 m
 Western Freeway | exit to Mortons Road | NO RE-ENTRY
-Princes Highway | exit to North Road | on-ramp 180 m
 Western Ring Road | exit to Tullamarine Freeway | leads to freeway
 Calder Freeway | exit to Keilor Park Drive | NO RE-ENTRY
 Tullamarine Freeway | exit to Airport West | on-ramp 160 m
-Hume Highway | exit to Craigieburn Road | on-ramp 30 m
 Barton Highway | exit to Hume Highway | leads to freeway
 Dandenong Bypass | exit to Frankston-Dandenong Road | on-ramp 40 m
 Dandenong Bypass | exit to Frankston-Dandenong Road | on-ramp 20 m
@@ -118,14 +106,11 @@ Western Freeway | exit to Bacchus Marsh Road | NO RE-ENTRY
 Calder Freeway | exit to Woodend | NO RE-ENTRY
 Calder Freeway | exit to Springvale Road | on-ramp 30 m
 Princes Freeway | exit to Nar Nar Goon | on-ramp 50 m
-Burwood Highway | exit to Templeton Street | NO RE-ENTRY
-Burwood Highway | exit to Springvale Road | on-ramp 20 m
 Tullamarine Freeway | exit to Bell Street Offramp | NO RE-ENTRY
 Western Ring Road | exit to Keilor Park Drive | on-ramp 40 m
 Hume Highway | exit to Yass Valley Way | on-ramp 20 m
 Hume Highway | exit to Barton Highway | leads to freeway
 Barton Highway | exit to Yass | on-ramp 30 m
-Burwood Highway | exit to Stud Road | on-ramp 30 m
 Federal Highway | exit to Sutton Road | on-ramp 90 m
 Tullamarine Freeway | exit to Mickleham Road | on-ramp 40 m
 Hume Freeway | exit to Benalla | on-ramp 50 m
@@ -134,8 +119,6 @@ Calder Freeway | exit to Calder In - Western Ring Out Ramp | on-ramp 360 m
 Calder Freeway | exit to Keilor Park Drive | on-ramp 20 m
 CityLink | exit to Pascoe Vale Road | NO RE-ENTRY
 CityLink In - West Gate Out Ramp | exit to Prohasky Street | on-ramp 50 m
-Federal Highway | exit to Barton Highway | NO RE-ENTRY
-Barton Highway | exit to Federal Highway | NO RE-ENTRY
 Princes Freeway | exit to Officer South | on-ramp 50 m
 Princes Freeway | exit to Cardinia Road | on-ramp 50 m
 Western Freeway | exit to Old Western Highway | on-ramp 30 m
@@ -147,14 +130,11 @@ Hume Freeway | exit to Cooper Street Offramp | on-ramp 50 m
 Hume Freeway | exit to Cooper Street | on-ramp 50 m
 Princes Freeway | exit to Pakenham | on-ramp 50 m
 Princes Freeway | exit to Princes Way | NO RE-ENTRY
-Burwood Highway | exit to Springvale Road | on-ramp 20 m
 Western Ring Road | exit to Sydney Road | NO RE-ENTRY
 Goulburn Valley Freeway | exit to Murchison - Violet Town Road | on-ramp 100 m
 Hume Highway | exit to Brayton Road | on-ramp 0 m
 Princes Freeway Onramp | exit to Forest Road South | NO RE-ENTRY
-Nepean Highway | exit to Warrigal Road | on-ramp 10 m
 Metropolitan Ring Road | exit to Plenty Road | on-ramp 40 m
-Princes Highway | exit to Princes Freeway Onramp | NO RE-ENTRY
 Princes Freeway | exit to Kororoit Creek Road | on-ramp 40 m
 West Gate Freeway (Local) | exit to Grieve Parade | NO RE-ENTRY
 Hume Highway | exit to Borella Road | on-ramp 10 m
@@ -163,8 +143,6 @@ Calder Freeway | exit to Malmsbury East Road | on-ramp 50 m
 Calder Freeway | exit to Malmsbury East Road | on-ramp 90 m
 Princes Freeway | exit to Nar Nar Goon Connection Road Off Ramp | on-ramp 50 m
 Gungahlin Drive | exit to Belconnen Way | NO RE-ENTRY
-Burwood Highway | exit to Lakeside Drive | on-ramp 10 m
-Burwood Highway | exit to Woodvale Court | on-ramp 10 m
 Hume Freeway | exit to Kilmore - Broadford Road | NO RE-ENTRY
 Ringwood Bypass | exit to Ringwood North | on-ramp 20 m
 EastLink | exit to Police Road Off Ramp | NO RE-ENTRY
@@ -172,29 +150,22 @@ EastLink | exit to Monash Freeway On Ramp | NO RE-ENTRY
 Monash Freeway | exit to Police Road Off Ramp | NO RE-ENTRY
 Western Freeway | exit to Hopkins Road | on-ramp 20 m
 Western Freeway | exit to Hopkins Road | NO RE-ENTRY
-Burwood Highway | exit to EastLink | leads to freeway
-Burwood Highway | exit to EastLink | leads to freeway
-EastLink | exit to Burwood Highway | NO RE-ENTRY
+EastLink | exit to Burwood Highway | on-ramp 40 m
 Western Ring Road | exit to Ballarat Road | NO RE-ENTRY
 Western Ring Road | exit to Furlong Road | on-ramp 30 m
 Western Ring Road | exit to Furlong Road | on-ramp 60 m
-EastLink | exit to Princes Highway | NO RE-ENTRY
+EastLink | exit to Princes Highway | on-ramp 50 m
 EastLink | exit to Mornington Peninsula Freeway | leads to freeway
 EastLink | exit to Rutherford Road | NO RE-ENTRY
 Goulburn Valley Freeway | exit to Wahring-Murchison East Road | NO RE-ENTRY
 Goulburn Valley Freeway | exit to rest_area | on-ramp 140 m
-Princes Highway | exit to Springvale Road | on-ramp 30 m
 Goulburn Valley Freeway | exit to Service_Centre | on-ramp 190 m
-Maroondah Highway | exit to EastLink | leads to freeway
-Maroondah Highway | exit to EastLink | leads to freeway
-Maroondah Highway | exit to EastLink | leads to freeway
-Maroondah Highway | exit to EastLink | leads to freeway
-EastLink | exit to Ringwood Bypass | NO RE-ENTRY
+EastLink | exit to Ringwood Bypass | on-ramp 50 m
 EastLink | exit to Ferntree Gully Road | on-ramp 120 m
 EastLink | exit to Caribbean Park Drive | on-ramp 20 m
 EastLink | exit to Wellington Road | on-ramp 50 m
 EastLink | exit to Wellington Road | on-ramp 30 m
-EastLink | exit to Dandenong Bypass | NO RE-ENTRY
+EastLink | exit to Dandenong Bypass | on-ramp 100 m
 EastLink | exit to Thompson Road | on-ramp 50 m
 EastLink | exit to Thompson Road | on-ramp 70 m
 EastLink | exit to Greens Road | on-ramp 40 m
@@ -203,7 +174,6 @@ Monash Freeway | exit to Burke Road | on-ramp 20 m
 Monash Freeway | exit to Burke Road | on-ramp 20 m
 Eastern Freeway | exit to Doncaster Road | on-ramp 30 m
 Eastern Freeway | exit to Doncaster Road | on-ramp 50 m
-Princes Highway | exit to City Circuit | on-ramp 20 m
 Western Freeway Offramp | exit to Western Ring Road | leads to freeway
 Monash Freeway | exit to Ernst Wanke Road | NO RE-ENTRY
 Western Ring Road | exit to Service Centre | on-ramp 40 m
@@ -216,19 +186,13 @@ West Gate Freeway (Local) | exit to Millers Road | on-ramp 20 m
 Hume Freeway | exit to Melbourne Road | NO RE-ENTRY
 Hume Freeway | exit to Melrose Drive | NO RE-ENTRY
 Western Ring Road | exit to Service Centre | NO RE-ENTRY
-Barton Highway | exit to Gungahlin Drive | leads to freeway
-Melton Highway | exit to Carrington Street | NO RE-ENTRY
-Hume Highway | exit to Cooper Street | NO RE-ENTRY
 Hume Freeway | exit to Service Centre | NO RE-ENTRY
 Monash Freeway | exit to Belgrave - Hallam Road | on-ramp 30 m
 Calder Freeway | exit to Sunshine Avenue | on-ramp 0 m
 Calder Freeway | exit to Calder Park Drive | on-ramp 0 m
 Calder Freeway | exit to Organ Pipes Road | on-ramp 0 m
 Calder Freeway | exit to Service Centre | on-ramp 150 m
-Melton Highway | exit to Western Freeway | leads to freeway
 CityLink | exit to St Kilda | NO RE-ENTRY
-Melton Highway | exit to Calder Park Drive | on-ramp 30 m
-Melton Highway | exit to Calder Park Drive | on-ramp 30 m
 Hume Freeway | exit to Craigieburn Road East | NO RE-ENTRY
 Calder Freeway | exit to Gap Road | on-ramp 20 m
 Calder Freeway | exit to Vineyard Road | on-ramp 110 m
@@ -254,7 +218,6 @@ Hume Highway | exit to Borella Road | on-ramp 10 m
 Princes Freeway | exit to Ballarat Road | on-ramp 110 m
 Princes Freeway | exit to Ballarat Road | on-ramp 30 m
 Western Ring Road | exit to Sunshine Avenue | on-ramp 40 m
-Barton Highway | exit to Gungahlin Drive | leads to freeway
 Calder Freeway | exit to Station Road Offramp | on-ramp 50 m
 Calder Freeway | exit to Station Road Offramp | on-ramp 50 m
 Calder Freeway | exit to Melbourne Road | on-ramp 10 m
@@ -263,7 +226,6 @@ Princes Freeway | exit to One Hundred and Sixty South Road | on-ramp 90 m
 Princes Freeway | exit to Little River Road | on-ramp 0 m
 Hume Highway | exit to Service Centre | NO RE-ENTRY
 Hume Freeway | exit to Beechworth-Chiltern Road | on-ramp 60 m
-Sturt Highway | exit to Olympic Highway | NO RE-ENTRY
 Western Freeway | exit to Daylesford Road | on-ramp 10 m
 Western Freeway | exit to Midland Highway | on-ramp 50 m
 Western Freeway | exit to Creswick Road | on-ramp 0 m
@@ -285,13 +247,9 @@ Hume Freeway | exit to Rest Area Offramp | on-ramp 250 m
 Hume Freeway | exit to Euroa Main Road | on-ramp 110 m
 Hume Freeway | exit to Euroa Main Road | on-ramp 30 m
 Hume Freeway | exit to Rest Area Offramp | on-ramp 230 m
-Nepean Highway | exit to Rusden Street | NO RE-ENTRY
 Calder Freeway | exit to Pyrenees Highway | on-ramp 110 m
 Calder Freeway | exit to Harcourt | on-ramp 70 m
-Midland Highway | exit to Calder Freeway | leads to freeway
 Calder Freeway | exit to Pyrenees Highway | on-ramp 10 m
-Burwood Highway | exit to Middleborough Road | on-ramp 10 m
-Burwood Highway | exit to Middleborough Road | NO RE-ENTRY
 Western Freeway | exit to Pentland Hills Road | on-ramp 0 m
 Western Freeway | exit to Pykes Creek Road | on-ramp 300 m
 Western Freeway | exit to Inglis Street | on-ramp 30 m
@@ -308,7 +266,6 @@ Princes Freeway | exit to Barrabool Road | on-ramp 30 m
 CityLink | exit to West Gate Freeway | leads to freeway
 West Gate Freeway | exit to Montague Street | NO RE-ENTRY
 Princes Freeway | exit to Beach Road | on-ramp 0 m
-Nepean Highway | exit to Volitans Avenue | NO RE-ENTRY
 Hume Highway | exit to Olympic Highway Off Ramp | on-ramp 350 m
 Western Freeway | exit to Daylesford Road | on-ramp 20 m
 Hume Highway | exit to Muttama Road | on-ramp 50 m
@@ -316,7 +273,6 @@ Hume Highway | exit to Muttama Road | on-ramp 50 m
 Princes Highway | exit to Rest Area | on-ramp 130 m
 Hume Highway | exit to Jindera | on-ramp 40 m
 Caswell Drive | exit to Belconnen Way | NO RE-ENTRY
-Barton Highway | exit to Gungahlin Drive | leads to freeway
 Eastern Freeway | exit to Chandler Highway Offramp | on-ramp 140 m
 Western Freeway | exit to Old Western Highway | on-ramp 0 m
 Princes Freeway | exit to Colac Road | NO RE-ENTRY
@@ -327,26 +283,18 @@ Princes Freeway | exit to Point Wilson Road | NO RE-ENTRY
 Princes Freeway | exit to Drouin | on-ramp 160 m
 Hume Highway | exit to Collector Road | NO RE-ENTRY
 Goulburn Valley Freeway | exit to Grimwade Road | on-ramp 0 m
-Maroondah Highway | exit to Beaufort Road | on-ramp 0 m
 Federal Highway | exit to Hume Highway | leads to freeway
 Hume Highway | exit to Sheahan Drive | on-ramp 0 m
 Hume Highway | exit to Sheridan Street | on-ramp 10 m
 Hume Highway | exit to Sheridan Street | NO RE-ENTRY
 Princes Freeway | exit to Princes Way | on-ramp 0 m
 Princes Highway | exit to Darnum - Shady Creek Road | on-ramp 0 m
-Princes Highway | exit to Darling Road | NO RE-ENTRY
-EastLink | exit to Burwood Highway | NO RE-ENTRY
+EastLink | exit to Burwood Highway | on-ramp 30 m
 Princes Freeway | exit to Old Gippstown Drive | on-ramp 20 m
 Hume Freeway | exit to Service Centre Bay | on-ramp 360 m
 Hume Highway | exit to East Street | on-ramp 10 m
-Melton Highway | exit to Watergardens Circuit Road | on-ramp 30 m
 Calder Freeway | exit to Kings Road | on-ramp 30 m
 Calder Freeway | exit to Kings Road | on-ramp 40 m
-Melton Highway | exit to Kings Road | on-ramp 30 m
-Melton Highway | exit to Kings Road | on-ramp 30 m
-Melton Highway | exit to Gourlay Road | on-ramp 50 m
-Melton Highway | exit to Banchory Avenue | on-ramp 30 m
-Melton Highway | exit to The Parks | on-ramp 30 m
 EastLink | exit to Peninsula Link | leads to freeway
 Peninsula Link | exit to Frankston-Dandenong Road | on-ramp 40 m
 Peninsula Link | exit to Frankston-Dandenong Road | on-ramp 50 m
@@ -360,12 +308,7 @@ Peninsula Link | exit to Bungower Road | on-ramp 50 m
 Peninsula Link | exit to Mornington | NO RE-ENTRY
 Peninsula Link | exit to Frankston-Flinders Road | on-ramp 20 m
 Princes Freeway | exit to Beach Road | on-ramp 0 m
-Princes Highway | exit to EastLink | leads to freeway
-Princes Highway | exit to EastLink | leads to freeway
 Dandenong Bypass | exit to South Gippsland Highway | NO RE-ENTRY
-South Gippsland Highway | exit to Dandenong Bypass | NO RE-ENTRY
-Federal Highway | exit to Flemington Road | on-ramp 30 m
-Federal Highway | exit to Phillip Avenue | on-ramp 20 m
 Western Freeway | exit to Bungaree - Wallace Road | on-ramp 40 m
 Adelaide Avenue | exit to Empire Circuit | on-ramp 0 m
 Hume Freeway | exit to Greta Road | on-ramp 70 m
@@ -373,7 +316,7 @@ Hume Freeway | exit to Greta Road | on-ramp 0 m
 Hume Freeway | exit to Indigo Creek Road | on-ramp 130 m
 Hume Freeway | exit to Indigo Creek Road | on-ramp 100 m
 Goulburn Valley Freeway | exit to Calder Woodburn Rest Area | on-ramp 170 m
-Gungahlin Drive | exit to Barton Highway | NO RE-ENTRY
+Gungahlin Drive | exit to Barton Highway | on-ramp 320 m
 Hume Freeway | exit to Reef Hills | on-ramp 190 m
 Hume Freeway | exit to ? | on-ramp 200 m
 Hume Freeway | exit to Benalla - Winton Road | on-ramp 0 m
@@ -384,44 +327,35 @@ Hume Freeway | exit to ? | on-ramp 280 m
 Hume Freeway | exit to Dominance Rest Area | on-ramp 320 m
 Hume Freeway | exit to Wangaratta Road | on-ramp 0 m
 Hume Freeway | exit to Rutherglen - Springhurst Road | on-ramp 50 m
-South Gippsland Highway | exit to Thompsons Road | NO RE-ENTRY
-Monaro Highway | exit to Mugga Lane | NO RE-ENTRY
 Hume Freeway | exit to Murray Valley Highway | on-ramp 0 m
 Hume Freeway | exit to Murray Valley Highway | on-ramp 50 m
 EastLink | exit to Springvale Road | on-ramp 60 m
 Eastern Freeway | exit to Springvale Road | on-ramp 80 m
 Western Freeway | exit to Powernap Area | on-ramp 190 m
-Midland Highway | exit to Calder Freeway | leads to freeway
 Western Freeway | exit to Service Centre Offramp | on-ramp 140 m
 Western Freeway | exit to Service Centre Offramp | on-ramp 60 m
 Dandenong Bypass | exit to Chandler Road | on-ramp 20 m
-Princes Highway | exit to Dandenong Road | NO RE-ENTRY
 Western Freeway | exit to Old Melbourne Road | on-ramp 40 m
 Western Freeway | exit to Butter Factory Road | NO RE-ENTRY
 EastLink | exit to Police Road | NO RE-ENTRY
-Barton Highway | exit to Gungahlin Drive | leads to freeway
-Gungahlin Drive | exit to Barton Highway | NO RE-ENTRY
+Gungahlin Drive | exit to Barton Highway | on-ramp 270 m
 Parkes Way | exit to Lady Denman Drive | NO RE-ENTRY
 Western Freeway | exit to Sunraysia Highway | on-ramp 110 m
 Western Freeway | exit to Sunraysia Highway | on-ramp 0 m
 Western Freeway | exit to Learmonth Road | on-ramp 60 m
 Western Freeway | exit to Howe Street | on-ramp 40 m
 Hume Freeway | exit to Rest Area | on-ramp 170 m
-Hume Highway | exit to Grasslands Avenue | on-ramp 20 m
 Dandenong Bypass | exit to Springvale Road | NO RE-ENTRY
 Mornington Peninsula Freeway | exit to Thompson Road Offramp | on-ramp 40 m
 Mornington Peninsula Freeway | exit to Thompson Road | on-ramp 20 m
 Frankston Freeway | exit to Frankston-Dandenong Road | NO RE-ENTRY
 Peninsula Link | exit to Frankston Freeway | leads to freeway
-Maroondah Highway | exit to Victoria Road | NO RE-ENTRY
 Frankston Freeway | exit to Farrell Street | on-ramp 100 m
 Frankston Freeway | exit to Seaford Road | on-ramp 30 m
 Frankston Freeway | exit to Seaford Road | on-ramp 30 m
 Princes Freeway | exit to Service Centre Bay | on-ramp 200 m
-Sturt Highway | exit to Newell Highway | NO RE-ENTRY
 Hume Highway | exit to Bowning Road | on-ramp 10 m
 Princes Freeway | exit to Anglesea Road | on-ramp 60 m
-Hume Highway | exit to Stanley Drive | on-ramp 10 m
 Ringwood Bypass | exit to Ringwood Street | on-ramp 20 m
 Hume Highway | exit to Coolac Road | NO RE-ENTRY
 South Gippsland Freeway | exit to Pound Road | NO RE-ENTRY
@@ -435,7 +369,6 @@ Western Freeway | exit to Truck Parking Area | on-ramp 290 m
 Goulburn Valley Freeway | exit to Mitchellstown | on-ramp 70 m
 Hume Highway | exit to Mates Gully Road | NO RE-ENTRY
 Western Freeway | exit to ? | on-ramp 250 m
-Princes Highway | exit to Warrigal Road | on-ramp 20 m
 Princes Freeway | exit to Rest Area | on-ramp 340 m
 Princes Freeway | exit to Rest Area | on-ramp 330 m
 Hume Highway | exit to Sydney Road | on-ramp 220 m
@@ -452,17 +385,13 @@ CityLink | exit to Ormond Road | NO RE-ENTRY
 Dandenong Bypass | exit to Chapel Road | on-ramp 40 m
 Dandenong Bypass | exit to Chapel Road | on-ramp 20 m
 Dandenong Bypass | exit to Chandler Road | NO RE-ENTRY
-EastLink | exit to Dandenong Bypass | NO RE-ENTRY
+EastLink | exit to Dandenong Bypass | on-ramp 30 m
 Dandenong Bypass | exit to EastLink | leads to freeway
 Dandenong Bypass | exit to EastLink | leads to freeway
 Peninsula Link | exit to Frankston-Flinders Road | on-ramp 30 m
 Dandenong Bypass | exit to Perry Road | on-ramp 40 m
 Hume Highway | exit to Snowy Mountains Highway | on-ramp 120 m
 Hume Freeway | exit to Broadford - Wandong Road | on-ramp 0 m
-Federal Highway | exit to ? | on-ramp 0 m
-Federal Highway | exit to Stirling Avenue | on-ramp 0 m
-South Gippsland Highway | exit to South Gippsland Freeway | leads to freeway
-South Gippsland Highway | exit to South Link | on-ramp 20 m
 Calder Freeway | exit to Sunbury | on-ramp 160 m
 Calder Freeway | exit to Mundy Road | on-ramp 10 m
 Calder Freeway | exit to Bulla - Diggers Rest Road Offramp | on-ramp 50 m
@@ -473,9 +402,7 @@ Hume Highway | exit to Goulburn | on-ramp 70 m
 Hume Highway | exit to Medway Road | on-ramp 260 m
 Princes Freeway | exit to Aviation Road | on-ramp 30 m
 Princes Freeway | exit to Newland Street | on-ramp 0 m
-Olympic Highway | exit to Sturt Highway | NO RE-ENTRY
 Calder Freeway | exit to Edgecombe Road | on-ramp 0 m
-Kings Highway | exit to Weetalabah Drive | NO RE-ENTRY
 Hume Freeway | exit to Glenrowan - Moyhu Road | NO RE-ENTRY
 Western Ring Road | exit to Princes Freeway | leads to freeway
 Eastern Freeway | exit to Elgar Road | NO RE-ENTRY
@@ -483,55 +410,40 @@ EastLink | exit to Canterbury Road | on-ramp 60 m
 EastLink | exit to Canterbury Road | on-ramp 50 m
 Adelaide Avenue | exit to National Circuit | on-ramp 0 m
 Calder Freeway | exit to Burton Avenue | on-ramp 0 m
-Princes Highway | exit to Henty Highway | NO RE-ENTRY
 Hume Freeway | exit to Euroa Main Road Offramp | on-ramp 50 m
 Hume Highway | exit to Old Hume Highway | NO RE-ENTRY
 Hume Highway | exit to Middle Street | NO RE-ENTRY
 Hume Highway | exit to Mount Street | on-ramp 0 m
-Princes Highway | exit to Corrigan Road | on-ramp 20 m
 Hume Highway | exit to Albury Street | on-ramp 0 m
 Hume Highway | exit to Holbrook Wagga Road | on-ramp 0 m
 Hume Highway | exit to Holbrook Wagga Road | on-ramp 0 m
 Hume Freeway | exit to Rest Area | on-ramp 230 m
-Princes Highway | exit to Chandler Road | NO RE-ENTRY
 Hume Highway | exit to Marulan South Road | on-ramp 0 m
 Hume Highway | exit to Heavy Vehicle Safety Station | on-ramp 60 m
 Western Freeway | exit to Avenue Road | on-ramp 50 m
 Hume Freeway | exit to Gunns Gully Road | on-ramp 0 m
 Goulburn Valley Freeway | exit to ? | on-ramp 340 m
 Hume Freeway | exit to Rutherglen - Springhurst Road | on-ramp 0 m
-Princes Highway | exit to ? | on-ramp 140 m
 Calder Freeway | exit to Calder Raceway | on-ramp 10 m
 Calder Freeway | exit to Calder Raceway | on-ramp 10 m
-Melton Highway | exit to The Bellevue | on-ramp 20 m
-Melton Highway | exit to Watergardens Circuit Road | on-ramp 40 m
-Maroondah Highway | exit to Ringwood Bypass | NO RE-ENTRY
 Ringwood Bypass | exit to Maroondah Highway | NO RE-ENTRY
 Princes Freeway | exit to Service Centre | on-ramp 390 m
 Western Ring Road | exit to Western Ring Out-Pascoe Vale Ramp Of | NO RE-ENTRY
 Hume Freeway | exit to Rest Area | on-ramp 200 m
 Hume Freeway | exit to Great Alpine Road | on-ramp 110 m
 Hume Freeway | exit to Great Alpine Road | on-ramp 160 m
-Melton Highway | exit to Sandpiper Drive | NO RE-ENTRY
 Western Freeway | exit to Trawalla Road | NO RE-ENTRY
 Western Freeway | exit to Remembrance Drive | on-ramp 0 m
-South Gippsland Highway | exit to Lynes Road | on-ramp 0 m
 Dandenong Bypass | exit to Perry Road | on-ramp 40 m
 Hume Freeway | exit to Rest Area | on-ramp 350 m
 Goulburn Valley Freeway | exit to Hume Freeway | leads to freeway
 Metropolitan Ring Road | exit to Dalton Road | on-ramp 30 m
 Calder Freeway | exit to Kyneton | on-ramp 60 m
 Calder Freeway | exit to Black Forest Drive | on-ramp 50 m
-Nepean Highway | exit to Tower Road | NO RE-ENTRY
 Dandenong Bypass | exit to EastLink | leads to freeway
-Western Highway | exit to Western Highway Service Road | NO RE-ENTRY
 Western Freeway | exit to ? | NO RE-ENTRY
-Nepean Highway | exit to Gould Street | NO RE-ENTRY
-Nepean Highway | exit to Pier Promenade | on-ramp 10 m
 Princes Freeway | exit to Service Centre | on-ramp 60 m
 Majura Parkway | exit to Fairbairn Avenue | on-ramp 110 m
-Midland Highway | exit to Hume Freeway | leads to freeway
-South Gippsland Highway | exit to Lineham Drive | on-ramp 0 m
 Hume Highway | exit to Annie Pyers Drive | on-ramp 10 m
 Peninsula Link | exit to Service Centre Offramp | on-ramp 40 m
 Goulburn Valley Freeway | exit to Tabilk - Monea Road | on-ramp 30 m
@@ -541,23 +453,18 @@ Goulburn Valley Freeway | exit to Noonans Road | NO RE-ENTRY
 Western Highway | exit to Eurambeen - Streatham Road | on-ramp 10 m
 Western Highway | exit to Raglan Road | on-ramp 0 m
 Peninsula Link | exit to Service Centre | on-ramp 80 m
-Calder Highway | exit to Calder Alternative Highway | on-ramp 120 m
 Princes Freeway | exit to Sneydes Road | on-ramp 40 m
 Princes Freeway | exit to Sneydes Road | on-ramp 40 m
 Hume Highway | exit to Marulan South | on-ramp 110 m
 West Gate Freeway (Local) | exit to Little Boundary Road | NO RE-ENTRY
-Princes Highway | exit to ? | NO RE-ENTRY
 Princes Freeway | exit to O'Shea Road | on-ramp 30 m
 West Gate Freeway | exit to Melbourne Road | on-ramp 30 m
 Metropolitan Ring Road | exit to Plenty Road | on-ramp 70 m
-Midland Highway | exit to Hume Freeway | leads to freeway
-Midland Highway | exit to Mansfield Road | NO RE-ENTRY
 Dingley Bypass | exit to Tootal Road | on-ramp 40 m
 Dingley Bypass | exit to Tootal Road | on-ramp 30 m
 Western Highway | exit to Peacocks Road | on-ramp 40 m
 Western Highway | exit to Caulfield Lane | on-ramp 0 m
 Parkes Way | exit to Allara Street | NO RE-ENTRY
-Henty Highway Link | exit to Henty Highway | NO RE-ENTRY
 Hume Highway | exit to Sturt Highway | on-ramp 0 m
 Majura Parkway | exit to Majura Road | on-ramp 0 m
 Calder Freeway | exit to Coburg | NO RE-ENTRY
@@ -577,55 +484,41 @@ Hume Highway | exit to Racecourse Road | NO RE-ENTRY
 Hume Highway | exit to Sydney Street | NO RE-ENTRY
 Hume Highway | exit to Gocup Road | on-ramp 0 m
 Calder Freeway | exit to Bell Street Offramp | NO RE-ENTRY
-Princes Highway | exit to Sale - Heyfield Road | NO RE-ENTRY
 Princes Freeway | exit to Western Ring Road | leads to freeway
 West Gate Freeway (Local) | exit to Millers Road | on-ramp 50 m
 Monash Freeway | exit to Ferntree Gully Road | NO RE-ENTRY
 Hume Freeway | exit to Harrys Creek Road | on-ramp 130 m
-Melton Highway | exit to McCubbin Drive | on-ramp 50 m
 Western Highway | exit to Rest Area | on-ramp 210 m
 Western Highway | exit to McKinnon Lane | on-ramp 0 m
-Nepean Highway | exit to Glen Huntly Road | NO RE-ENTRY
 Hume Highway | exit to Sturt Highway | NO RE-ENTRY
 West Gate Freeway (Local) | exit to Hyde Street | NO RE-ENTRY
 Western Freeway | exit to Halletts Way | NO RE-ENTRY
-Princes Highway | exit to Koornang Road | NO RE-ENTRY
 Western Freeway | exit to Mount Cottrell Road | on-ramp 0 m
 Western Highway | exit to ? | on-ramp 50 m
 Western Highway | exit to ? | on-ramp 40 m
-Monaro Highway | exit to Sheppard Street | on-ramp 10 m
-Monaro Highway | exit to David Warren Road | on-ramp 10 m
-Melton Highway | exit to Overton Lea Boulevard | NO RE-ENTRY
 Monaro Highway | exit to Newcastle Street | on-ramp 50 m
 Tuggeranong Parkway | exit to Cotter Road | on-ramp 60 m
 Majura Parkway | exit to Mount Majura Road | on-ramp 0 m
-Calder Highway | exit to Jock Comini Memorial | on-ramp 350 m
-Princes Highway | exit to Little Boundary-Princes In Ramp On | NO RE-ENTRY
-Goulburn Valley Highway | exit to River Road | NO RE-ENTRY
 Princes Freeway | exit to Marretts Road | on-ramp 200 m
 CityLink | exit to Bulla Road | NO RE-ENTRY
 Western Highway | exit to Stars Road | on-ramp 0 m
-Princes Highway | exit to EastLink | leads to freeway
-Calder Highway | exit to Service Centre | on-ramp 320 m
 Tullamarine Freeway | exit to Naarm Way | NO RE-ENTRY
-Princes Highway | exit to ? | on-ramp 290 m
 Monash Freeway | exit to South Gippsland Freeway | leads to freeway
 Western Ring Road | exit to Ballarat Road | NO RE-ENTRY
 Hume Highway | exit to Albury Street | on-ramp 0 m
 Hume Highway | exit to East Street | on-ramp 10 m
 Mornington Peninsula Freeway | exit to Lower Dandenong Road | on-ramp 30 m
-Princes Freeway | exit to Princes Freeway Onramp | NO RE-ENTRY
-EastLink | exit to Princes Highway | NO RE-ENTRY
+Princes Freeway | exit to Princes Freeway Onramp | on-ramp 20 m
+EastLink | exit to Princes Highway | on-ramp 60 m
 Monash Freeway | exit to Heatherton Road | on-ramp 90 m
-South Gippsland Freeway | exit to South Gippsland Highway | NO RE-ENTRY
+South Gippsland Freeway | exit to South Gippsland Highway | on-ramp 40 m
 Western Ring Road | exit to Melbourne | NO RE-ENTRY
 Calder Freeway | exit to Gap Road | on-ramp 50 m
 Western Freeway | exit to Robinsons Road | NO RE-ENTRY
 Western Freeway | exit to Hopetoun Park Road | NO RE-ENTRY
 Calder Freeway | exit to Trio Road | NO RE-ENTRY
 Calder Freeway | exit to Romsey Road | on-ramp 70 m
-Calder Freeway | exit to Midland Highway | NO RE-ENTRY
-Princes Highway | exit to EastLink | leads to freeway
+Calder Freeway | exit to Midland Highway | on-ramp 40 m
 Mornington Peninsula Freeway | exit to Springvale Road | on-ramp 30 m
 Mornington Peninsula Freeway | exit to Centre Dandenong Road | NO RE-ENTRY
 Hume Freeway | exit to Northern Highway | NO RE-ENTRY
@@ -638,26 +531,21 @@ Western Freeway | exit to Coburns Road | on-ramp 30 m
 Princes Freeway | exit to Healesville - Koo Wee Rup Road | on-ramp 20 m
 Western Freeway | exit to Service Centre | on-ramp 230 m
 Princes Freeway | exit to Service Centre Offramp | on-ramp 170 m
-South Gippsland Highway | exit to South Gippsland Freeway | leads to freeway
 Calder Freeway | exit to Couangalt Road | on-ramp 10 m
 Monash Freeway | exit to Stud Road | on-ramp 30 m
 Mornington Peninsula Freeway | exit to Thames Promenade | on-ramp 20 m
 West Gate Freeway | exit to Todd Road | on-ramp 120 m
 CityLink | exit to Yarra Boulevard | NO RE-ENTRY
 Western Ring Road | exit to Airport Drive | on-ramp 240 m
-Hume Highway | exit to Hume Freeway | leads to freeway
-Princes Highway | exit to South Gippsland Freeway | leads to freeway
 Monash Freeway | exit to Belgrave - Hallam Road | on-ramp 40 m
-EastLink | exit to Maroondah Highway | NO RE-ENTRY
+EastLink | exit to Maroondah Highway | on-ramp 60 m
 Gungahlin Drive | exit to Ginninderra Drive | on-ramp 30 m
-Princes Highway | exit to Monash Freeway | leads to freeway
 Monash Freeway | exit to Narre Warren North Road | on-ramp 130 m
-Princes Freeway | exit to Princes Highway | NO RE-ENTRY
+Princes Freeway | exit to Princes Highway | on-ramp 30 m
 Monash Freeway | exit to Princes Highway | on-ramp 70 m
 Hume Freeway | exit to Lithgow Street | on-ramp 0 m
-Princes Highway | exit to Monash Freeway | leads to freeway
 Hume Freeway | exit to Watson Street | NO RE-ENTRY
-Western Freeway | exit to Ferris Road | NO RE-ENTRY
+Western Freeway | exit to Ferris Road | on-ramp 100 m
 Princes Freeway | exit to Clyde Road | on-ramp 60 m
 Goulburn Valley Freeway | exit to Grimwade Road | on-ramp 100 m
 Dandenong Bypass | exit to EastLink | leads to freeway
@@ -666,14 +554,12 @@ Western Freeway | exit to Bacchus Marsh Road | NO RE-ENTRY
 Hume Freeway | exit to Tarcombe Street | on-ramp 110 m
 EastLink | exit to Cheltenham Road | NO RE-ENTRY
 Monash Freeway | exit to Narre Warren North Road | on-ramp 50 m
-Hume Freeway | exit to Midland Highway | NO RE-ENTRY
-Midland Highway | exit to Hume Freeway | leads to freeway
+Hume Freeway | exit to Midland Highway | on-ramp 140 m
 Metropolitan Ring Road | exit to Edgars Road | NO RE-ENTRY
 Princes Highway | exit to Princes Way | on-ramp 0 m
 Eastern Freeway | exit to Middleborough Road | on-ramp 40 m
 Calder Freeway | exit to McNamara Avenue | on-ramp 20 m
 Calder Freeway | exit to Woorite Place | NO RE-ENTRY
-Princes Highway | exit to Tinks Road | on-ramp 20 m
 Tullamarine Freeway | exit to Marker Road | NO RE-ENTRY
 Western Ring Road | exit to Boundary Road | on-ramp 40 m
 EastLink | exit to Boronia Road | on-ramp 40 m
@@ -681,25 +567,17 @@ EastLink | exit to Boronia Road | on-ramp 50 m
 Monash Freeway | exit to Toorak Road | on-ramp 60 m
 Barton Highway | exit to Yass | on-ramp 50 m
 Tullamarine Freeway | exit to Mercer Drive | NO RE-ENTRY
-Nepean Highway | exit to North Road | on-ramp 30 m
 CityLink | exit to Racecourse Road | NO RE-ENTRY
 Hume Freeway | exit to Snow Road | NO RE-ENTRY
-Nepean Highway | exit to ? | on-ramp 60 m
 Monash Freeway | exit to Stud Road | on-ramp 50 m
 EastLink | exit to High Street Road | on-ramp 60 m
-Princes Highway | exit to City Circuit | on-ramp 20 m
-Princes Highway | exit to Murrumbeena Road | NO RE-ENTRY
 Western Highway | exit to Buangor | NO RE-ENTRY
 Princes Freeway | exit to Duncans Road | on-ramp 60 m
 Eastern Freeway | exit to Chandler Highway | on-ramp 180 m
-Hume Freeway | exit to ? | NO RE-ENTRY
+Hume Freeway | exit to ? | on-ramp 150 m
 Hume Freeway | exit to Donnybrook Road Offramp | on-ramp 30 m
 Princes Freeway | exit to Commercial Road | NO RE-ENTRY
 Hume Highway | exit to Yass Valley Way | on-ramp 20 m
-Calder Highway | exit to Calder Alternative Highway | on-ramp 320 m
-Western Highway | exit to Horsham Road | on-ramp 10 m
-Western Highway | exit to Kornheim Road | NO RE-ENTRY
-Western Highway | exit to Dimboola - Rainbow Road | on-ramp 0 m
 Dingley Bypass | exit to Warrigal Road | NO RE-ENTRY
 Hume Freeway | exit to O'Herns Road | on-ramp 60 m
 Hume Freeway | exit to O'Herns Road | on-ramp 80 m
@@ -707,12 +585,10 @@ Mornington Peninsula Freeway | exit to Governor Road | on-ramp 0 m
 Mornington Peninsula Freeway | exit to Governor Road | on-ramp 0 m
 Western Highway | exit to Pope Road | NO RE-ENTRY
 Princes Freeway Onramp | exit to Princes Freeway | leads to freeway
-Melton Highway | exit to Navigation Drive | on-ramp 20 m
-Princes Highway | exit to Old Geelong Road Offramp | NO RE-ENTRY
+Princes Freeway Onramp | exit to Old Geelong Road Offramp | NO RE-ENTRY
 Hume Freeway | exit to ? | on-ramp 230 m
 Metropolitan Ring Road | exit to Epping | NO RE-ENTRY
 Ringwood Bypass | exit to EastLink | leads to freeway
-Princes Highway | exit to Basalt Road | on-ramp 10 m
 Hume Highway | exit to ? | on-ramp 50 m
 Western Freeway | exit to ? | on-ramp 140 m
 CityLink | exit to Footscray Road | on-ramp 70 m
@@ -721,57 +597,32 @@ Western Freeway Offramp | exit to Western Ring Road | leads to freeway
 Dingley Bypass | exit to Mornington Peninsula Freeway | leads to freeway
 Princes Freeway | exit to Palmers Road | NO RE-ENTRY
 Western Freeway | exit to Troups Road North | on-ramp 0 m
-Bass Highway | exit to South Gippsland Highway | NO RE-ENTRY
 South Gippsland Freeway | exit to Monash Freeway | leads to freeway
 West Gate Tunnel | exit to Mackenzie Road | NO RE-ENTRY
-Goulburn Valley Highway | exit to Sanctuary Drive | NO RE-ENTRY
 West Gate Freeway | exit to CityLink | leads to freeway
 Hume Freeway | exit to Epping | NO RE-ENTRY
-South Gippsland Highway | exit to Lonsdale Street | NO RE-ENTRY
-Princes Highway | exit to South Gippsland Highway | NO RE-ENTRY
-Nepean Highway | exit to ? | on-ramp 60 m
-Nepean Highway | exit to ? | NO RE-ENTRY
-Nepean Highway | exit to Nepean Highway | NO RE-ENTRY
-Nepean Highway | exit to Dandenong South | on-ramp 120 m
 Gungahlin Drive | exit to Aranda | NO RE-ENTRY
 Parkes Way | exit to Glenloch Interchange | leads to freeway
 Princes Freeway | exit to Officer South Road | NO RE-ENTRY
 Princes Freeway Onramp | exit to Princes Freeway | leads to freeway
 Western Freeway | exit to ? | on-ramp 190 m
 Hume Freeway | exit to Metropolitan Ring Road | leads to freeway
-Burwood Highway | exit to EastLink | leads to freeway
-Burwood Highway | exit to EastLink | leads to freeway
 CityLink | exit to Toorak Road | on-ramp 50 m
 Greensborough Bypass | exit to Metropolitan Ring Road | leads to freeway
-Princes Highway | exit to Princes Freeway | leads to freeway
 Mornington Peninsula Freeway | exit to Woodlands Drive | on-ramp 160 m
 West Gate Freeway (Local) | exit to Williamstown Road | on-ramp 30 m
 Princes Freeway | exit to McGregor Road Off Ramp | on-ramp 50 m
 CityLink | exit to Citylink In-Flemington Ramp Of | on-ramp 320 m
-Hume Highway | exit to Austrak Drive | on-ramp 10 m
-Hume Highway | exit to Patullos Lane | on-ramp 10 m
 Calder Freeway | exit to Romsey Road | on-ramp 110 m
 Eastern Freeway | exit to Thompsons Road | NO RE-ENTRY
-Princes Highway | exit to Atkinson Street | NO RE-ENTRY
 West Gate Freeway (Express) | exit to Western Ring Road | leads to freeway
 Majura Parkway | exit to Morshead Drive Offramp | NO RE-ENTRY
-Princes Highway | exit to Clayton Road | NO RE-ENTRY
-Bellarine Highway | exit to Simons Road | NO RE-ENTRY
-Western Port Highway | exit to Ballarto Road | on-ramp 30 m
-Western Port Highway | exit to Ballarto Road | on-ramp 50 m
 Peninsula Link | exit to EastLink | leads to freeway
-Princes Highway | exit to Sneydes Road | on-ramp 20 m
-Princes Highway | exit to Derrimut Road | on-ramp 20 m
-Princes Highway | exit to Dandenong Road | NO RE-ENTRY
 Tullamarine Freeway | exit to Tullamarine In - Mickleham Ramp Of | on-ramp 60 m
 Tuggeranong Parkway | exit to Lady Denman Drive | on-ramp 10 m
 Hume Highway | exit to Gundaroo Road | NO RE-ENTRY
-South Gippsland Highway | exit to Cranbourne | NO RE-ENTRY
-Bellarine Highway | exit to Claremont Drive | NO RE-ENTRY
 Federal Highway | exit to Bungendore Road | NO RE-ENTRY
 Capital Circle | exit to State Circle | NO RE-ENTRY
-Princes Highway | exit to Gallop Street | NO RE-ENTRY
-Princes Highway | exit to Poath Road | NO RE-ENTRY
 CityLink | exit to Footscray Road | NO RE-ENTRY
 EastLink | exit to High Street Road | on-ramp 70 m
 West Gate Freeway | exit to West Gate In - Cook Ramp Of | on-ramp 100 m
@@ -782,7 +633,6 @@ Hume Highway | exit to George Street | on-ramp 50 m
 West Gate Tunnel | exit to Appleton Dock Road | NO RE-ENTRY
 Princes Freeway | exit to Buln Buln Road | on-ramp 0 m
 Metropolitan Ring Road | exit to Greensborough Bypass | NO RE-ENTRY
-Western Port Highway | exit to Central Parkway | NO RE-ENTRY
 Metropolitan Ring Road | exit to Dalton Road | on-ramp 30 m
 Monash Freeway | exit to Jacksons Road | NO RE-ENTRY
 Metropolitan Ring Road | exit to Hume Freeway | leads to freeway
