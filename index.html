@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Heading · v17</title>
+<title>Heading · v18</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -1068,19 +1068,6 @@
   draw();
   // Cache the page, saved road data and viewed map tiles so it keeps working with weak signal.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
-})();
-</script>
-<script>
-/* iOS Home Screen quirk: layout viewport can come up ~47px short. Force full screen height. */
-(function(){
-  function fit(){
-    var b=document.body, sw=screen.width, sh=screen.height;
-    var h=(window.innerWidth>window.innerHeight)?Math.min(sw,sh):Math.max(sw,sh);
-    if(window.navigator.standalone && h>window.innerHeight){ b.style.bottom='auto'; b.style.height=h+'px'; }
-    else { b.style.height=''; b.style.bottom='0'; }
-  }
-  fit(); addEventListener('resize',fit); addEventListener('orientationchange',function(){setTimeout(fit,300)});
-  addEventListener('load',fit); setTimeout(fit,500);
 })();
 </script>
 </body>
