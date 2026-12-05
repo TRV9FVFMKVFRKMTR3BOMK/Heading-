@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Heading · v15</title>
+<title>Heading · v16</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -19,6 +19,7 @@
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
   html { background:var(--grad) fixed; }
   body { background:transparent; display:flex; flex-direction:column;
+    position:fixed; top:0; left:0; right:0; bottom:0; height:auto;
     padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px); }
   #compass { width:100%; height:46px; display:block; flex:none; }
   #readout { display:flex; align-items:center; justify-content:space-between; padding:0 18px; flex:none; }
