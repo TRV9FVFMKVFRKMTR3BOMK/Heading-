@@ -4,6 +4,8 @@ name: Build Victoria road data v2
 # Reads build_roads.py from this repo, so changes only need that file re-uploaded.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 16 1 * *'   # 16:00 UTC on the 1st = 3am Melbourne (AEDT) on the 2nd; about 2am in winter
 
 permissions:
   contents: write
