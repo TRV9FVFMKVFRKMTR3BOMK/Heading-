@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v23</title>
+<title>Heading · v24</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -478,7 +478,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {};
+      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -494,6 +494,18 @@
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
           els.push({ tags:{ highway:NAMES[w[0]], name:w[1] }, geometry:g });
           if (w[1]) rk[w[1]] = Math.max(rk[w[1]] || 0, w[0] + 1);
+        });
+        (c.s || []).forEach(function (w) {   // snap-only side streets: used to name the road you're on, never drawn
+          var f = w[1], i, near = false;
+          for (i = 0; i < f.length; i += 2) {
+            if (Math.abs(f[i] - lat) < 0.012 && Math.abs(f[i + 1] - lon) < 0.015) { near = true; break; }
+          }
+          if (!near) return;
+          var id = 's|' + w[0] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          if (seen[id]) return; seen[id] = 1;
+          var g = [];
+          for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
+          minor.push({ name:w[0], g:g });
         });
         c.j.forEach(function (j) {
           if (dist(lat, lon, j[0], j[1]) >= 1000) return;
@@ -511,6 +523,12 @@
         return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry,
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
+      });
+      minor.forEach(function (w) {
+        if (hidden(w.name) || isRouteCode(w.name)) return;
+        var la = w.g.map(function (p) { return p.lat; }), lo = w.g.map(function (p) { return p.lon; });
+        snapWays.push({ name:w.name, g:w.g, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
+                                               Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
       junctions = js; exitList = xs; roadRank = rk;
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.

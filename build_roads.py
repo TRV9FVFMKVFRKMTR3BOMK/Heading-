@@ -54,6 +54,7 @@ class PassB(osmium.SimpleHandler):
         self.names = {}
         self.coords = {}
         self.lines = []
+        self.minor = []
         self.bear = {}
         self.short = []
     def way(self, w):
@@ -78,6 +79,18 @@ class PassB(osmium.SimpleHandler):
             for _, la, lo in pts:
                 flat.append(round(la, 5)); flat.append(round(lo, 5))
             self.lines.append((COLOUR[hw], name or '', flat))
+        elif name and hw in ('tertiary', 'unclassified', 'residential'):
+            # Snap-only lines (not drawn): lets the current-road sign switch instantly on any named street.
+            keep = [pts[0]]
+            for p_ in pts[1:-1]:
+                if hav(keep[-1][1], keep[-1][2], p_[1], p_[2]) >= 12:
+                    keep.append(p_)
+            keep.append(pts[-1])
+            if len(keep) >= 2:
+                fl = []
+                for _, la, lo in keep:
+                    fl.append(round(la, 5)); fl.append(round(lo, 5))
+                self.minor.append((name, fl))
         if name:
             for ref, la, lo in pts:
                 if ref in self.majornodes:
@@ -120,7 +133,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
 for cls, name, flat in B.lines:
     seen = set()
@@ -134,6 +147,19 @@ for cls, name, flat in B.lines:
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
         bucket(k)['m'].append([cls, name, flat])
+
+for name, flat in B.minor:
+    seen = set()
+    for i in range(0, len(flat), 2):
+        seen.add(cell(flat[i], flat[i + 1]))
+        if i >= 2:
+            la0, lo0, la1, lo1 = flat[i - 2], flat[i - 1], flat[i], flat[i + 1]
+            n = int(max(abs(la1 - la0), abs(lo1 - lo0)) * PER_DEG * 2) + 1
+            for s_ in range(1, n):
+                f = s_ / n
+                seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
+    for k in seen:
+        bucket(k)['s'].append([name, flat])
 
 njunc = 0
 JIDX = {}   # (road a, road b) normalised -> junction positions
