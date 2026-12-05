@@ -223,7 +223,7 @@ except Exception as e:
 # ---------------- Freeway exits and whether an on-ramp lets you re-enter ----------------
 FW = {'motorway', 'trunk'}
 LINKS = {'motorway_link', 'trunk_link'}
-FWNAME = re.compile(r'freeway|fwy|ring road|tollway|motorway|bypass|expressway|highway', re.I)   # trunk roads only count as freeways if named like one
+FWNAME = re.compile(r'freeway|fwy|ring road|tollway|motorway|bypass|expressway', re.I)   # trunk roads only count as freeways if named like one
 
 class LinkPass(osmium.SimpleHandler):
     def __init__(self):
@@ -316,8 +316,8 @@ try:
             continue
         first = chain_start(L)
         u = first['pts'][0]
-        if fw_at(u[0]):
-            continue                       # that is an exit ramp running into another ramp, not an on-ramp
+        if any(x[0] == 'motorway' for x in NP.info.get(u[0], [])):
+            continue                       # starts on a motorway: an exit running into another ramp, not an on-ramp
         entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0], f[0][2]))
     done = {}
     for L in links:

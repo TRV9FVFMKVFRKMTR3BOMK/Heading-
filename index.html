@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Heading">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Heading · v15</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
@@ -31,8 +37,18 @@
   #camalert { display:none; position:absolute; left:8px; top:8px; z-index:4; max-width:calc(100% - 200px); padding:6px 12px;
               border:3px solid #fff; border-radius:10px; color:#fff; background:#d62839; line-height:1.1; box-shadow:0 0 6px rgba(0,0,0,.6); }
   #camalert.S { background:#ff9500; color:#000; border-color:#000; } #camalert.B { background:#7a3cff; } #camalert.C { background:#444; }
+  @keyframes camflash {
+    0%, 100% { background:#c4162a; box-shadow:0 0 6px rgba(0,0,0,.6); }
+    50% { background:#ff2640; box-shadow:0 0 0 7px rgba(255,38,64,.5), 0 0 26px 10px rgba(255,38,64,.95); }
+  }
+  @keyframes camhot {
+    0%, 100% { box-shadow:0 0 4px rgba(0,0,0,.7); background:#1a1a1a; }
+    50% { box-shadow:0 0 0 8px rgba(255,38,64,.6), 0 0 22px 8px rgba(255,38,64,.95); background:#d62839; }
+  }
+  #camalert { animation:camflash .7s ease-in-out infinite; padding:8px 14px; }
+  .cam.hot { animation:camhot .6s ease-in-out infinite; }
   #camalert b { display:block; font:800 16px "Helvetica Neue",Arial,sans-serif; }
-  #camalert span { display:block; font:800 32px "Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
+  #camalert span { display:block; font:900 40px "Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
     border-radius:10px; border:3px solid #333; background:#f2f2f2; }
@@ -149,7 +165,7 @@
     </div>
     <div id="ahead"></div>
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
-    <div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="Spoken warnings for fixed traffic cameras. iPhone may not resume audio playing in another app after speech.">Camera voice off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
+    <div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="A short chime when a fixed traffic camera is ahead. Plays over your music without pausing it.">Camera chime off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main">
@@ -275,6 +291,8 @@
     return false;
   }
   function fixName(n) { return hidden(n) ? HIDDEN_SHOWN_AS : n; }
+  // Combined names like "Healesville - Koo Wee Rup Road" show only the last part: "Koo Wee Rup Road".
+  function shortRoad(n) { var p = String(n || '').split(/\s+[-\u2013\u2014]\s+/); return p.length > 1 ? p[p.length - 1].trim() : n; }
   // State route numbers such as "46", "M80" or "B37" are not road names.
   function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,\/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$/.test((n || '').trim()); }
 
@@ -335,7 +353,7 @@
       var item = labelCandidates[key];
       // A longer minimum avoids labels bunching up at closely spaced junctions.
       if (zoom <= 14 || item.length < 250) return;
-      item.line.bindTooltip(item.name, {
+      item.line.bindTooltip(shortRoad(item.name), {
         permanent:true, direction:'center', className:'road-label',
         pane:'roadLabelPane', opacity:1, interactive:false
       });
@@ -425,7 +443,7 @@
   }
   function setRoadNow(name) {
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
-    $('street').textContent = name; announce(name);
+    $('street').textContent = shortRoad(name); announce(name);
   }
   // Window radius (metres) that covers the visible map at the current zoom, so colours reach the edges.
   function viewR(lat) {
@@ -458,7 +476,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {};
+      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {};
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -473,6 +491,7 @@
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
           els.push({ tags:{ highway:NAMES[w[0]], name:w[1] }, geometry:g });
+          if (w[1]) rk[w[1]] = Math.max(rk[w[1]] || 0, w[0] + 1);
         });
         c.j.forEach(function (j) {
           if (dist(lat, lon, j[0], j[1]) >= 1000) return;
@@ -491,7 +510,7 @@
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
       });
-      junctions = js; exitList = xs;
+      junctions = js; exitList = xs; roadRank = rk;
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
       if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
@@ -499,8 +518,10 @@
       camList = cs; camLayer.clearLayers();
       var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
+      camMarkers = {}; camHot = '';
       cs.forEach(function (m) {
         var mk = L.marker([m.lat, m.lon], { icon:camIcon, interactive:true, keyboard:false }).addTo(camLayer);
+        camMarkers[m.lat + ',' + m.lon] = mk;
         mk.on('click', function () {
           if (!confirm('Hide this camera? It stays hidden on this phone.')) return;
           var h = []; try { h = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
@@ -628,6 +649,7 @@
     aheadSaid = '';
     if (aheadMarker && map) map.removeLayer(aheadMarker);
   }
+  var roadRank = {};
   function updateAhead(lat, lon, hd) {
     var cur = (lastRoad || '').toLowerCase(), best = null, bestD = 1e9;
     for (var pass = 0; pass < 2 && !best; pass++) {
@@ -638,7 +660,9 @@
         if (d > 25 && ang > (pass ? 20 : 35)) return;
         var onCur = j.names.some(function (n) { return n.toLowerCase() === cur; });
         if (pass === 0 && !onCur) return;
-        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur && !isRouteCode(n); })[0];
+        // At a junction with several major roads, name the most important one (freeway > highway > main road).
+        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur && !isRouteCode(n); })
+          .sort(function (a, b) { return (roadRank[b] || 0) - (roadRank[a] || 0); })[0];
         if (!target) return;
         best = { j:j, name:target, d:d }; bestD = d;
       });
@@ -651,7 +675,7 @@
     panel.className = 'visible' + (at ? ' at' : near ? ' near' : '');
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = 'NEXT MAJOR ROAD';
-    $('nextRoadName').textContent = best.name;
+    $('nextRoadName').textContent = shortRoad(best.name);
     $('nextRoadDistance').textContent = at ? 'AT INTERSECTION' : m + ' m';
     $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
     // Retain the existing in-map banner element for compatibility, but keep it hidden.
@@ -677,13 +701,20 @@
     panel.className = 'visible ' + (best.re === -2 ? 'exit-fw' : best.re >= 0 ? 'exit-ok' : 'exit-bad');
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT';
-    $('nextRoadName').textContent = best.cross || 'Exit ahead';
+    $('nextRoadName').textContent = shortRoad(best.cross) || 'Exit ahead';
     $('nextRoadDistance').textContent = fmtDist(bestD);
     $('nextRoadState').textContent = best.re >= 0 ? 'On-ramp ' + best.re + ' m after exit · re-entry OK' : best.re === -2 ? 'Leads to another freeway' : 'NO RE-ENTRY';
     if (aheadMarker && map) map.removeLayer(aheadMarker);
     return true;
   }
   // ---- Fixed traffic cameras ahead ----
+  var camMarkers = {}, camHot = '';
+  function setCamHot(id) {
+    if (id === camHot) return;
+    function tog(k, on) { var mk = camMarkers[k], el = mk && mk.getElement && mk.getElement(), c = el && el.querySelector('.cam'); if (c) c.classList.toggle('hot', on); }
+    if (camHot) tog(camHot, false);
+    camHot = id; if (id) tog(id, true);
+  }
   var camList = [], camSaid = {}, CAMNAME = { C:'Traffic camera' };
   function camAhead(lat, lon, hd) {
     var best = null, bestD = 520;
@@ -697,12 +728,13 @@
       best = m; bestD = d;
     }
     var el = $('camalert');
-    if (!best) { el.style.display = 'none'; return; }
+    if (!best) { el.style.display = 'none'; setCamHot(''); return; }
     var dd = bestD >= 100 ? Math.round(bestD / 10) * 10 : Math.round(bestD / 5) * 5;
     el.className = ''; el.style.display = 'block';
     $('camtype').textContent = 'Traffic camera'; $('camdist').textContent = dd + ' m';
     var id = best.lat + ',' + best.lon;
-    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; say('Traffic camera ahead'); }
+    setCamHot(id);
+    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; chime(2); }
   }
   function setZoom(z) {
     zoom = Math.max(12, Math.min(20, z));
@@ -785,7 +817,7 @@
   }
   $('go').addEventListener('click', function () {
     $('start').style.display = 'none';
-    if (hasTTS) { var u0 = new SpeechSynthesisUtterance(' '); u0.volume = 0; speechSynthesis.speak(u0); }
+    initChime();
     if (typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission().catch(function () {}).then(startSensors);
@@ -839,23 +871,48 @@
                v.filter(function (x) { return /^en/.test(x.lang); })[0] || null;
   }
   if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function mixAudio() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} }
-  mixAudio();
+  // 'transient' = a short announcement: other audio (Spotify) pauses briefly, then resumes; also ignores the silent switch.
+  function setAudio(t) { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} }
+  // ---- Camera chime: a short two-tone ding that mixes over your music (no pausing). Needs the Silent switch off. ----
+  var chimeCtx = null;
+  function initChime() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+      if (!chimeCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) chimeCtx = new AC(); }
+      if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume();
+    } catch (e) {}
+  }
+  function chime(times) {
+    initChime();
+    if (!chimeCtx) return;
+    var t0 = chimeCtx.currentTime + 0.05;
+    for (var k = 0; k < times; k++) {
+      [880, 1318.5].forEach(function (f, i) {
+        var o = chimeCtx.createOscillator(), g = chimeCtx.createGain(), t = t0 + k * 0.6 + i * 0.16;
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+        o.connect(g); g.connect(chimeCtx.destination);
+        o.start(t); o.stop(t + 0.36);
+      });
+    }
+  }
   function say(text) {
     if (!hasTTS) return;
-    mixAudio();
+    setAudio('transient');
     var u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-AU'; if (voiceObj) u.voice = voiceObj; u.volume = 1; u.rate = 1;
-    u.onerror = function (e) { if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') $('voice').textContent = 'Voice error'; };
+    u.onend = function () { setTimeout(function () { setAudio('auto'); }, 250); };
+    u.onerror = function (e) { setAudio('auto'); if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') $('voice').textContent = 'Voice error'; };
     var go = function () { speechSynthesis.resume(); speechSynthesis.speak(u); };
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 150); } else go();
   }
   $('voice').addEventListener('click', function () {
-    if (!hasTTS) { this.textContent = 'No voice'; return; }
     voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
-    this.textContent = voiceOn ? 'Camera voice on' : 'Camera voice off';
-    if (voiceOn) say('Camera warnings on');
+    this.textContent = voiceOn ? 'Camera chime on' : 'Camera chime off';
+    if (voiceOn) { initChime(); chime(1); }
   });
   function announce(road) {
     if (road) lastRoad = road;   // street names are never spoken
@@ -892,7 +949,7 @@
           lastRoad = road; pendingRoad = ''; pendingRoadCount = 0;
           aheadSaid = '';
         }
-        $('street').textContent = lastRoad;
+        $('street').textContent = shortRoad(lastRoad);
         announce(lastRoad);
       })
       .catch(function () {});
@@ -955,7 +1012,7 @@
       if (th != null && fix.acc <= 60 && fix.v >= 2) exShown = exitAhead(disp.lat, disp.lon, norm(th));
       if (th != null && fix.acc <= 60) { if (!exShown) updateAhead(disp.lat, disp.lon, norm(th)); }
       else if (!exShown) clearAhead();
-      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else $('camalert').style.display = 'none';
+      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; setCamHot(''); }
     }
   }
   if (map && window.ResizeObserver) {
