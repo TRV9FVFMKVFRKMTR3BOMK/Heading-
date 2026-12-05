@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v22</title>
+<title>Heading · v23</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -429,6 +429,9 @@
     if (!curE || curE.d > 18) pick = compat;
     else if (compat && compat.name.toLowerCase() !== cur && compat.d + 3 < curE.d) pick = compat;
     else if (turning && list[0].name.toLowerCase() !== cur && list[0].d < 8 && list[0].d + 5 < curE.d) pick = list[0];
+    // Just left the old road (it is now >9 m away) and another road is clearly nearer: switch now,
+    // even if GPS direction hasn't caught up with the turn yet.
+    else if (curE.d > 9 && list[0].name.toLowerCase() !== cur && list[0].d < 14 && list[0].d + 4 < curE.d) pick = list[0];
     if (pick) { snapName = pick.name; snapAt = Date.now(); if (pick.name.toLowerCase() !== cur) setRoadNow(pick.name); }
     else if (curE && curE.d < 18) { snapName = lastRoad; snapAt = Date.now(); }
   }
