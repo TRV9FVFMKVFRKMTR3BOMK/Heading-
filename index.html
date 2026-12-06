@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v32</title>
+<title>Heading · v33</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -976,7 +976,8 @@
     try {
       if (!buzzUrl) buzzUrl = wavUrl(22050, 22050, buzzSample);
       if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; }
-      buzzAudio.onended = function () { releaseAudio(); };
+      // Mix mode: leave the audio session exactly as it was while playing (changing it afterwards is what stopped Spotify).
+      buzzAudio.onended = carMode ? function () { releaseAudio(); } : null;
       buzzAudio.src = buzzUrl;
       var pr = buzzAudio.play();
       if (pr && pr.catch) pr.catch(function () { webChime(times); });
@@ -995,12 +996,9 @@
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 150); } else go();
   }
   $('voice').addEventListener('click', function () {
-    // Off -> On (plays over your music, never pauses it) -> Loud (full alert; pauses music) -> Off
-    if (!voiceOn) { voiceOn = true; carMode = false; }
-    else if (!carMode) { carMode = true; }
-    else { voiceOn = false; carMode = false; }
+    voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
-    this.textContent = !voiceOn ? 'Camera chime off' : carMode ? 'Chime: loud' : 'Camera chime on';
+    this.textContent = voiceOn ? 'Camera chime on' : 'Camera chime off';
     if (voiceOn) { initChime(); chime(1); }
   });
   function announce(road) {
