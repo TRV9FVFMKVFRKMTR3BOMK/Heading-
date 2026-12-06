@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v27</title>
+<title>Heading · v30</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -72,6 +72,9 @@
   #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
   #sign { width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
     padding:8px 10px; text-align:center; }
+  @keyframes signpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; }
+    25%,75% { box-shadow:0 0 0 7px #ffd400; border-color:#ffd400; } 50% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; } }
+  #sign.changed { animation:signpulse 3.6s ease-in-out 1; }
   #currentLabel { color:#dceaff; font-size:13px; font-weight:800; letter-spacing:.06em; }
   #street { font-size:clamp(30px,8.5vw,48px); font-weight:800; line-height:1.02; overflow-wrap:anywhere; }
   #nextRoad { display:none; background:#fff; color:#111; border:3px solid #222; border-radius:10px;
@@ -444,9 +447,18 @@
     for (var i = 0; i < cHist.length; i++) if (now - cHist[i].t < 3000) m = Math.max(m, Math.abs(diff(rawCompass, cHist[i].h)));
     return m > 35;
   }
+  var shownRoad = '';
+  function setStreet(name) {
+    var n = shortRoad(name);
+    $('street').textContent = n;
+    if (shownRoad && n !== shownRoad) {   // name changed: flash the sign so a change on a straight road is noticed
+      var sg = $('sign'); sg.classList.remove('changed'); void sg.offsetWidth; sg.classList.add('changed');
+    }
+    shownRoad = n;
+  }
   function setRoadNow(name) {
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
-    $('street').textContent = shortRoad(name); announce(name);
+    setStreet(name); announce(name);
   }
   // Window radius (metres) that covers the visible map at the current zoom, so colours reach the edges.
   function viewR(lat) {
@@ -905,10 +917,10 @@
     try {
       if (navigator.audioSession) navigator.audioSession.type = carMode ? 'playback' : 'ambient';
       if (!chimeCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) chimeCtx = new AC(); }
-      if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume();
+      if (chimeCtx && chimeCtx.state !== 'running') chimeCtx.resume();
     } catch (e) {}
   }
-  function chime(times) {
+  function webChime(times) {
     initChime();
     if (!chimeCtx) return;
     var t0 = chimeCtx.currentTime + 0.05;
@@ -929,6 +941,38 @@
     }
     // Hand the audio back afterwards so music can carry on.
     if (carMode) setTimeout(function () { setAudio('auto'); }, times * 1300 + 700);
+  }
+  // The buzz is also built as a small WAV file and played through an <audio> element: iPhones let that
+  // take over from Spotify far more reliably than WebAudio does.
+  var buzzAudio = null;
+  function makeBuzzUrl() {
+    var sr = 22050, n = Math.floor(sr * 1.0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), i, p;
+    function w(o, str) { for (var q = 0; q < str.length; q++) v.setUint8(o + q, str.charCodeAt(q)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (i = 0; i < n; i++) {
+      var t = i / sr, pi = Math.floor(t / 0.22), lt = t - pi * 0.22, x = 0;
+      if (pi < 4 && lt < 0.19) {
+        var f = (pi % 2 === 0) ? 1400 : 900, env = Math.min(1, lt / 0.01, (0.19 - lt) / 0.03);
+        var sq = Math.sin(2 * Math.PI * f * t) >= 0 ? 1 : -1, ph = (f * 1.02 * t) % 1, sw = 2 * ph - 1;
+        x = 0.8 * env * (0.5 * sq + 0.5 * sw);
+      }
+      v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true);
+    }
+    return URL.createObjectURL(new Blob([buf], { type:'audio/wav' }));
+  }
+  function chime(times) {
+    setAudio(carMode ? 'playback' : 'ambient');
+    try {
+      if (!buzzAudio) { buzzAudio = new Audio(makeBuzzUrl()); buzzAudio.preload = 'auto'; buzzAudio.volume = 1; }
+      buzzAudio.onended = function () { setTimeout(function () { setAudio('auto'); }, 400); };
+      buzzAudio.currentTime = 0;
+      var pr = buzzAudio.play();
+      if (pr && pr.catch) pr.catch(function () { webChime(times); });
+      return;
+    } catch (e) {}
+    webChime(times);
   }
   function say(text) {
     if (!hasTTS) return;
@@ -981,7 +1025,7 @@
           lastRoad = road; pendingRoad = ''; pendingRoadCount = 0;
           aheadSaid = '';
         }
-        $('street').textContent = shortRoad(lastRoad);
+        setStreet(lastRoad);
         announce(lastRoad);
       })
       .catch(function () {});
