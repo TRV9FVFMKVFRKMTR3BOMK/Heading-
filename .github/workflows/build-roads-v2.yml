@@ -24,7 +24,24 @@ jobs:
           pip install osmium
 
       - name: Download Australia map data
-        run: curl -L --fail --retry 6 --retry-delay 30 --retry-all-errors --retry-connrefused -o australia.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf
+        run: |
+          # Geofabrik sometimes refuses connections from GitHub. Try it, then a second source, and wait
+          # between rounds (up to about 35 minutes in total) instead of failing straight away.
+          URLS="https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia.osm.pbf"
+          for round in 1 2 3 4 5 6 7; do
+            for u in $URLS; do
+              echo "Round $round: $u"
+              rm -f australia.osm.pbf
+              if curl -L --fail --connect-timeout 30 --retry 2 --retry-delay 10 --retry-all-errors -o australia.osm.pbf "$u"; then
+                if [ "$(stat -c%s australia.osm.pbf)" -gt 100000000 ]; then echo "Downloaded OK from $u"; ls -lh australia.osm.pbf; exit 0; fi
+                echo "File too small, ignoring"
+              fi
+            done
+            echo "No luck this round; waiting 5 minutes"
+            sleep 300
+          done
+          echo "Could not download the map data from any source"
+          exit 1
 
       - name: Keep roads, cut out Victoria
         run: |
