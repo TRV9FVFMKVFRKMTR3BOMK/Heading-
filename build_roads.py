@@ -5,6 +5,7 @@ SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
 CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
+PLACES = sys.argv[5] if len(sys.argv) > 5 else None
 RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -133,7 +134,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 's': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
 for cls, name, flat in B.lines:
     seen = set()
@@ -160,6 +161,24 @@ for name, flat in B.minor:
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
         bucket(k)['s'].append([name, flat])
+
+# ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
+class Places(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.pts = []
+    def node(self, n):
+        pl = n.tags.get('place')
+        nm = n.tags.get('name')
+        if pl in ('city', 'town', 'suburb', 'village', 'hamlet') and nm and n.location.valid():
+            self.pts.append((n.location.lat, n.location.lon, nm))
+nplace = 0
+if PLACES and os.path.exists(PLACES):
+    PL = Places(); PL.apply_file(PLACES)
+    for la, lo, nm in PL.pts:
+        bucket(cell(la, lo))['p'].append([round(la, 4), round(lo, 4), nm])
+        nplace += 1
+print('places', nplace, flush=True)
 
 njunc = 0
 JIDX = {}   # (road a, road b) normalised -> junction positions

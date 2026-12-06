@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v33</title>
+<title>Heading · v35</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -110,6 +110,13 @@
   #mapwrap #voice { font-size:12px; font-weight:700; padding:0 9px; height:30px; background:rgba(8,17,31,.82); border-color:rgba(255,255,255,.7); }
   #mapwrap #voice[aria-pressed=true] { background:#fff; color:#0d1b2e; }
   #mapwrap #gpsStatus { min-width:0; gap:5px; background:rgba(8,17,31,.82); border-radius:10px; padding:5px 9px; font-size:12px; }
+  /* GPS status: just a small dot in the map's top-left corner */
+  #mapwrap #meta { grid-template-columns:auto 1fr auto; column-gap:8px; }
+  #suburb { display:none; justify-self:center; min-width:0; max-width:100%; font-size:15px; font-weight:800; color:#fff; background:rgba(8,17,31,.82); padding:5px 10px; border-radius:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  #mapwrap #voice { justify-self:end; }
+  #mapwrap #gpsStatus { position:absolute; left:10px; top:10px; z-index:6; min-width:0; gap:0; background:none; padding:0; pointer-events:none; }
+  #mapwrap #gpsStatus > span:first-child { display:none; }
+  #mapwrap #gpsLight { width:10px; height:10px; box-shadow:0 0 0 2px rgba(0,0,0,.35); }
   #recentre { bottom:70px; }
   @media (orientation:portrait) {
     #top { display:block; position:relative; height:82px; flex:none; }
@@ -161,13 +168,14 @@
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
+    <span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span>
     <button class="mb" id="recentre">Re-centre</button>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
     </div>
     <div id="ahead"></div>
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
-    <div id="meta"><span id="speed">0 km/h</span><button id="voice" aria-pressed="false" title="A short chime when a fixed traffic camera is ahead. Plays over your music without pausing it.">Camera chime off</button><span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span></div>
+    <div id="meta"><span id="speed">0 km/h</span><span id="suburb"></span><button id="voice" aria-pressed="false" title="A buzzer when a fixed traffic camera is ahead. Plays over your music without pausing it.">Camera Alert Off</button></div>
     <div id="credit">© OpenStreetMap contributors</div>
   </div>
   <div id="main">
@@ -449,6 +457,18 @@
     if (m > 35) lastTurnAt = now;
     return m > 35;
   }
+  // Nearest suburb / town centre from the saved data (approximate near suburb borders).
+  var placeList = [], shownSuburb = '';
+  function updateSuburb(lat, lon) {
+    var best = '', bd = 1e12, kx = 111320 * Math.cos(lat * Math.PI / 180), i, p, dx, dy, d;
+    for (i = 0; i < placeList.length; i++) {
+      p = placeList[i]; dx = (p[1] - lon) * kx; dy = (p[0] - lat) * 111320; d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = p[2]; }
+    }
+    if (best === shownSuburb) return;
+    shownSuburb = best;
+    var el = $('suburb'); el.textContent = best; el.style.display = best ? 'block' : 'none';
+  }
   var shownRoad = '';
   function setStreet(name) {
     var n = shortRoad(name);
@@ -494,7 +514,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [];
+      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -523,6 +543,7 @@
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
           minor.push({ name:w[0], g:g });
         });
+        (c.p || []).forEach(function (p) { pl.push(p); });   // suburb / town names (offline)
         c.j.forEach(function (j) {
           if (dist(lat, lon, j[0], j[1]) >= 1000) return;
           var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
@@ -546,7 +567,7 @@
         snapWays.push({ name:w.name, g:w.g, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
-      junctions = js; exitList = xs; roadRank = rk;
+      placeList = pl; junctions = js; exitList = xs; roadRank = rk;
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
       if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
@@ -895,11 +916,15 @@
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
     if (fix.h != null) { gHist.push({ t:Date.now(), h:fix.h }); while (gHist.length && Date.now() - gHist[0].t > 3500) gHist.shift(); }
+    if (placeList.length) updateSuburb(fix.lat, fix.lon);
+    if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
-    if (lastGpsAccuracy <= 45 && now - lastLook.t > 5000 && (moved > 35 || lastLook.lat == null || now - lastLook.t > 25000)) {
+    // Inside Victoria the saved data names the road, so your position is never sent to an online lookup.
+    var inSaved = LOCAL === null || (LOCAL && LOCAL.set && LOCAL.set[cellKey(c.latitude, c.longitude)]);
+    if (!inSaved && lastGpsAccuracy <= 45 && now - lastLook.t > 5000 && (moved > 35 || lastLook.lat == null || now - lastLook.t > 25000)) {
       lastLook = { t:now, lat:c.latitude, lon:c.longitude };
       lookup(c.latitude, c.longitude);
     }
@@ -998,7 +1023,7 @@
   $('voice').addEventListener('click', function () {
     voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
-    this.textContent = voiceOn ? 'Camera chime on' : 'Camera chime off';
+    this.textContent = voiceOn ? 'Camera Alert On' : 'Camera Alert Off';
     if (voiceOn) { initChime(); chime(1); }
   });
   function announce(road) {
