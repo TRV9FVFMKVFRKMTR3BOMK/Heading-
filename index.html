@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v31</title>
+<title>Heading · v32</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -54,7 +54,6 @@
   #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
   #meArrow { width:46px; height:46px; transform-origin:50% 50%; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
   #meArrow svg { width:100%; height:100%; display:block; }
-  #resumeMusic { display:none; position:absolute; left:50%; transform:translateX(-50%); bottom:74px; z-index:6; height:40px; padding:0 18px; font:inherit; font-size:17px; font-weight:800; color:#04210e; background:#1ed760; border:2px solid #fff; border-radius:10px; }
   #recentre { display:none; position:absolute; right:8px; bottom:30px; z-index:5; height:40px; min-width:0; font-size:16px; padding:0 14px; }
   #mapbtns { transform:translateZ(0); position:absolute; right:8px; top:8px; display:flex; flex-direction:column; gap:8px; z-index:4; align-items:flex-end; }
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
@@ -163,7 +162,6 @@
   <div id="mapwrap">
     <div id="map"></div>
     <button class="mb" id="recentre">Re-centre</button>
-    <button id="resumeMusic">Resume music</button>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
     </div>
@@ -907,7 +905,7 @@
     }
   }
 
-  var voiceOn = false, carMode = true, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
+  var voiceOn = false, carMode = false, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
   function pickVoice() {
     if (!hasTTS) return;
     var v = speechSynthesis.getVoices();
@@ -966,37 +964,19 @@
     var sq = Math.sin(2 * Math.PI * f * t) >= 0 ? 1 : -1, sw = 2 * ((f * 1.02 * t) % 1) - 1;
     return 0.8 * env * (0.5 * sq + 0.5 * sw);
   }
-  var buzzAudio = null, buzzUrl = '', quietUrl = '', resumeTimer = null;
+  var buzzAudio = null, buzzUrl = '';
   // Fully let go of the audio hardware so iOS can tell the paused music app it may carry on.
   function releaseAudio() {
     try { if (buzzAudio) { buzzAudio.onended = null; buzzAudio.pause(); buzzAudio.removeAttribute('src'); buzzAudio.load(); } } catch (e) {}
+    try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) {}
     setAudio('auto');
   }
-  function hideResume() { clearTimeout(resumeTimer); $('resumeMusic').style.display = 'none'; }
-  function showResume() {
-    var b = $('resumeMusic'); b.textContent = 'Resume music'; b.style.display = 'block';
-    clearTimeout(resumeTimer); resumeTimer = setTimeout(hideResume, 5000);   // gone after 5 s if not pressed
-  }
-  $('resumeMusic').addEventListener('click', function () {
-    hideResume();
-    // A silent half-second clip, then a full release: iOS then tells the paused music app it may resume.
-    try {
-      setAudio('playback');
-      if (!quietUrl) quietUrl = wavUrl(8000, 4000, function () { return 0; });
-      if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; }
-      buzzAudio.onended = function () { releaseAudio(); };
-      buzzAudio.src = quietUrl;
-      var pr = buzzAudio.play();
-      if (pr && pr.catch) pr.catch(function () { releaseAudio(); });
-      setTimeout(releaseAudio, 900);
-    } catch (e) { releaseAudio(); }
-  });
   function chime(times) {
     setAudio(carMode ? 'playback' : 'ambient');
     try {
       if (!buzzUrl) buzzUrl = wavUrl(22050, 22050, buzzSample);
       if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; }
-      buzzAudio.onended = function () { releaseAudio(); setTimeout(showResume, 200); };
+      buzzAudio.onended = function () { releaseAudio(); };
       buzzAudio.src = buzzUrl;
       var pr = buzzAudio.play();
       if (pr && pr.catch) pr.catch(function () { webChime(times); });
@@ -1015,9 +995,12 @@
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 150); } else go();
   }
   $('voice').addEventListener('click', function () {
-    voiceOn = !voiceOn;
+    // Off -> On (plays over your music, never pauses it) -> Loud (full alert; pauses music) -> Off
+    if (!voiceOn) { voiceOn = true; carMode = false; }
+    else if (!carMode) { carMode = true; }
+    else { voiceOn = false; carMode = false; }
     this.setAttribute('aria-pressed', voiceOn);
-    this.textContent = voiceOn ? 'Camera chime on' : 'Camera chime off';
+    this.textContent = !voiceOn ? 'Camera chime off' : carMode ? 'Chime: loud' : 'Camera chime on';
     if (voiceOn) { initChime(); chime(1); }
   });
   function announce(road) {
