@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v24</title>
+<title>Heading · v27</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -293,6 +293,7 @@
   // Combined names like "Healesville - Koo Wee Rup Road" show only the last part: "Koo Wee Rup Road".
   function shortRoad(n) { var p = String(n || '').split(/\s+[-\u2013\u2014]\s+/); return p.length > 1 ? p[p.length - 1].trim() : n; }
   // State route numbers such as "46", "M80" or "B37" are not road names.
+  function rkey(n) { return shortRoad(n).toLowerCase().replace(/\s+/g, ' ').trim(); }   // same road under different name forms
   function isRouteCode(n) { return /^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,\/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$/.test((n || '').trim()); }
 
   // Round off sharp corners so bends look like curves rather than zig-zags (corner cutting).
@@ -411,7 +412,7 @@
   //  - mid-turn (phone compass has swung but GPS direction hasn't caught up): switch to the
   //    road you're on even though the GPS direction still points the old way.
   function roadFromFix(lat, lon, hd, turning) {
-    var all = roadsNear(lat, lon, hd, 25), cur = (lastRoad || '').toLowerCase(), curE = null, i;
+    var all = roadsNear(lat, lon, hd, 25), cur = rkey(lastRoad), curE = null, i;
     var list = all.filter(function (r) { return r.name !== '~'; });
     // On a major road that has no proper name (only a route number): keep the last real name.
     var unn = null;
@@ -422,17 +423,17 @@
       if (!nm || nm.d > unn.d + 2) { snapUnnamedAt = Date.now(); return; }
     }
     if (!list.length) return;
-    for (i = 0; i < list.length; i++) if (list[i].name.toLowerCase() === cur) { curE = list[i]; break; }
+    for (i = 0; i < list.length; i++) if (rkey(list[i].name) === cur) { curE = list[i]; break; }
     var compat = null;
     for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { compat = list[i]; break; }
     var pick = null;
     if (!curE || curE.d > 18) pick = compat;
-    else if (compat && compat.name.toLowerCase() !== cur && compat.d + 3 < curE.d) pick = compat;
-    else if (turning && list[0].name.toLowerCase() !== cur && list[0].d < 8 && list[0].d + 5 < curE.d) pick = list[0];
+    else if (compat && rkey(compat.name) !== cur && compat.d + 3 < curE.d) pick = compat;
+    else if (turning && rkey(list[0].name) !== cur && list[0].d < 8 && list[0].d + 5 < curE.d) pick = list[0];
     // Just left the old road (it is now >9 m away) and another road is clearly nearer: switch now,
     // even if GPS direction hasn't caught up with the turn yet.
-    else if (curE.d > 9 && list[0].name.toLowerCase() !== cur && list[0].d < 14 && list[0].d + 4 < curE.d) pick = list[0];
-    if (pick) { snapName = pick.name; snapAt = Date.now(); if (pick.name.toLowerCase() !== cur) setRoadNow(pick.name); }
+    else if (curE.d > 9 && rkey(list[0].name) !== cur && list[0].d < 14 && list[0].d + 4 < curE.d) pick = list[0];
+    if (pick) { snapName = pick.name; snapAt = Date.now(); if (rkey(pick.name) !== cur) setRoadNow(pick.name); }
     else if (curE && curE.d < 18) { snapName = lastRoad; snapAt = Date.now(); }
   }
   // Short history of the phone compass, to tell when you are turning right now.
@@ -671,17 +672,17 @@
   }
   var roadRank = {};
   function updateAhead(lat, lon, hd) {
-    var cur = (lastRoad || '').toLowerCase(), best = null, bestD = 1e9;
+    var cur = rkey(lastRoad), best = null, bestD = 1e9;
     for (var pass = 0; pass < 2 && !best; pass++) {
       junctions.forEach(function (j) {
         var d = dist(lat, lon, j.lat, j.lon);
         if (d > 600 || d >= bestD) return;
         var ang = Math.abs(diff(brg({ lat:lat, lon:lon }, j), hd));
         if (d > 25 && ang > (pass ? 20 : 35)) return;
-        var onCur = j.names.some(function (n) { return n.toLowerCase() === cur; });
+        var onCur = j.names.some(function (n) { return rkey(n) === cur; });
         if (pass === 0 && !onCur) return;
         // At a junction with several major roads, name the most important one (freeway > highway > main road).
-        var target = j.major.filter(function (n) { return n.toLowerCase() !== cur && !isRouteCode(n); })
+        var target = j.major.filter(function (n) { return rkey(n) !== cur && !isRouteCode(n); })
           .sort(function (a, b) { return (roadRank[b] || 0) - (roadRank[a] || 0); })[0];
         if (!target) return;
         best = { j:j, name:target, d:d }; bestD = d;
@@ -737,9 +738,10 @@
   }
   var camList = [], camSaid = {}, CAMNAME = { C:'Traffic camera' };
   function camAhead(lat, lon, hd) {
-    var best = null, bestD = 520;
+    var best = null, bestD = 760;
     for (var i = 0; i < camList.length; i++) {
       var m = camList[i], d = dist(lat, lon, m.lat, m.lon);
+      if (d > 900) delete camSaid[m.lat + ',' + m.lon];   // left it behind: alert again next time
       if (d >= bestD) continue;
       if (d > 40) {
         var b = norm(Math.atan2((m.lon - lon) * Math.cos(lat * Math.PI / 180), m.lat - lat) * 180 / Math.PI);
@@ -754,7 +756,11 @@
     $('camtype').textContent = 'Traffic camera'; $('camdist').textContent = dd + ' m';
     var id = best.lat + ',' + best.lon;
     setCamHot(id);
-    if (voiceOn && bestD < 500 && !camSaid[id]) { camSaid[id] = 1; chime(2); }
+    if (voiceOn) {
+      var st = camSaid[id] || 0;
+      if (st < 1 && bestD < 750) { camSaid[id] = bestD < 300 ? 2 : 1; chime(1); }       // first warning at 750 m
+      else if (st < 2 && bestD < 300) { camSaid[id] = 2; chime(1); }  // second warning at 300 m
+    }
   }
   function setZoom(z) {
     zoom = Math.max(12, Math.min(20, z));
@@ -883,7 +889,7 @@
     }
   }
 
-  var voiceOn = false, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
+  var voiceOn = false, carMode = true, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
   function pickVoice() {
     if (!hasTTS) return;
     var v = speechSynthesis.getVoices();
@@ -897,7 +903,7 @@
   var chimeCtx = null;
   function initChime() {
     try {
-      if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+      if (navigator.audioSession) navigator.audioSession.type = carMode ? 'playback' : 'ambient';
       if (!chimeCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) chimeCtx = new AC(); }
       if (chimeCtx && chimeCtx.state === 'suspended') chimeCtx.resume();
     } catch (e) {}
@@ -906,17 +912,23 @@
     initChime();
     if (!chimeCtx) return;
     var t0 = chimeCtx.currentTime + 0.05;
+    // Harsh alarm: alternating square-wave buzz (1400 Hz / 900 Hz), 4 short pulses per repeat.
     for (var k = 0; k < times; k++) {
-      [880, 1318.5].forEach(function (f, i) {
-        var o = chimeCtx.createOscillator(), g = chimeCtx.createGain(), t = t0 + k * 0.6 + i * 0.16;
-        o.type = 'sine'; o.frequency.value = f;
+      for (var p = 0; p < 4; p++) {
+        var f = (p % 2 === 0) ? 1400 : 900, t = t0 + k * 1.3 + p * 0.22;
+        var o = chimeCtx.createOscillator(), o2 = chimeCtx.createOscillator(), g = chimeCtx.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        o2.type = 'sawtooth'; o2.frequency.value = f * 1.02;   // slightly detuned for a rough edge
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
-        o.connect(g); g.connect(chimeCtx.destination);
-        o.start(t); o.stop(t + 0.36);
-      });
+        g.gain.linearRampToValueAtTime(0.7, t + 0.01);
+        g.gain.setValueAtTime(0.7, t + 0.16);
+        g.gain.linearRampToValueAtTime(0.0001, t + 0.19);
+        o.connect(g); o2.connect(g); g.connect(chimeCtx.destination);
+        o.start(t); o2.start(t); o.stop(t + 0.2); o2.stop(t + 0.2);
+      }
     }
+    // Hand the audio back afterwards so music can carry on.
+    if (carMode) setTimeout(function () { setAudio('auto'); }, times * 1300 + 700);
   }
   function say(text) {
     if (!hasTTS) return;
