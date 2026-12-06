@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v35</title>
+<title>Heading · v36</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -70,10 +70,13 @@
   /* Upcoming-road information lives below the map, keeping the map itself clear. */
   #ahead { display:none; }
   #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
-  #sign { width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
+  #sign { position:relative; width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
     padding:8px 10px; text-align:center; }
   @keyframes signpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; }
     25%,75% { box-shadow:0 0 0 7px #ffd400; border-color:#ffd400; } 50% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; } }
+  #offDist { display:none; position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:22px; font-weight:800; color:#dceaff; }
+  #sign.off #offDist { display:block; }
+  #sign.off #street { padding-right:64px; }
   #sign.changed { animation:signpulse 3.6s ease-in-out 1; }
   #currentLabel { color:#dceaff; font-size:13px; font-weight:800; letter-spacing:.06em; }
   #street { font-size:clamp(30px,8.5vw,48px); font-weight:800; line-height:1.02; overflow-wrap:anywhere; }
@@ -181,7 +184,7 @@
   <div id="main">
     <div id="sign">
       <div id="currentLabel">CURRENT ROAD</div>
-      <div id="street">Waiting for GPS</div>
+      <div id="street">Waiting for GPS</div><div id="offDist"></div>
     </div>
     <div id="nextRoad" aria-live="polite">
       <div id="nextRoadInfo">
@@ -478,6 +481,29 @@
       var sg = $('sign'); sg.classList.remove('changed'); void sg.offsetWidth; sg.classList.add('changed');
     }
     shownRoad = n;
+  }
+  // Off-road state: good GPS fix but no road within snap range. Offline data only; nothing is sent online.
+  var offRoad = false, offCount = 0;
+  function offRoadCheck(lat, lon) {
+    var near = roadsNear(lat, lon, null, 150).filter(function (r) { return r.name !== '~'; });
+    var onRd = roadsNear(lat, lon, null, 18).length > 0;
+    var sg = $('sign');
+    if (onRd) {
+      offCount = 0;
+      if (!offRoad) return;
+      offRoad = false; sg.classList.remove('off'); $('currentLabel').textContent = 'CURRENT ROAD';
+      shownRoad = '';   // back on a road: switch straight to the normal sign, no yellow flash
+      sg.classList.remove('changed');
+      var pk = near.filter(function (r) { return r.d < 18; })[0];
+      if (pk) setRoadNow(pk.name); else if (lastRoad) setStreet(lastRoad);
+      sg.classList.remove('changed');
+      return;
+    }
+    if (++offCount < 2) return;
+    offRoad = true; shownRoad = ''; sg.classList.remove('changed'); sg.classList.add('off');
+    $('currentLabel').textContent = 'OFF ROAD';
+    if (near.length) { $('street').textContent = 'Near ' + shortRoad(near[0].name); $('offDist').textContent = Math.round(near[0].d) + ' m'; }
+    else { $('street').textContent = 'Off road'; $('offDist').textContent = ''; }
   }
   function setRoadNow(name) {
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
@@ -919,6 +945,7 @@
     if (placeList.length) updateSuburb(fix.lat, fix.lon);
     if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
+    if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
