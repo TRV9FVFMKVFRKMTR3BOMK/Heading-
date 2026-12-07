@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v38</title>
+<title>Heading · v40</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -70,6 +70,7 @@
   /* Upcoming-road information lives below the map, keeping the map itself clear. */
   #ahead { display:none; }
   #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
+  #mapwrap, #mapwrap * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   #sign { position:relative; width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
     padding:8px 10px; text-align:center; }
   @keyframes signpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; }
@@ -598,6 +599,8 @@
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
       if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
       cs = clusterPts(cs.map(function (m) { return [m.lat, m.lon]; }), 60).map(function (p) { return { lat:p[0], lon:p[1], kind:'C', label:'' }; });
+      var mine = []; try { mine = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (e) {}
+      mine.forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < Math.max(1500, R)) cs.push({ lat:q[0], lon:q[1], kind:'C', label:'', mine:true }); });   // cameras you added yourself
       camList = cs; camLayer.clearLayers();
       var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
@@ -606,6 +609,14 @@
         var mk = L.marker([m.lat, m.lon], { icon:camIcon, interactive:true, keyboard:false }).addTo(camLayer);
         camMarkers[m.lat + ',' + m.lon] = mk;
         mk.on('click', function () {
+          if (m.mine) {
+            if (!confirm('Remove the camera you added here?')) return;
+            var q = []; try { q = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (e) {}
+            q = q.filter(function (c) { return dist(c[0], c[1], m.lat, m.lon) > 3; });
+            try { localStorage.setItem('myCams', JSON.stringify(q)); } catch (e) {}
+            localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+            return;
+          }
           if (!confirm('Hide this camera? It stays hidden on this phone.')) return;
           var h = []; try { h = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
           h.push([m.lat, m.lon]);
@@ -761,6 +772,9 @@
     $('nextRoadName').textContent = shortRoad(best.name);
     $('nextRoadDistance').textContent = at ? 'AT INTERSECTION' : m + ' m';
     $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
+    var sn = sideNames(best.j, lat, lon, hd);
+    if (sn) { $('nextRoadState').textContent = '← ' + shortRoad(sn.l) + '  ·  ' + shortRoad(sn.r) + ' →'; $('nextRoadState').style.fontSize = '16px'; }
+    else $('nextRoadState').style.fontSize = '';
     // Retain the existing in-map banner element for compatibility, but keep it hidden.
     $('ahead').style.display = 'none';
   }
@@ -782,6 +796,28 @@
       resVal = !snapWays.some(function (w) { return !w.minor && rkey(w.name) === cur; });
     }
     return resVal;
+  }
+  // At a junction ahead: if the street crossing it has a different name on the left than on the right, return both.
+  function sideNames(j, lat, lon, hd) {
+    var cur = rkey(lastRoad), ent = null, dl, dn;
+    if (!snapWays.length) return null;
+    if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
+    for (dl = -1; dl <= 1 && !ent; dl++) for (dn = -1; dn <= 1 && !ent; dn++) ent = vm.m[(Math.round(j.lat * 1e5) + dl) + ',' + (Math.round(j.lon * 1e5) + dn)];
+    if (!ent) return null;
+    var L_ = [], R_ = [];
+    ent.forEach(function (e) {
+      var n = e.w.name; if (n === '~' || rkey(n) === cur) return;
+      [e.i - 1, e.i + 1].forEach(function (k) {
+        if (k < 0 || k >= e.w.g.length) return;
+        var rel = diff(brg(j, e.w.g[k]), hd);
+        if (Math.abs(rel) < 30 || Math.abs(rel) > 150) return;
+        var arr = rel > 0 ? R_ : L_;
+        if (!arr.some(function (x) { return rkey(x) === rkey(n); })) arr.push(n);
+      });
+    });
+    if (!L_.length || !R_.length) return null;
+    if (L_.some(function (a) { return R_.some(function (b) { return rkey(a) === rkey(b); }); })) return null;
+    return { l:L_[0], r:R_[0] };
   }
   function streetAhead(lat, lon, hd) {
     var cur = rkey(lastRoad);
@@ -820,7 +856,7 @@
     var f = found[0], panel = $('nextRoad');
     panel.className = 'visible' + (f.d < 80 ? ' near' : '');
     panel.style.display = 'flex';
-    $('nextRoadLabel').textContent = 'NEXT STREET';
+    $('nextRoadLabel').textContent = 'NEXT STREET'; $('nextRoadState').style.fontSize = '';
     $('nextRoadName').textContent = shortRoad(f.n);
     $('nextRoadDistance').textContent = rd(f.d) + ' m';
     $('nextRoadState').textContent = found[1] ? 'Then ' + shortRoad(found[1].n) + ' · ' + rd(found[1].d) + ' m' : '↑ Ahead';
@@ -846,7 +882,7 @@
     var panel = $('nextRoad');
     panel.className = 'visible ' + (best.re === -2 ? 'exit-fw' : best.re >= 0 ? 'exit-ok' : 'exit-bad');
     panel.style.display = 'flex';
-    $('nextRoadLabel').textContent = best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT';
+    $('nextRoadLabel').textContent = best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT'; $('nextRoadState').style.fontSize = '';
     $('nextRoadName').textContent = shortRoad(best.cross) || 'Exit ahead';
     $('nextRoadDistance').textContent = fmtDist(bestD);
     $('nextRoadState').textContent = best.re >= 0 ? 'On-ramp ' + best.re + ' m after exit · re-entry OK' : best.re === -2 ? 'Leads to another freeway' : 'NO RE-ENTRY';
@@ -910,6 +946,31 @@
   if (map) {
     map.on('dragstart', function () { resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block'; });
     map.on('dragend', startPanTimer);
+    // Press and hold on the map to add a camera there (saved on this phone only).
+    (function () {
+      var el = map.getContainer(), tm = null, sx = 0, sy = 0, held = false;
+      function stop() { clearTimeout(tm); tm = null; }
+      el.addEventListener('touchstart', function (e) {
+        stop(); held = false;
+        if (e.touches.length !== 1) return;
+        var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+        if (e.target.closest && e.target.closest('.cam')) return;
+        tm = setTimeout(function () {
+          tm = null; held = true;
+          var r = el.getBoundingClientRect(), ll = map.containerPointToLatLng([sx - r.left, sy - r.top]);
+          if (!confirm('Add a camera here? It is saved on this phone only. (Tap a camera you added to remove it.)')) return;
+          var q = []; try { q = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (x) {}
+          q.push([Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]);
+          try { localStorage.setItem('myCams', JSON.stringify(q)); } catch (x) {}
+          localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+        }, 800);
+      }, { passive:true });
+      el.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (tm && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) stop(); }, { passive:true });
+      el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      el.addEventListener('selectstart', function (e) { e.preventDefault(); });
+      el.addEventListener('touchend', stop, { passive:true });
+      el.addEventListener('touchcancel', stop, { passive:true });
+    })();
   }
   $('recentre').addEventListener('click', resumeFollow);
   // Pinch to zoom the map only (the page itself is locked). Zoom steps as the fingers move.
