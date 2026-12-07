@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v36</title>
+<title>Heading · v38</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -590,7 +590,7 @@
       minor.forEach(function (w) {
         if (hidden(w.name) || isRouteCode(w.name)) return;
         var la = w.g.map(function (p) { return p.lat; }), lo = w.g.map(function (p) { return p.lon; });
-        snapWays.push({ name:w.name, g:w.g, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
+        snapWays.push({ name:w.name, g:w.g, minor:true, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
       placeList = pl; junctions = js; exitList = xs; roadRank = rk;
@@ -750,7 +750,7 @@
         best = { j:j, name:target, d:d }; bestD = d;
       });
     }
-    if (!best || best.d > 450) { clearAhead(); return; }
+    if (!best || best.d > 450) { if (!streetAhead(lat, lon, hd)) clearAhead(); return; }
     var at = best.d < 50;
     var near = !at && best.d < 120;
     var m = best.d >= 100 ? Math.round(best.d / 10) * 10 : Math.round(best.d / 5) * 5;
@@ -763,6 +763,69 @@
     $('nextRoadState').textContent = at ? 'Intersection reached' : near ? '↑ Approaching' : '↑ Ahead';
     // Retain the existing in-map banner element for compatibility, but keep it hidden.
     $('ahead').style.display = 'none';
+  }
+  // ---- Next street ahead (only on residential streets, when no major road is coming up) ----
+  // Walks along the street you're on, in your direction of travel, and reports the next streets that cross it.
+  var vm = null, resKey = '', resSrc = null, resVal = false;
+  function vkey(pt) { return Math.round(pt.lat * 1e5) + ',' + Math.round(pt.lon * 1e5); }
+  function buildVm(lat, lon) {
+    var m = {}, la = 0.0065, lo = 0.0085;
+    snapWays.forEach(function (w) {
+      if (w.name === '~' || w.b[1] < lat - la || w.b[0] > lat + la || w.b[3] < lon - lo || w.b[2] > lon + lo) return;
+      for (var i = 0; i < w.g.length; i++) { var k = vkey(w.g[i]); (m[k] || (m[k] = [])).push({ w:w, i:i }); }
+    });
+    vm = { src:snapWays, lat:lat, lon:lon, m:m };
+  }
+  function onResidential(cur) {
+    if (resKey !== cur || resSrc !== snapWays) {
+      resKey = cur; resSrc = snapWays;
+      resVal = !snapWays.some(function (w) { return !w.minor && rkey(w.name) === cur; });
+    }
+    return resVal;
+  }
+  function streetAhead(lat, lon, hd) {
+    var cur = rkey(lastRoad);
+    if (!cur || offRoad || !snapWays.length || !onResidential(cur)) return false;
+    if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 111320, bw = null, bi = 0, bd = 25, bdir = 1;
+    snapWays.forEach(function (w) {
+      if (rkey(w.name) !== cur || lat < w.b[0] || lat > w.b[1] || lon < w.b[2] || lon > w.b[3]) return;
+      var g = w.g;
+      for (var i = 1; i < g.length; i++) {
+        var ax = (g[i - 1].lon - lon) * kx, ay = (g[i - 1].lat - lat) * ky;
+        var dx = (g[i].lon - lon) * kx - ax, dy = (g[i].lat - lat) * ky - ay, l2 = dx * dx + dy * dy;
+        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+        if (d < bd) { bd = d; bw = w; bi = i; bdir = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)) <= 90 ? 1 : -1; }
+      }
+    });
+    if (!bw) return false;
+    var w = bw, dir = bdir, idx = dir > 0 ? bi : bi - 1, acc = dist(lat, lon, w.g[idx].lat, w.g[idx].lon), found = [], steps = 0;
+    while (acc < 320 && found.length < 2 && steps++ < 400) {
+      var pt = w.g[idx], ent = vm.m[vkey(pt)] || [], nm = null;
+      ent.forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && rkey(n) !== cur) nm = n; });
+      if (nm && acc >= 12 && (!found.length || rkey(found[found.length - 1].n) !== rkey(nm))) found.push({ n:nm, d:acc });
+      var ni = idx + dir;
+      if (ni < 0 || ni >= w.g.length) {   // end of this piece: carry on along the same street if it continues
+        var nx = null;
+        ent.forEach(function (e) { if (!nx && e.w !== w && rkey(e.w.name) === cur && (e.i === 0 || e.i === e.w.g.length - 1)) nx = e; });
+        if (!nx) break;
+        w = nx.w; dir = nx.i === 0 ? 1 : -1; idx = nx.i; ni = idx + dir;
+        if (ni < 0 || ni >= w.g.length) break;
+      }
+      acc += dist(pt.lat, pt.lon, w.g[ni].lat, w.g[ni].lon); idx = ni;
+    }
+    if (!found.length) return false;
+    function rd(d) { return d >= 100 ? Math.round(d / 10) * 10 : Math.round(d / 5) * 5; }
+    var f = found[0], panel = $('nextRoad');
+    panel.className = 'visible' + (f.d < 80 ? ' near' : '');
+    panel.style.display = 'flex';
+    $('nextRoadLabel').textContent = 'NEXT STREET';
+    $('nextRoadName').textContent = shortRoad(f.n);
+    $('nextRoadDistance').textContent = rd(f.d) + ' m';
+    $('nextRoadState').textContent = found[1] ? 'Then ' + shortRoad(found[1].n) + ' · ' + rd(found[1].d) + ' m' : '↑ Ahead';
+    $('ahead').style.display = 'none';
+    return true;
   }
   // ---- Freeway exits ahead: shown in the road panel with on-ramp (re-entry) information ----
   var exitList = [], exitActive = false;
