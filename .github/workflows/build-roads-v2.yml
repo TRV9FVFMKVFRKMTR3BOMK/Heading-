@@ -52,11 +52,13 @@ jobs:
           osmium extract -b 140.9,-39.3,150.1,-33.9 cams_all.osm.pbf -o cameras.osm.pbf
           osmium tags-filter australia.osm.pbf n/place=city,town,suburb,village,hamlet -o places_all.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 places_all.pbf -o places.osm.pbf
-          ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf
+          osmium tags-filter australia.osm.pbf n/traffic_calming=bump,hump,table,cushion -o bumps_all.pbf
+          osmium extract -b 140.9,-39.3,150.1,-33.9 bumps_all.pbf -o bumps.osm.pbf
+          ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf
 
       - name: Build road data
         run: |
-          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf
+          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf
           cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
           du -sh data
 
