@@ -59,6 +59,7 @@ class PassB(osmium.SimpleHandler):
         self.minor = []
         self.bear = {}
         self.short = []
+        self.rbs = []
     def way(self, w):
         t = w.tags
         hw = t.get('highway')
@@ -76,6 +77,8 @@ class PassB(osmium.SimpleHandler):
             name = '' if RC.match(ref_) else ref_
         oneway = t.get('oneway')
         roundabout = t.get('junction') == 'roundabout'
+        if roundabout and len(pts) >= 3:
+            self.rbs.append((sum(p_[1] for p_ in pts) / len(pts), sum(p_[2] for p_ in pts) / len(pts)))
         if hw in COLOUR:
             flat = []
             for _, la, lo in pts:
@@ -92,7 +95,7 @@ class PassB(osmium.SimpleHandler):
                 fl = []
                 for _, la, lo in keep:
                     fl.append(round(la, 5)); fl.append(round(lo, 5))
-                self.minor.append((name, fl))
+                self.minor.append((name, fl, 1 if hw == 'tertiary' else 0))
         if name:
             for ref, la, lo in pts:
                 if ref in self.majornodes:
@@ -135,7 +138,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'r': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
 for cls, name, flat in B.lines:
     seen = set()
@@ -150,7 +153,16 @@ for cls, name, flat in B.lines:
     for k in seen:
         bucket(k)['m'].append([cls, name, flat])
 
-for name, flat in B.minor:
+# ---- Roundabout centres (a roundabout drawn as two halves is merged into one) ----
+rb_done = []
+for la, lo in B.rbs:
+    if any(abs(la - a) < 0.0004 and abs(lo - o) < 0.0005 and hav(la, lo, a, o) < 30 for a, o in rb_done):
+        continue
+    rb_done.append((la, lo))
+    bucket(cell(la, lo))['r'].append([round(la, 5), round(lo, 5)])
+print('roundabouts', len(rb_done), flush=True)
+
+for name, flat, tert in B.minor:
     seen = set()
     for i in range(0, len(flat), 2):
         seen.add(cell(flat[i], flat[i + 1]))
@@ -161,7 +173,7 @@ for name, flat in B.minor:
                 f = s_ / n
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
-        bucket(k)['s'].append([name, flat])
+        bucket(k)['s'].append([name, flat, 1] if tert else [name, flat])
 
 # ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
 class Places(osmium.SimpleHandler):
