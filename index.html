@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v47</title>
+<title>Heading · v48</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -320,7 +320,7 @@
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
   }
   function startDirectory() {
-    var done = false, gl = null;
+    var done = false, gl = null, stage = 'starting', lastErr = '';
     $('map').classList.add('dir');
     function fallback(why) {
       if (done) return; done = true;
@@ -328,17 +328,30 @@
       dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map);
       setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : ''));
     }
-    var timer = setTimeout(function () { fallback('timed out'); }, 12000);
+    var timer = setTimeout(function () { fallback('timed out at ' + stage + (lastErr ? ': ' + lastErr : '')); }, 20000);
     var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'; document.head.appendChild(css);
+    stage = 'map library';
     loadScript('https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js')
-      .then(function () { return loadScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js'); })
-      .then(function () { return fetch('https://tiles.openfreemap.org/styles/liberty').then(function (r) { return r.json(); }).catch(function () { return null; }); })
+      .then(function () { stage = 'plugin'; return loadScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js'); })
+      .then(function () {
+        stage = 'style';
+        var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 5000);
+        return fetch('https://tiles.openfreemap.org/styles/liberty', ac ? { signal:ac.signal } : {}).then(function (r) { return r.json(); }).catch(function () { return null; });
+      })
       .then(function (base) {
         if (done) return;
+        stage = 'map';
         gl = L.maplibreGL({ style:directoryStyle(base) }).addTo(map);
         var m = gl.getMaplibreMap();
-        m.on('load', function () { if (done) return; done = true; clearTimeout(timer); dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); });
-        m.on('error', function (e) { if (!done && e && e.sourceId) { clearTimeout(timer); fallback('tiles failed'); } });
+        function ok() { if (done) return; done = true; clearTimeout(timer); dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); }
+        m.on('load', ok);
+        m.on('idle', ok);
+        m.on('styledata', function () { stage = 'tiles'; });
+        m.on('error', function (e) {
+          var msg = String((e && e.error && e.error.message) || e || '').slice(0, 80);
+          if (msg) lastErr = msg;
+          if (!done && e && e.sourceId) { clearTimeout(timer); fallback('tiles failed: ' + lastErr); }
+        });
       })
       .catch(function () { clearTimeout(timer); fallback('library failed'); });
   }
