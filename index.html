@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v63</title>
+<title>Heading · v66</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -157,6 +157,29 @@
     #street { font-size:clamp(25px,7vh,42px); }
     #nextRoad { min-height:64px; padding:6px 10px; }
   }
+  #dashSpeed { display:none; }
+  /* Dash layout: phone sideways, mounted in the car. Big heading and speed left, big road names middle, map right. */
+  body.dash { grid-template-columns:30% 1fr 32%; padding-left:env(safe-area-inset-left,0px); padding-right:env(safe-area-inset-right,0px); }
+  body.dash #compass { grid-column:1/4; }
+  body.dash #readout { grid-column:1; grid-row:2; grid-template-rows:auto auto auto; align-content:center; row-gap:2px; }
+  body.dash #dir { font-size:min(19vh,84px); }
+  body.dash #dashSpeed { display:block; grid-column:1/3; text-align:center; line-height:1; margin-top:6px; }
+  body.dash #dashSpeed b { display:block; font-size:min(27vh,118px); font-weight:800; font-variant-numeric:tabular-nums; }
+  body.dash #dashSpeed small { display:block; font-size:min(6vh,24px); font-weight:700; color:var(--dim); letter-spacing:.06em; }
+  body.dash #dashSpeed.over b { color:#ff5a5a; }
+  body.dash #stage { display:contents; }
+  body.dash #main { grid-column:2; grid-row:2; justify-content:center; gap:12px; padding:6px 12px; }
+  body.dash #mapwrap { grid-column:3; grid-row:2; margin:6px 12px 8px 0; }
+  body.dash #speed { display:none; }
+  body.dash #sign { padding:10px 14px 12px; }
+  body.dash #currentLabel { font-size:14px; }
+  body.dash #street { font-size:clamp(34px,12vh,66px); }
+  body.dash #nextRoad { min-height:0; padding:10px 14px; }
+  body.dash #nextRoad.visible { flex-direction:column; align-items:flex-start; gap:2px; }
+  body.dash #nextRoadInfo { width:100%; }
+  body.dash #nextRoadName { font-size:clamp(26px,9vh,46px); overflow-wrap:break-word; }
+  body.dash #nextRoadDistance { font-size:clamp(28px,9vh,46px); text-align:left; }
+  body.dash #nextRoad.at #nextRoadDistance { max-width:none; }
   #start { position:fixed; inset:0; background:var(--grad); display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:20px; padding:24px 24px 104px; bottom:-80px; text-align:center; z-index:2000; }
   #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
@@ -221,7 +244,7 @@
 </head>
 <body>
 <div id="top"><canvas id="compass"></canvas>
-<div id="readout"><div class="side" id="lft">&#9666; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9656;</div></div></div>
+<div id="readout"><div class="side" id="lft">&#9666; <span id="lc">–</span></div><div id="mid"><span id="dir">–</span></div><div class="side" id="rgt"><span id="rc">–</span> &#9656;</div><div id="dashSpeed"><b>0</b><small>KM/H</small></div></div></div>
 <div id="stage">
   <div id="mapwrap">
     <div id="map"></div>
@@ -273,13 +296,17 @@
   <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
   <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
   <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
-  <label class="row"><span>Speed bumps<small>Needs the data rebuild</small></span><input type="checkbox" data-k="bumps"></label>
+  <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
   <h3>SCREEN</h3>
   <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
   <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
   <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
   <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
-  <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date. Needs the data rebuild</small></span><input type="checkbox" data-k="limit"></label>
+  <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date</small></span><input type="checkbox" data-k="limit"></label>
+  <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
+  <label class="row"><span>Zoom in at junctions<small>A closer view as you approach lights and roundabouts on main roads</small></span><input type="checkbox" data-k="jzoom"></label>
+  <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
+  <label class="row"><span>Battery saver<small>Updates every 2 seconds and no sign flash. iPhones hide battery level from apps, so this is manual</small></span><input type="checkbox" data-k="saver"></label>
   <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
   <h3>BACKUP</h3>
   <div class="row" style="border:0;display:block"><small id="bkInfo"></small>
@@ -287,6 +314,7 @@
     <small>Your own cameras, lights and bumps live only on this phone. A backup saves them to Files. The app reminds you monthly.</small>
     <input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   <p style="font-size:12px;opacity:.6;margin:22px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
+  <p id="verLine" style="font-size:13px;opacity:.75;margin:18px 0 0"></p>
   <button id="setDone">Done</button>
 </div>
 
@@ -323,37 +351,53 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false }, S = {}, sv = {};
+  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
   var S0 = JSON.stringify(S);
   function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
   var dirOn = false, styleNote = '', started = false, styleAtLoad = S.style;
-  var gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
+  function bigLabelsChanged() { return false; }
+  var drActive = false, gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
   function updateGpsStatus(error) {
     var el = $('gpsStatus');
     if (!el) return;
     var ready = gpsFix && baseTilesReady && roadDataReady && junctionDataReady;
-    var weak = gpsFix && lastGpsAccuracy > 50, warn = !!styleNote;
+    var weak = (gpsFix && lastGpsAccuracy > 50) || drActive, warn = !!styleNote;
     el.className = error ? 'error' : (ready && !weak && !warn) ? 'ready' : warn ? 'warn' : weak ? 'weak' : gpsFix ? 'loading' : 'waiting';
     // green = all good · grey = waiting for GPS · amber = loading or weak GPS · orange = map look fell back · red = GPS or data problem
-    el.title = el.className === 'ready' ? 'GREEN: all good' : el.className === 'error' ? 'RED: GPS blocked or no signal, or map data unavailable' : el.className === 'warn' ? 'ORANGE: ' + styleNote : el.className === 'weak' ? 'AMBER: weak GPS (' + Math.round(lastGpsAccuracy) + ' m accuracy)' : el.className === 'loading' ? 'AMBER: loading map data' : 'GREY: waiting for GPS';
+    el.title = el.className === 'ready' ? 'GREEN: all good' : el.className === 'error' ? 'RED: GPS blocked or no signal, or map data unavailable' : el.className === 'warn' ? 'ORANGE: ' + styleNote : el.className === 'weak' ? (drActive ? 'AMBER: GPS lost (tunnel?), estimating your position along the road' : 'AMBER: weak GPS (' + Math.round(lastGpsAccuracy) + ' m accuracy)') : el.className === 'loading' ? 'AMBER: loading map data' : 'GREY: waiting for GPS';
     el.setAttribute('aria-label', el.title);
     return;
     el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading road and intersection data' : 'Waiting for GPS fix';
     el.setAttribute('aria-label', el.title);
   }
   // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
-  function loadScript(src) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
+  function loadScript(src) { if (document.querySelector('script[src="' + src + '"]') && window.maplibregl && window.L && L.maplibreGL) return Promise.resolve(); return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
   var PAL_DAY = { bg:'#fbf9f0', grass:'#dcebcc', park:'#d5e8c6', luse:'#f1e9cf', luse2:'#d9e9c8', water:'#a9d9f4', bldg:'#ece4d1', bldgLine:'#d9cfb6',
     rail:'#4a4a4a', path:'#c9a24a', minor:'#dcab32', tert:'#e0a923', sec:'#9d9d9d', trunk:'#6f6f6f', mway:'#111111', cas:'#fbf9f0', casMain:'#ffffff',
     hn:'#8d8d8d', tMinor:'#6b4e0a', hMinor:'#fbf9f0', tMain:'#111111', hMain:'#ffffff', tPlace:'#1f78b4', hPlace:'#fbf9f0' };
   var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#13243a', luse2:'#10291f', water:'#0c3556', bldg:'#12233a', bldgLine:'#1a3150',
     rail:'#7a8699', path:'#8a6d2f', minor:'#5d708f', tert:'#8fa3c4', sec:'#e0a93a', trunk:'#f2bb4a', mway:'#ffd56e', cas:'#0b1626', casMain:'#0b1626',
     hn:'#6f7e96', tMinor:'#aebdd6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tPlace:'#7fb4ff', hPlace:'#0b1626' };
-  var dirBase = null, dirGl = null, lastNight = false;
-  function directoryStyle(base, night) {
-    var P = night ? PAL_NIGHT : PAL_DAY;
+  var dirBase = null, dirGl = null, lastNight = false, lastBig = !!S.bigText, dirLoading = false, dirAbort = null, liveBig = function () {};
+  function restyleDir() {
+    if (dirOn && dirGl) { try { dirGl.getMaplibreMap().setStyle(directoryStyle(dirBase, lastNight, !!S.bigText)); } catch (e) {} }
+    lastBig = !!S.bigText;
+  }
+  function applyStyleLive() {   // switch between Standard and Street directory without restarting
+    if (!map) return;
+    if (S.style === 'dir' && !dirOn && !dirLoading) { styleNote = ''; startDirectory(); }
+    else if (S.style !== 'dir' && (dirOn || dirLoading)) {
+      if (dirAbort) dirAbort();
+      dirGl = null; dirOn = false; dirLoading = false; styleNote = ''; $('map').classList.remove('dir');
+      if (!map.hasLayer(baseTiles)) baseTiles.addTo(map);
+      setRoadStatus('saved road data loaded'); updateGpsStatus();
+      localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+    }
+  }
+  function directoryStyle(base, night, big) {
+    var P = night ? PAL_NIGHT : PAL_DAY, k = big ? 1.35 : 1;
     var src = { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
     if (base && base.sources) {   // use the style's own vector source (it also lists raster sources we don't want)
       Object.keys(base.sources).forEach(function (k) { if (base.sources[k] && base.sources[k].type === 'vector' && src.openmaptiles && !src.fromBase) { src = { openmaptiles:base.sources[k] }; src.fromBase = 1; } });
@@ -387,24 +431,25 @@
     layers = layers.concat(road('trunk', ['trunk'], P.trunk, [2.5, 9, 16], P.casMain));
     layers = layers.concat(road('mway', ['motorway'], P.mway, [3, 10, 18], P.casMain));
     layers.push(
-      { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 }, paint:{ 'text-color':P.hn } },
+      { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:14.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
-        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9, 18, 14], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
+        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 14 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.6 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
-        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10, 18, 16], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
+        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10 * k, 18, 16 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
         paint:{ 'text-color':P.tMain, 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
-        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12, 16, 20], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
+        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12 * k, 16, 20 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
         paint:{ 'text-color':P.tPlace, 'text-opacity':0.8, 'text-halo-color':P.hPlace, 'text-halo-width':2 } }
     );
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
   }
   function startDirectory() {
     var done = false, gl = null, stage = 'starting', lastErr = '';
-    $('map').classList.add('dir');
+    dirLoading = true; $('map').classList.add('dir');
+    dirAbort = function () { done = true; clearTimeout(timer); try { if (gl) map.removeLayer(gl); } catch (e) {} };
     function fallback(why) {
-      if (done) return; done = true;
+      if (done) return; done = true; dirLoading = false;
       try { if (gl) map.removeLayer(gl); } catch (e) {}
       dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map);
       styleNote = 'street directory map failed, using Standard' + (why ? ' (' + why + ')' : '');
@@ -423,10 +468,10 @@
       .then(function (base) {
         if (done) return;
         stage = 'map';
-        dirBase = base; lastNight = nightNow();
-        gl = L.maplibreGL({ style:directoryStyle(base, lastNight) }).addTo(map); dirGl = gl;
+        dirBase = base; lastNight = nightNow(); lastBig = !!S.bigText;
+        gl = L.maplibreGL({ style:directoryStyle(base, lastNight, lastBig) }).addTo(map); dirGl = gl;
         var m = gl.getMaplibreMap();
-        function ok() { if (done) return; done = true; clearTimeout(timer); dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); }
+        function ok() { if (done) return; done = true; dirLoading = false; clearTimeout(timer); try { if (map.hasLayer(baseTiles)) map.removeLayer(baseTiles); } catch (e) {} dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); }
         m.on('load', ok);
         m.on('idle', ok);
         m.on('styledata', function () { stage = 'tiles'; });
@@ -444,7 +489,7 @@
       .setView([-37.8136, 144.9631], zoom);
     // Large labels: ask for tiles one zoom level out and draw them twice the size. Roads stay in the
     // same place but the street names are twice as big (and a little softer).
-    var bigLabels = false, baseTiles = null;
+    var bigLabels = !!S.bigText, baseTiles = null;
     var makeTiles = function () {
       var o = bigLabels ? { tileSize:512, zoomOffset:-1, maxNativeZoom:20, maxZoom:20 } : { maxNativeZoom:19, maxZoom:20 };
       $('map').classList.toggle('big', bigLabels);
@@ -454,6 +499,11 @@
       return t;
     };
     baseTiles = makeTiles();
+    liveBig = function () {   // Standard map: swap to the larger-label tiles straight away
+      if (bigLabels === !!S.bigText) return;
+      bigLabels = !!S.bigText; var old = baseTiles, was = map.hasLayer(old); baseTiles = makeTiles();
+      if (was) { map.removeLayer(old); baseTiles.addTo(map); }
+    };
     if (S.style !== 'dir') baseTiles.addTo(map);
     else startDirectory();
     setTimeout(function () { map.invalidateSize(); }, 300);
@@ -689,7 +739,7 @@
     var n = shortRoad(name);
     $('street').textContent = n;
     // Flash only when the name changes while you keep going straight (no turn in the last 5 s), e.g. Main St becoming Chute St.
-    if (S.flash && shownRoad && n !== shownRoad && Date.now() - lastTurnAt > 5000 && fix && fix.v >= 2) {   // name changed: flash the sign so a change on a straight road is noticed
+    if (S.flash && !S.saver && shownRoad && n !== shownRoad && Date.now() - lastTurnAt > 5000 && fix && fix.v >= 2) {   // name changed: flash the sign so a change on a straight road is noticed
       var sg = $('sign'); sg.classList.remove('changed'); void sg.offsetWidth; sg.classList.add('changed');
     }
     shownRoad = n;
@@ -845,7 +895,7 @@
       if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       bumpLayer.clearLayers();
       if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
-      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 30 30" width="30" height="30"><rect x="1.5" y="1.5" width="27" height="27" rx="7" fill="#22314a" stroke="#fff" stroke-width="2"/><path d="M8 6.5V23.5M12.7 6.5V23.5M17.3 6.5V23.5M22 6.5V23.5" stroke="#c49a62" stroke-width="2.6" stroke-linecap="round"/><path d="M4.5 11.2H25.5M4.5 18.8H25.5" stroke="#eef1f6" stroke-width="2.4" stroke-linecap="round"/></svg>', iconSize:[30, 30], iconAnchor:[15, 15] });
+      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 36 36" width="36" height="36" style="filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))"><rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="#ffc20e" stroke="#fff" stroke-width="2.6"/><path d="M9 8V28M14.7 8V28M20.3 8V28M26 8V28" stroke="#6b4210" stroke-width="3.2" stroke-linecap="round"/><path d="M5 13.5H31M5 22.5H31" stroke="#111" stroke-width="3.4" stroke-linecap="round"/></svg>', iconSize:[36, 36], iconAnchor:[18, 18] });
       lvs.forEach(function (q) { L.marker([q[0], q[1]], { icon:lcIcon, interactive:false, keyboard:false }).addTo(bumpLayer); });   // railway crossings: always shown
       mineLayer.clearLayers();
       var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
@@ -1197,10 +1247,17 @@
       else if (st < 2 && bestD < 300) { camSaid[id] = 2; chime(1); }  // second warning at 300 m
     }
   }
-  var manualZoomAt = 0, azTarget = 0, azSince = 0;
+  var manualZoomAt = 0, azTarget = 0, azSince = 0, jzBase = null;
+  // Zoom in one step when lights or a roundabout are within 140 m ahead on a main road; back out once you're through.
+  function junctionZoom(lat, lon, hd) {
+    if (!S.jzoom || !following || Date.now() - manualZoomAt < 20000) { jzBase = null; return; }
+    var near = hd != null && nextControl(lat, lon, hd, 140);
+    if (near && jzBase == null && zoom < 19) { jzBase = zoom; setZoom(zoom + 1); }
+    else if (!near && jzBase != null) { var b = jzBase; jzBase = null; setZoom(b); }
+  }
   // Auto zoom: closer when slow, wider when fast. Waits for a steady speed, and backs off for 20 s after you pinch.
   function autoZoom(kmh) {
-    if (!S.autoZoom || !following || Date.now() - manualZoomAt < 20000) { azTarget = 0; return; }
+    if (!S.autoZoom || jzBase != null || !following || Date.now() - manualZoomAt < 20000) { azTarget = 0; return; }
     var t = kmh < 8 ? 18 : kmh < 35 ? 17 : kmh < 60 ? 16 : kmh < 85 ? 15 : 14;
     if (t === zoom) { azTarget = 0; return; }
     if (t !== azTarget) { azTarget = t; azSince = Date.now(); return; }
@@ -1308,12 +1365,14 @@
   })();
   $('orient').addEventListener('click', function () {
     headingUp = !headingUp; this.textContent = headingUp ? 'Map: Heading up' : 'Map: North up';
+    try { localStorage.setItem('hdgUp', headingUp ? '1' : '0'); } catch (e) {}
     if (map) {
       if (headingUp) { map.dragging.disable(); resumeTok++; following = true; returning = false; lastView = ''; $('recentre').style.display = 'none'; }
       else map.dragging.enable();
     }
   });
 
+  try { if (localStorage.getItem('hdgUp') === '1') $('orient').click(); } catch (e) {}   // reopen the way you left it
   function setHeading(h, source) {
     if (h == null || isNaN(h)) return;
     if (source === 'compass' && moving && Date.now() - gpsFresh < 4000) return;
@@ -1337,7 +1396,8 @@
     window.addEventListener('deviceorientationabsolute', onOrient, true);
     window.addEventListener('deviceorientation', onOrient, true);
     if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(onPos, function (err) {
+      navigator.geolocation.watchPosition(onReal, function (err) {
+        if (drActive) return;   // tunnel: keep estimating instead of showing 'No GPS'
         gpsFix = false;
         $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
         updateGpsStatus(true);
@@ -1384,9 +1444,10 @@
       $('voice').style.display = S.cams ? '' : 'none';
       if (!S.suburb) $('suburb').style.display = 'none'; else if (fix && placeList.length) updateSuburb(fix.lat, fix.lon);
       if (!S.nextRoad) clearAhead();
-      updateLimit(0); applyNight(); drawFarCams();
+      updateLimit(0); applyNight(); drawFarCams(); applyDash();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
-      if (S.style !== styleAtLoad) { alert('The new map look applies the next time you open the app.'); styleAtLoad = S.style; }
+      if (S.bigText !== lastBig || bigLabelsChanged()) { liveBig(); restyleDir(); }
+      if (S.style !== styleAtLoad) { styleAtLoad = S.style; applyStyleLive(); }
     });
     if (!S.suburb) $('suburb').style.display = 'none';
     if (!S.cams) $('voice').style.display = 'none';
@@ -1395,7 +1456,7 @@
   var limVal = 0, limAt = 0;
   function updateLimit(kmh) {
     var el = $('limit');
-    if (!S.limit) { el.style.display = 'none'; return; }
+    if (!S.limit) { el.style.display = 'none'; $('dashSpeed').classList.remove('over'); return; }
     var sp = 0;
     if (fix && lastRoad && snapWays.length) {
       var rn = roadsNear(fix.lat, fix.lon, fix.v >= 2 ? fix.h : null, 22), cur = rkey(lastRoad);
@@ -1405,7 +1466,7 @@
     else if (Date.now() - limAt > 8000) limVal = 0;   // keep the last limit through junctions
     if (!limVal) { el.style.display = 'none'; return; }
     el.textContent = limVal; el.style.display = 'block';
-    el.classList.toggle('over', kmh >= limVal + 3);
+    el.classList.toggle('over', kmh >= limVal + 3); $('dashSpeed').classList.toggle('over', kmh >= limVal + 3);
   }
   // ---- Night map: dark between sunset and sunrise at your location ----
   function sunLow(lat, lon) {
@@ -1423,7 +1484,7 @@
     $('map').classList.toggle('night', n);
     if (n !== lastNight) {   // street directory: swap to the matching colour set
       lastNight = n;
-      if (dirOn && dirGl) { try { dirGl.getMaplibreMap().setStyle(directoryStyle(dirBase, n)); } catch (e) {} }
+      restyleDir();
     }
   }
   applyNight(); setInterval(applyNight, 60000);
@@ -1472,6 +1533,32 @@
     $('gear').addEventListener('click', info); $('gear2').addEventListener('click', info);
     info();
   })();
+  // ---- Dash layout: switches on by itself when the phone is turned sideways ----
+  var landMQ = window.matchMedia ? matchMedia('(orientation:landscape)') : null;
+  function applyDash() {
+    document.body.classList.toggle('dash', !!(S.dash && landMQ && landMQ.matches));
+    lastView = ''; setTimeout(function () { if (map) map.invalidateSize(); lastView = ''; }, 350);
+  }
+  if (landMQ) { if (landMQ.addEventListener) landMQ.addEventListener('change', applyDash); else landMQ.addListener(applyDash); }
+  window.addEventListener('resize', function () { setTimeout(applyDash, 100); });
+  applyDash();
+  // ---- Version and update check (looks only at this app's own page) ----
+  var VER = (document.title.match(/v\d+/) || ['v?'])[0];
+  function checkVer() {
+    var el = $('verLine'); el.textContent = 'Version ' + VER;
+    fetch('index.html?cb=' + Date.now(), { cache:'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/<title>Heading · (v\d+)/);
+      if (m && parseInt(m[1].slice(1), 10) > parseInt(VER.slice(1), 10)) {
+        el.innerHTML = 'Version ' + VER + ' · newer ' + m[1] + ' is ready <button id="verGo" style="margin-left:8px;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;background:#fff;color:#0d1b2e">Update now</button>';
+        $('verGo').addEventListener('click', function () {
+          var done = function () { location.reload(); };
+          if (!window.caches) return done();
+          caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.open(k).then(function (c) { return c.keys().then(function (rs) { return Promise.all(rs.filter(function (r) { return !/\/data\/c\//.test(r.url) && r.url.indexOf('tile') < 0; }).map(function (r) { return c.delete(r); })); }); }); })); }).then(done, done);
+        });
+      } else el.textContent = 'Version ' + VER + (m ? ' · up to date' : '');
+    }).catch(function () { el.textContent = 'Version ' + VER; });
+  }
+  $('gear').addEventListener('click', checkVer); $('gear2').addEventListener('click', checkVer); setTimeout(checkVer, 4000);
   // ---- Start screen backdrop: a night road running to the horizon, with lane lines, street lights and car lights ----
   var fx = (function () {
     var cv = $('bgfx'), c = cv.getContext && cv.getContext('2d'), W = 0, H = 0, vy = 0, run = !!c, warp = 0, last = performance.now(), t = 0, ph = 0, cars = [], lamps = [], city = [];
@@ -1534,7 +1621,7 @@
       cars.forEach(function (v, i) {
         var rel = v.on ? -(S + BASE * v.k * (1 + warp * 4)) : -S + BASE * (.8 + v.k * .5) * (1 + warp * 4);
         v.z += rel * dt;
-        if (v.z < .6 || v.z > SPAN + 2) cars[i] = car(false);
+        if (v.z < .6 || v.z > SPAN + 2) { cars[i] = car(false); return; }
         var f = Math.min(1, (1 / v.z) * 4), rgb = v.on ? '255,245,225' : '255,70,70';
         [-.13, .13].forEach(function (o) {
           var A = pr(v.lx + o, v.z), B = pr(v.lx + o, v.z + (.6 + warp * 3));
@@ -1573,13 +1660,69 @@
       Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
     return 2 * R * Math.asin(Math.sqrt(a));
   }
+  // ---- Tunnels: when GPS drops out while you're moving, carry on along the road at your last speed until it returns ----
+  var realAt = 0, lastReal = null, lastProc = 0;
+  function onReal(p) {
+    var c = p.coords;
+    if (c.accuracy != null && c.accuracy > 100 && lastReal && lastReal.v >= 5) return;   // iOS keeps sending stale, wildly inaccurate fixes in tunnels: ignore them
+    realAt = Date.now(); drActive = false;
+    var h = (c.heading != null && !isNaN(c.heading) && c.speed >= 1.2) ? c.heading : (lastReal ? lastReal.h : heading);
+    lastReal = { lat:c.latitude, lon:c.longitude, v:(c.speed > 0 ? c.speed : 0), h:h };
+    if (S.saver && realAt - lastProc < 1900) return;   // battery saver: handle a fix about every 2 s
+    lastProc = realAt; onPos(p);
+  }
+  function drStraight(lat, lon, h, d) {
+    var r = Math.PI / 180;
+    return { lat:lat + d * Math.cos(h * r) / 111320, lon:lon + d * Math.sin(h * r) / (111320 * Math.cos(lat * r)), h:h };
+  }
+  function drWalk(lat, lon, hd, d) {
+    var cur = rkey(lastRoad), kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 111320, best = null, bd = 1e9;
+    if (!cur) return drStraight(lat, lon, hd, d);
+    snapWays.forEach(function (w) {
+      if (w.name === '~' || rkey(w.name) !== cur) return;
+      if (lat < w.b[0] - .001 || lat > w.b[1] + .001 || lon < w.b[2] - .0015 || lon > w.b[3] + .0015) return;
+      var g = w.g;
+      for (var i = 1; i < g.length; i++) {
+        var ax = (g[i - 1].lon - lon) * kx, ay = (g[i - 1].lat - lat) * ky, dx = (g[i].lon - lon) * kx - ax, dy = (g[i].lat - lat) * ky - ay, l2 = dx * dx + dy * dy;
+        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy, dd = Math.sqrt(px * px + py * py);
+        if (dd < bd) { bd = dd; best = { w:w, i:i, t:t }; }
+      }
+    });
+    if (!best || bd > 40) return drStraight(lat, lon, hd, d);
+    var g = best.w.g, i = best.i, t = best.t, used = [best.w], hops = 0;
+    var fwd = Math.abs(diff(brg(g[i - 1], g[i]), hd)) < 90;
+    for (var guard = 0; guard < 4000; guard++) {
+      var P0 = g[i - 1], P1 = g[i], L = dist(P0.lat, P0.lon, P1.lat, P1.lon) || .01, left = fwd ? L * (1 - t) : L * t, sb = brg(P0, P1);
+      if (d <= left) { var tt = fwd ? t + d / L : t - d / L; return { lat:P0.lat + (P1.lat - P0.lat) * tt, lon:P0.lon + (P1.lon - P0.lon) * tt, h:fwd ? sb : norm(sb + 180) }; }
+      d -= left;
+      if (fwd) { if (i < g.length - 1) { i++; t = 0; continue; } } else { if (i > 1) { i--; t = 1; continue; } }
+      var E = fwd ? g[g.length - 1] : g[0], nx = null, eh = fwd ? sb : norm(sb + 180);
+      if (hops++ < 10) snapWays.forEach(function (v) {   // carry on along the next piece of the same road
+        if (nx || used.indexOf(v) >= 0 || v.name === '~' || rkey(v.name) !== cur) return;
+        var f = v.g[0], l = v.g[v.g.length - 1];
+        if (dist(E.lat, E.lon, f.lat, f.lon) < 15) nx = { w:v, fwd:true }; else if (dist(E.lat, E.lon, l.lat, l.lon) < 15) nx = { w:v, fwd:false };
+      });
+      if (!nx) return drStraight(E.lat, E.lon, eh, d);
+      used.push(nx.w); g = nx.w.g; fwd = nx.fwd; i = fwd ? 1 : g.length - 1; t = fwd ? 0 : 1;
+    }
+    return drStraight(lat, lon, hd, d);
+  }
+  setInterval(function () {
+    if (!started || !lastReal || lastReal.h == null) return;
+    var el = (Date.now() - realAt) / 1000;
+    if (el < 4) return;
+    if (el > 300 || lastReal.v < 5) { if (drActive) { drActive = false; updateGpsStatus(); } return; }   // stopped when it dropped out, or gone too long: stop guessing
+    var pos = drWalk(lastReal.lat, lastReal.lon, lastReal.h, lastReal.v * el);
+    drActive = true;
+    onPos({ timestamp:Date.now(), coords:{ latitude:pos.lat, longitude:pos.lon, speed:lastReal.v, heading:pos.h, accuracy:20 } });
+  }, 1000);
   function onPos(p) {
     gpsFix = true;
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     lastGpsAccuracy = c.accuracy == null ? 999 : c.accuracy;
     updateGpsStatus();
-    $('speed').textContent = Math.round(kmh) + ' km/h';
+    $('speed').textContent = Math.round(kmh) + ' km/h'; $('dashSpeed').firstChild.textContent = Math.round(kmh);
     moving = c.speed != null && c.speed >= 1.2;
     autoZoom(kmh);
     var travelHeading = null;
@@ -1602,7 +1745,7 @@
     if (S.suburb && placeList.length) updateSuburb(fix.lat, fix.lon);
     if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
-    updateLimit(kmh); applyNight();
+    updateLimit(kmh); applyNight(); junctionZoom(fix.lat, fix.lon, fix.h);
     if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
