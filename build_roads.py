@@ -6,6 +6,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
 CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
 PLACES = sys.argv[5] if len(sys.argv) > 5 else None
+BUMPS = sys.argv[6] if len(sys.argv) > 6 else None
 RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -134,7 +135,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
 for cls, name, flat in B.lines:
     seen = set()
@@ -179,6 +180,23 @@ if PLACES and os.path.exists(PLACES):
         bucket(cell(la, lo))['p'].append([round(la, 4), round(lo, 4), nm])
         nplace += 1
 print('places', nplace, flush=True)
+
+# ---- Speed bumps / humps / raised crossings (traffic_calming nodes): [lat, lon, kind] ----
+class Bumps(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.pts = []
+    def node(self, n):
+        v = n.tags.get('traffic_calming')
+        if v in ('bump', 'hump', 'table', 'cushion') and n.location.valid():
+            self.pts.append((n.location.lat, n.location.lon, v))
+nbump = 0
+if BUMPS and os.path.exists(BUMPS):
+    BP = Bumps(); BP.apply_file(BUMPS)
+    for la, lo, v in BP.pts:
+        bucket(cell(la, lo))['b'].append([round(la, 5), round(lo, 5), v])
+        nbump += 1
+print('speed bumps', nbump, flush=True)
 
 njunc = 0
 JIDX = {}   # (road a, road b) normalised -> junction positions

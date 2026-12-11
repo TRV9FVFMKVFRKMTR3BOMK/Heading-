@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v41</title>
+<title>Heading · v42</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -155,6 +155,26 @@
   #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
   #start button { font:inherit; font-size:24px; font-weight:700; padding:18px 40px; border-radius:12px;
     border:0; background:var(--ink); color:var(--bg); }
+  #start #gear { position:absolute; top:calc(env(safe-area-inset-top,0px) + 14px); right:16px; width:46px; height:46px; border-radius:50%;
+    border:0; background:rgba(255,255,255,.14); color:#fff; font-size:26px; line-height:46px; padding:0; }
+  #start #gear { font-weight:400; }
+  #settings { position:fixed; inset:0; z-index:2100; background:var(--grad); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 40px; color:#fff; }
+  #settings[hidden] { display:none; }
+  #settings h2 { margin:6px 0 14px; font-size:28px; }
+  #settings h3 { margin:22px 0 6px; font-size:13px; letter-spacing:.08em; opacity:.65; font-weight:800; }
+  #settings .row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid rgba(255,255,255,.12); font-size:18px; }
+  #settings .row small { display:block; font-size:13px; opacity:.6; margin-top:2px; }
+  #settings input[type=checkbox] { -webkit-appearance:none; appearance:none; flex:none; width:52px; height:31px; border-radius:16px; background:#4a5568; position:relative; transition:background .2s; }
+  #settings input[type=checkbox]::after { content:''; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff; transition:left .2s; }
+  #settings input[type=checkbox]:checked { background:#34c759; }
+  #settings input[type=checkbox]:checked::after { left:23px; }
+  #settings .seg { display:flex; gap:8px; margin:8px 0 2px; }
+  #settings .seg button { flex:1; font:inherit; font-size:17px; font-weight:700; padding:13px 6px; border-radius:10px; border:2px solid rgba(255,255,255,.25); background:transparent; color:#fff; }
+  #settings .seg button.on { background:#fff; color:#0d1b2e; border-color:#fff; }
+  #setDone { display:block; width:100%; margin-top:26px; font:inherit; font-size:22px; font-weight:700; padding:16px; border-radius:12px; border:0; background:#fff; color:#0d1b2e; }
+  .bump { width:24px; height:15px; border-radius:11px 11px 3px 3px; background:#ffb000; border:2px solid #1a1a1a; box-sizing:border-box; position:relative; }
+  .bump::after { content:''; position:absolute; left:3px; right:3px; bottom:1px; height:5px; border-radius:6px 6px 0 0; background:#1a1a1a; }
   #nextRoad.exit-ok { background:#1b8a3a; color:#fff; border-color:#fff; }
   #nextRoad.exit-fw { background:#1a5fb4; color:#fff; border-color:#fff; }
   #nextRoad.exit-bad { color:#fff; border-color:#ffd400;
@@ -202,6 +222,23 @@
   <p>Needs location and motion access to show your heading, map and street.</p>
   <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="go">Start</button>
+  <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
+</div>
+<div id="settings" hidden>
+  <h2>Settings</h2>
+  <h3>MAP LOOK</h3>
+  <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
+  <div class="row" style="border:0"><small>Street directory needs internet, loads a map library and tiles from OpenFreeMap, and falls back to Standard if it can't load.</small></div>
+  <h3>ON THE MAP</h3>
+  <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
+  <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
+  <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
+  <label class="row"><span>Speed bumps<small>Needs the data rebuild</small></span><input type="checkbox" data-k="bumps"></label>
+  <h3>SCREEN</h3>
+  <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
+  <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
+  <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
+  <button id="setDone">Done</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -220,6 +257,13 @@
   // Map
   var map = null, zoom = 17, headingUp = false, lastT = '';
   // Green means GPS, base tiles, coloured roads and intersection data are all ready.
+  // ---- Settings (saved on this phone) ----
+  var DEF = { style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true }, S = {}, sv = {};
+  try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
+  Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
+  var S0 = JSON.stringify(S);
+  function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
+  var dirOn = false;
   var gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
   function updateGpsStatus(error) {
     var el = $('gpsStatus');
@@ -228,6 +272,73 @@
     el.className = ready ? 'ready' : error ? 'error' : gpsFix ? 'loading' : 'waiting';
     el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading road and intersection data' : 'Waiting for GPS fix';
     el.setAttribute('aria-label', el.title);
+  }
+  // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
+  function loadScript(src) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
+  function directoryStyle(base) {
+    var src = (base && base.sources && Object.keys(base.sources).length) ? base.sources : { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
+    var sid = Object.keys(src)[0], glyphs = (base && base.glyphs) || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';
+    if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; });
+    var W = function (a, b, c) { return ['interpolate', ['exponential', 1.4], ['zoom'], 12, a, 16, b, 19, c]; };
+    var cls = function (list) { return ['in', ['get', 'class'], ['literal', list]]; };
+    var road = function (id, list, color, w, cas) {
+      var out = [];
+      if (cas) out.push({ id:id + '-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':cas, 'line-width':W(w[0] + 1.5, w[1] + 3, w[2] + 5) } });
+      out.push({ id:id, type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':color, 'line-width':W(w[0], w[1], w[2]) } });
+      return out;
+    };
+    var layers = [
+      { id:'bg', type:'background', paint:{ 'background-color':'#fbf9f0' } },
+      { id:'grass', type:'fill', source:sid, 'source-layer':'landcover', filter:cls(['grass', 'wood', 'forest']), paint:{ 'fill-color':'#dcebcc' } },
+      { id:'park', type:'fill', source:sid, 'source-layer':'park', paint:{ 'fill-color':'#d5e8c6' } },
+      { id:'luse', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['school', 'university', 'college', 'hospital', 'kindergarten']), paint:{ 'fill-color':'#f1e9cf' } },
+      { id:'luse2', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['cemetery', 'pitch', 'playground', 'stadium', 'track']), paint:{ 'fill-color':'#d9e9c8' } },
+      { id:'water', type:'fill', source:sid, 'source-layer':'water', paint:{ 'fill-color':'#a9d9f4' } },
+      { id:'waterway', type:'line', source:sid, 'source-layer':'waterway', paint:{ 'line-color':'#a9d9f4', 'line-width':W(1, 3, 6) } },
+      { id:'bldg', type:'fill', source:sid, 'source-layer':'building', minzoom:14, paint:{ 'fill-color':'#ece4d1', 'fill-outline-color':'#d9cfb6' } },
+      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail', 'transit']), paint:{ 'line-color':'#4a4a4a', 'line-width':W(1, 2, 3), 'line-dasharray':[4, 3] } },
+      { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14, filter:cls(['path', 'track']), paint:{ 'line-color':'#c9a24a', 'line-width':1, 'line-dasharray':[2, 2] } }
+    ];
+    layers = layers.concat(road('minor', ['minor', 'service'], '#dcab32', [0.8, 4.2, 9], '#fbf9f0'));
+    layers = layers.concat(road('tert', ['tertiary'], '#e0a923', [1.5, 6, 12], '#fbf9f0'));
+    layers = layers.concat(road('sec', ['secondary', 'primary'], '#9d9d9d', [2, 8, 15], '#ffffff'));
+    layers = layers.concat(road('trunk', ['trunk'], '#6f6f6f', [2.5, 9, 16], '#ffffff'));
+    layers = layers.concat(road('mway', ['motorway'], '#111111', [3, 10, 18], '#ffffff'));
+    layers.push(
+      { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 }, paint:{ 'text-color':'#8d8d8d' } },
+      { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:14.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
+        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9, 18, 14], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
+        paint:{ 'text-color':'#6b4e0a', 'text-halo-color':'#fbf9f0', 'text-halo-width':1.6 } },
+      { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
+        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10, 18, 16], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
+        paint:{ 'text-color':'#111111', 'text-halo-color':'#ffffff', 'text-halo-width':2 } },
+      { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
+        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12, 16, 20], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
+        paint:{ 'text-color':'#1f78b4', 'text-opacity':0.75, 'text-halo-color':'#fbf9f0', 'text-halo-width':2 } }
+    );
+    return { version:8, glyphs:glyphs, sources:src, layers:layers };
+  }
+  function startDirectory() {
+    var done = false, gl = null;
+    function fallback(why) {
+      if (done) return; done = true;
+      try { if (gl) map.removeLayer(gl); } catch (e) {}
+      dirOn = false; baseTiles.addTo(map);
+      setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : ''));
+    }
+    var timer = setTimeout(function () { fallback('timed out'); }, 12000);
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'; document.head.appendChild(css);
+    loadScript('https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js')
+      .then(function () { return loadScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js'); })
+      .then(function () { return fetch('https://tiles.openfreemap.org/styles/liberty').then(function (r) { return r.json(); }).catch(function () { return null; }); })
+      .then(function (base) {
+        if (done) return;
+        gl = L.maplibreGL({ style:directoryStyle(base) }).addTo(map);
+        var m = gl.getMaplibreMap();
+        m.on('load', function () { if (done) return; done = true; clearTimeout(timer); dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); });
+        m.on('error', function (e) { if (!done && e && e.sourceId) { clearTimeout(timer); fallback('tiles failed'); } });
+      })
+      .catch(function () { clearTimeout(timer); fallback('library failed'); });
   }
   if (window.L) {
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, touchZoom:false,
@@ -244,7 +355,9 @@
       t.on('tileerror', function () { updateGpsStatus(true); });
       return t;
     };
-    baseTiles = makeTiles(); baseTiles.addTo(map);
+    baseTiles = makeTiles();
+    if (S.style !== 'dir') baseTiles.addTo(map);
+    else startDirectory();
     setTimeout(function () { map.invalidateSize(); }, 300);
     window.addEventListener('resize', function () { map.invalidateSize(); });
     window.addEventListener('orientationchange', function () { setTimeout(function () { map.invalidateSize(); }, 300); });
@@ -260,7 +373,7 @@
     map.getPane('roadLabelPane').style.zIndex = 590;   // below markers (600) so your arrow, lights and cameras sit on top
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
-  var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
+  var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, bumpLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -293,7 +406,7 @@
     });
   }
   var retryAt = 0, retryDelay = 8000;
-  function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (t ? ' · ' + t : ''); }
+  function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (dirOn ? ' · OpenFreeMap © OpenMapTiles' : '') + (t ? ' · ' + t : ''); }
   // Roads that appear in the map data but don't exist yet (e.g. under construction).
   // They are not drawn, not used for intersections, and if the street lookup returns one
   // it is shown as the real road instead. Add lower-case name prefixes to hide more.
@@ -478,7 +591,7 @@
     var n = shortRoad(name);
     $('street').textContent = n;
     // Flash only when the name changes while you keep going straight (no turn in the last 5 s), e.g. Main St becoming Chute St.
-    if (shownRoad && n !== shownRoad && Date.now() - lastTurnAt > 5000 && fix && fix.v >= 2) {   // name changed: flash the sign so a change on a straight road is noticed
+    if (S.flash && shownRoad && n !== shownRoad && Date.now() - lastTurnAt > 5000 && fix && fix.v >= 2) {   // name changed: flash the sign so a change on a straight road is noticed
       var sg = $('sign'); sg.classList.remove('changed'); void sg.offsetWidth; sg.classList.add('changed');
     }
     shownRoad = n;
@@ -541,7 +654,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
+      var els = [], bs = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -576,6 +689,7 @@
           var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
           if (nm.length > 1 && mj.length) js.push({ lat:j[0], lon:j[1], names:nm, major:mj });
         });
+        if (zoom >= 16) (c.b || []).forEach(function (b) { if (dist(lat, lon, b[0], b[1]) < 1000) bs.push(b); });
         if (zoom >= 16) c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
         if (zoom >= 15) (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < Math.max(1000, R)) ts.push(t); });
         (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < Math.max(1500, R)) cs.push({ lat:m[0], lon:m[1], kind:'C', label:m[3] || '' }); });
@@ -601,6 +715,7 @@
       cs = clusterPts(cs.map(function (m) { return [m.lat, m.lon]; }), 60).map(function (p) { return { lat:p[0], lon:p[1], kind:'C', label:'' }; });
       var mine = []; try { mine = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (e) {}
       mine.forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < Math.max(1500, R)) cs.push({ lat:q[0], lon:q[1], kind:'C', label:'', mine:true }); });   // cameras you added yourself
+      if (!S.cams) cs = [];
       camList = cs; camLayer.clearLayers();
       var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
@@ -626,9 +741,11 @@
       });
       tlLayer.clearLayers();
       var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
-      clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
+      if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
+      bumpLayer.clearLayers();
+      if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
       gapLayer.clearLayers();
-      gs.forEach(function (p) {
+      if (S.gaps) gs.forEach(function (p) {
         L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
       });
       // Keep memory modest on long drives: drop cells that are no longer nearby.
@@ -975,6 +1092,27 @@
     }
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
   }
+  // Settings screen (opened from the gear on the start screen)
+  (function () {
+    var box = $('settings');
+    function paint() {
+      Array.prototype.forEach.call(box.querySelectorAll('input[data-k]'), function (i) { i.checked = !!S[i.getAttribute('data-k')]; });
+      Array.prototype.forEach.call(box.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-style') === S.style); });
+    }
+    Array.prototype.forEach.call(box.querySelectorAll('input[data-k]'), function (i) {
+      i.addEventListener('change', function () { S[i.getAttribute('data-k')] = i.checked; saveS(); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.seg button'), function (b) {
+      b.addEventListener('click', function () { S.style = b.getAttribute('data-style'); saveS(); paint(); });
+    });
+    $('gear').addEventListener('click', function () { paint(); box.hidden = false; });
+    $('setDone').addEventListener('click', function () {
+      box.hidden = true;
+      if (JSON.stringify(S) !== S0) location.reload();   // apply the new settings from a clean start
+    });
+    if (!S.suburb) $('suburb').style.display = 'none';
+    if (!S.cams) $('voice').style.display = 'none';
+  })();
   $('go').addEventListener('click', function () {
     $('start').style.display = 'none';
     initChime();
@@ -1014,7 +1152,7 @@
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
     if (fix.h != null) { gHist.push({ t:Date.now(), h:fix.h }); while (gHist.length && Date.now() - gHist[0].t > 3500) gHist.shift(); }
-    if (placeList.length) updateSuburb(fix.lat, fix.lon);
+    if (S.suburb && placeList.length) updateSuburb(fix.lat, fix.lon);
     if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
     if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
@@ -1220,9 +1358,12 @@
       aheadT = now;
       var th = fix.h != null ? fix.h : heading;
       var exShown = false;
+      if (!S.nextRoad) { /* panel switched off in Settings */ }
+      else {
       if (th != null && fix.acc <= 60 && fix.v >= 2) exShown = exitAhead(disp.lat, disp.lon, norm(th));
       if (th != null && fix.acc <= 60) { if (!exShown) updateAhead(disp.lat, disp.lon, norm(th)); }
       else if (!exShown) clearAhead();
+      }
       if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; setCamHot(''); }
     }
   }
