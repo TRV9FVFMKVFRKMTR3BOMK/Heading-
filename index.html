@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v74</title>
+<title>Heading · v75</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -338,7 +338,10 @@
   <h3>MAP LOOK</h3>
   <div class="card">
     <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
-    <div class="row" style="border:0"><small>Street directory needs internet, loads a map library and tiles from OpenFreeMap, and falls back to Standard if it can't load.</small></div>
+    <div class="row" style="border:0"><small>Street directory loads a map library and tiles from OpenFreeMap. It falls back to Standard if it can't load. Save Melbourne below to use it without signal.</small></div>
+    <div class="row" style="display:block"><span>Offline Melbourne map<small id="offInfo">Not saved yet</small></span>
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="offGo" type="button" style="flex:1">Save Melbourne for offline</button><button id="offDel" type="button">Delete</button></div>
+      <div id="offBar" style="height:6px;background:#2a3344;border-radius:3px;margin-top:8px;display:none"><div id="offFill" style="height:6px;width:0;background:#2b9de6;border-radius:3px"></div></div></div>
     <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
     <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
     <label class="row"><span>Street names above icons<small>Street directory look only</small></span><input type="checkbox" data-k="labelsTop"></label>
@@ -438,8 +441,9 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
+  var DEF = { me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
+  try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
   var S0 = JSON.stringify(S);
   function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
@@ -461,12 +465,14 @@
   }
   // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
   function loadScript(src) { if (document.querySelector('script[src="' + src + '"]') && window.maplibregl && window.L && L.maplibreGL) return Promise.resolve(); return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
-  var PAL_DAY = { bg:'#fbf9f0', grass:'#dcebcc', park:'#d5e8c6', luse:'#f1e9cf', luse2:'#d9e9c8', water:'#a9d9f4', bldg:'#ece4d1', bldgLine:'#d9cfb6',
-    rail:'#4a4a4a', path:'#c9a24a', minor:'#dcab32', tert:'#e0a923', sec:'#9d9d9d', trunk:'#6f6f6f', mway:'#111111', cas:'#fbf9f0', casMain:'#ffffff',
-    hn:'#8d8d8d', tMinor:'#6b4e0a', hMinor:'#fbf9f0', tMain:'#111111', hMain:'#ffffff', tPlace:'#1f78b4', hPlace:'#fbf9f0' };
-  var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#13243a', luse2:'#10291f', water:'#0c3556', bldg:'#12233a', bldgLine:'#1a3150',
-    rail:'#7a8699', path:'#8a6d2f', minor:'#5d708f', tert:'#8fa3c4', sec:'#e0a93a', trunk:'#f2bb4a', mway:'#ffd56e', cas:'#0b1626', casMain:'#0b1626',
-    hn:'#6f7e96', tMinor:'#aebdd6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tPlace:'#7fb4ff', hPlace:'#0b1626' };
+  var PAL_DAY = { bg:'#fffdf5', grass:'#dfeccb', park:'#cfe6b8', luse:'#f7f1bf', luse2:'#d8ebc0', retail:'#efe7d8', indus:'#e9e5ef', water:'#a8d8f5',
+    rail:'#111111', railDash:'#ffffff', cyc:'#d6444f', foot:'#b8911f',
+    locF:'#ffffff', locC:'#b8911f', terF:'#fffdf0', terC:'#c28d12', secF:'#ffa133', secC:'#d9780a', priF:'#ffffff', priC:'#111111', mwF:'#33a852', mwC:'#0d5a25',
+    hn:'#8d7a3a', tMinor:'#2a2108', hMinor:'#ffffff', tMain:'#000000', hMain:'#ffffff', tFwy:'#0d5a25', tPlace:'#2b9de6', hPlace:'#fffdf5', tPark:'#2f7a22', tRef:'#1a5fb4' };
+  var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#1c2336', luse2:'#10291f', retail:'#17243a', indus:'#1b1f33', water:'#0c3556',
+    rail:'#9aa7bd', railDash:'#0b1626', cyc:'#e2606a', foot:'#8a6d2f',
+    locF:'#1b2a42', locC:'#4b678f', terF:'#27395a', terC:'#6c89b8', secF:'#e0912a', secC:'#7a4a10', priF:'#1a2740', priC:'#dfe6f2', mwF:'#2fbf5a', mwC:'#06361a',
+    hn:'#6f7e96', tMinor:'#b5c4de', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
   var dirBase = null, dirGl = null, lastNight = false, lastBig = !!S.bigText, dirLoading = false, dirAbort = null, liveBig = function () {};
   var dirGl2 = null, lastTop = S.labelsTop !== false;
   function restyleDir() {
@@ -505,9 +511,9 @@
     if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; });
     var W = function (a, b, c) { return ['interpolate', ['exponential', 1.4], ['zoom'], 12, a, 16, b, 19, c]; };
     var cls = function (list) { return ['in', ['get', 'class'], ['literal', list]]; };
-    var road = function (id, list, color, w, cas) {
+    var road = function (id, list, color, w, cas, add) {
       var out = [];
-      if (cas) out.push({ id:id + '-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':cas, 'line-width':W(w[0] + 1.5, w[1] + 3, w[2] + 5) } });
+      if (cas) out.push({ id:id + '-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':cas, 'line-width':W(w[0] + add[0], w[1] + add[1], w[2] + add[2]) } });
       out.push({ id:id, type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':color, 'line-width':W(w[0], w[1], w[2]) } });
       return out;
     };
@@ -515,30 +521,42 @@
       { id:'bg', type:'background', paint:{ 'background-color':P.bg } },
       { id:'grass', type:'fill', source:sid, 'source-layer':'landcover', filter:cls(['grass', 'wood', 'forest']), paint:{ 'fill-color':P.grass } },
       { id:'park', type:'fill', source:sid, 'source-layer':'park', paint:{ 'fill-color':P.park } },
+      { id:'retail', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['retail', 'commercial']), paint:{ 'fill-color':P.retail } },
+      { id:'indus', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['industrial']), paint:{ 'fill-color':P.indus } },
       { id:'luse', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['school', 'university', 'college', 'hospital', 'kindergarten']), paint:{ 'fill-color':P.luse } },
       { id:'luse2', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['cemetery', 'pitch', 'playground', 'stadium', 'track']), paint:{ 'fill-color':P.luse2 } },
       { id:'water', type:'fill', source:sid, 'source-layer':'water', paint:{ 'fill-color':P.water } },
       { id:'waterway', type:'line', source:sid, 'source-layer':'waterway', paint:{ 'line-color':P.water, 'line-width':W(1, 3, 6) } },
-      { id:'bldg', type:'fill', source:sid, 'source-layer':'building', minzoom:14, paint:{ 'fill-color':P.bldg, 'fill-outline-color':P.bldgLine } },
-      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail', 'transit']), paint:{ 'line-color':P.rail, 'line-width':W(1, 2, 3), 'line-dasharray':[4, 3] } },
-      { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14, filter:cls(['path', 'track']), paint:{ 'line-color':P.path, 'line-width':1, 'line-dasharray':[2, 2] } }
+      { id:'cyc', type:'line', source:sid, 'source-layer':'transportation', minzoom:13.5, filter:['all', cls(['path']), ['==', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.cyc, 'line-width':W(0.8, 1.6, 2.4), 'line-dasharray':[3, 2] } },
+      { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14.5, filter:['all', cls(['path', 'track']), ['!=', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.foot, 'line-width':1, 'line-dasharray':[2, 2] } }
     ];
-    layers = layers.concat(road('minor', ['minor', 'service'], P.minor, [0.8, 4.2, 9], P.cas));
-    layers = layers.concat(road('tert', ['tertiary'], P.tert, [1.5, 6, 12], P.cas));
-    layers = layers.concat(road('sec', ['secondary', 'primary'], P.sec, [2, 8, 15], P.casMain));
-    layers = layers.concat(road('trunk', ['trunk'], P.trunk, [2.5, 9, 16], P.casMain));
-    layers = layers.concat(road('mway', ['motorway'], P.mway, [3, 10, 18], P.casMain));
+    layers = layers.concat(road('minor', ['minor', 'service'], P.locF, [0.4, 3.4, 8], P.locC, [1.0, 1.4, 1.8]));
+    layers = layers.concat(road('tert', ['tertiary'], P.terF, [0.8, 4.6, 10], P.terC, [1.2, 1.6, 2]));
+    layers = layers.concat(road('sec', ['secondary'], P.secF, [1.4, 6, 12], P.secC, [1.2, 1.6, 2]));
+    layers = layers.concat(road('pri', ['primary', 'trunk'], P.priF, [2, 7.5, 15], P.priC, [1.5, 2, 2.6]));
+    layers.push(
+      { id:'tram', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['transit']), paint:{ 'line-color':P.rail, 'line-width':1, 'line-dasharray':[3, 2] } },
+      { id:'rail-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.rail, 'line-width':W(1.6, 2.6, 3.6) } },
+      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.railDash, 'line-width':W(0.7, 1.2, 1.8), 'line-dasharray':[3, 3] } }
+    );
+    layers = layers.concat(road('mway', ['motorway'], P.mwF, [3, 9, 18], P.mwC, [1.5, 2, 2.6]));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:14.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
         layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 14 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.6 } },
+      { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
+        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 13 * k], 'text-max-width':6 },
+        paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.5 } },
+      { id:'rref', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:11, filter:['all', cls(['motorway', 'trunk', 'primary']), ['has', 'ref']],
+        layout:{ 'symbol-placement':'line', 'symbol-spacing':420, 'text-field':['get', 'ref'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 10 * k, 17, 13 * k], 'text-max-angle':30 },
+        paint:{ 'text-color':P.tRef, 'text-halo-color':P.hMinor, 'text-halo-width':2.2 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10 * k, 18, 16 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
-        paint:{ 'text-color':P.tMain, 'text-halo-color':P.hMain, 'text-halo-width':2 } },
+        paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
         layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12 * k, 16, 20 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
-        paint:{ 'text-color':P.tPlace, 'text-opacity':0.8, 'text-halo-color':P.hPlace, 'text-halo-width':2 } }
+        paint:{ 'text-color':P.tPlace, 'text-opacity':0.85, 'text-halo-color':P.hPlace, 'text-halo-width':2 } }
     );
     if (part === 'labels') layers = layers.filter(function (l) { return l.type === 'symbol'; });          // street names only, drawn above your icons
     else if (part === 'base') layers = layers.filter(function (l) { return l.type !== 'symbol'; });
@@ -1640,6 +1658,57 @@
     });
     if (!S.suburb) $('suburb').style.display = 'none';
     if (!S.cams) $('voice').style.display = 'none';
+  })();
+  // ---- Offline Melbourne map (street directory tiles saved on the phone) ----
+  (function () {
+    var info = $('offInfo'), go = $('offGo'), del = $('offDel'), bar = $('offBar'), fill = $('offFill'), busy = false, stop = false;
+    var BOX = { s:-38.05, n:-37.60, w:144.65, e:145.40 };   // greater Melbourne, about 50 km across
+    function tx(lon, z) { return Math.floor((lon + 180) / 360 * Math.pow(2, z)); }
+    function ty(lat, z) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); }
+    function plan(z) { if (z <= 5) { var n = Math.pow(2, z); return { x0:0, x1:n - 1, y0:0, y1:n - 1 }; }
+      return { x0:tx(BOX.w, z), x1:tx(BOX.e, z), y0:ty(BOX.n, z), y1:ty(BOX.s, z) }; }
+    function total() { var t = 0; for (var z = 0; z <= 14; z++) { var p = plan(z); t += (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1); } return t; }
+    function show() {
+      var m = null; try { m = JSON.parse(localStorage.getItem('hdgOff') || 'null'); } catch (e) {}
+      info.textContent = m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' tiles. Tap Save again to refresh it.' : 'Not saved yet. About ' + total() + ' tiles, roughly 40 to 100 MB. Use Wi-Fi.';
+      go.textContent = m ? 'Refresh saved map' : 'Save Melbourne for offline';
+    }
+    function ctl() { return navigator.serviceWorker && navigator.serviceWorker.controller; }
+    go.addEventListener('click', function () {
+      if (busy) { stop = true; return; }
+      if (!ctl()) { info.textContent = 'Not ready yet. Close the app fully, reopen it, then try again.'; return; }
+      busy = true; stop = false; go.textContent = 'Stop'; bar.style.display = 'block'; fill.style.width = '0';
+      fetch('https://tiles.openfreemap.org/planet').then(function (r) { return r.json(); }).then(function (tj) {
+        var tpl = tj.tiles && tj.tiles[0]; if (!tpl) throw new Error('no tiles');
+        return fetch('https://tiles.openfreemap.org/styles/liberty').then(function (r) { return r.json(); }).then(function (st) {
+          var jobs = [], z, x, y;
+          for (z = 0; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)); }
+          var gl = st.glyphs || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+          for (var a = 0; a < 65536; a += 256) jobs.push(gl.replace('{fontstack}', encodeURIComponent('Noto Sans Bold')).replace('{range}', a + '-' + (a + 255)));
+          var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
+          return new Promise(function (ok) {
+            function next() {
+              if (stop || i >= n) { if (--live === 0) ok({ done:done, fail:fail, bytes:bytes, n:n }); return; }
+              var u = jobs[i++];
+              fetch(u).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { bytes += b.byteLength; done++; })
+                .catch(function () { fail++; }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
+            }
+            var live = 6; for (var w = 0; w < 6; w++) next();
+          });
+        });
+      }).then(function (r) {
+        busy = false; bar.style.display = 'none';
+        if (stop) { info.textContent = 'Stopped. Tiles saved so far are kept.'; go.textContent = 'Save Melbourne for offline'; return; }
+        var d = new Date(); try { localStorage.setItem('hdgOff', JSON.stringify({ when:d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(), mb:Math.round(r.bytes / 1048576), n:r.done })); } catch (e) {}
+        show(); if (r.fail > r.n * 0.05) info.textContent += ' (' + r.fail + ' failed, tap again to retry)';
+      }).catch(function () { busy = false; bar.style.display = 'none'; info.textContent = 'Could not reach the map server. Try again on Wi-Fi.'; go.textContent = 'Save Melbourne for offline'; });
+    });
+    del.addEventListener('click', function () {
+      if (busy) return;
+      if (window.caches) caches.delete('heading-offline-v1');
+      try { localStorage.removeItem('hdgOff'); } catch (e) {} show();
+    });
+    show();
   })();
   // ---- Speed limit sign (from the road data; hidden when unknown) ----
   var limVal = 0, limAt = 0;
