@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v56</title>
+<title>Heading · v60</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -62,7 +62,7 @@
   #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.3) brightness(.96); }
   #map.big .leaflet-tile-pane { filter:grayscale(1) contrast(1.4) brightness(.95); }
   #map.dir .leaflet-tile-pane, #map.dir.big .leaflet-tile-pane { filter:none; }
-  #map.dir .leaflet-roadPane-pane, #map.dir .leaflet-roadLabelPane-pane { display:none; }   /* street directory draws its own roads and names */   /* street-directory style keeps its own colours */
+  #map.dir .leaflet-road-pane, #map.dir .leaflet-roadLabel-pane { display:none !important; }   /* street directory draws its own roads and names */   /* street-directory style keeps its own colours */
   /* Road names sit above the coloured road strokes with a light halo for legibility. */
   #map .road-label { background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.9);
     border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.55); color:#fff;
@@ -173,9 +173,9 @@
   #settings .bk { display:flex; gap:10px; flex-wrap:wrap; padding:10px 0 0; }
   #settings .bk button { background:rgba(255,255,255,.12); border:0; border-radius:12px; padding:12px 16px; color:#fff; font:inherit; font-size:16px; font-weight:600; }
   /* night map: inverted so the same layout reads dark; coloured main-road lines, markers and signs stay as they are */
-  #map.night .leaflet-tile-pane, #map.night.big .leaflet-tile-pane { filter:grayscale(1) invert(1) contrast(1.05) brightness(.9); }
+  #map.night .leaflet-tile-pane, #map.night.big .leaflet-tile-pane { filter:grayscale(1) invert(1) brightness(.8) contrast(1.15) sepia(.7) hue-rotate(185deg) saturate(1.5); }
   #map.dir.night .leaflet-tile-pane, #map.dir.night.big .leaflet-tile-pane { filter:none; }
-  #map.dir.night canvas.maplibregl-canvas { filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.95) saturate(.9); }
+  #map.night .bump { opacity:.8; }
   #start > * { transition:opacity .25s ease; }
   #start.go > * { opacity:0; pointer-events:none; }                 /* after Start: calm navy while iOS asks for the compass */
   #start.out { opacity:0; transition:opacity .8s ease; pointer-events:none; }
@@ -343,7 +343,15 @@
   }
   // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
   function loadScript(src) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
-  function directoryStyle(base) {
+  var PAL_DAY = { bg:'#fbf9f0', grass:'#dcebcc', park:'#d5e8c6', luse:'#f1e9cf', luse2:'#d9e9c8', water:'#a9d9f4', bldg:'#ece4d1', bldgLine:'#d9cfb6',
+    rail:'#4a4a4a', path:'#c9a24a', minor:'#dcab32', tert:'#e0a923', sec:'#9d9d9d', trunk:'#6f6f6f', mway:'#111111', cas:'#fbf9f0', casMain:'#ffffff',
+    hn:'#8d8d8d', tMinor:'#6b4e0a', hMinor:'#fbf9f0', tMain:'#111111', hMain:'#ffffff', tPlace:'#1f78b4', hPlace:'#fbf9f0' };
+  var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#13243a', luse2:'#10291f', water:'#0c3556', bldg:'#12233a', bldgLine:'#1a3150',
+    rail:'#7a8699', path:'#8a6d2f', minor:'#5d708f', tert:'#8fa3c4', sec:'#e0a93a', trunk:'#f2bb4a', mway:'#ffd56e', cas:'#0b1626', casMain:'#0b1626',
+    hn:'#6f7e96', tMinor:'#aebdd6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tPlace:'#7fb4ff', hPlace:'#0b1626' };
+  var dirBase = null, dirGl = null, lastNight = false;
+  function directoryStyle(base, night) {
+    var P = night ? PAL_NIGHT : PAL_DAY;
     var src = { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
     if (base && base.sources) {   // use the style's own vector source (it also lists raster sources we don't want)
       Object.keys(base.sources).forEach(function (k) { if (base.sources[k] && base.sources[k].type === 'vector' && src.openmaptiles && !src.fromBase) { src = { openmaptiles:base.sources[k] }; src.fromBase = 1; } });
@@ -360,33 +368,33 @@
       return out;
     };
     var layers = [
-      { id:'bg', type:'background', paint:{ 'background-color':'#fbf9f0' } },
-      { id:'grass', type:'fill', source:sid, 'source-layer':'landcover', filter:cls(['grass', 'wood', 'forest']), paint:{ 'fill-color':'#dcebcc' } },
-      { id:'park', type:'fill', source:sid, 'source-layer':'park', paint:{ 'fill-color':'#d5e8c6' } },
-      { id:'luse', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['school', 'university', 'college', 'hospital', 'kindergarten']), paint:{ 'fill-color':'#f1e9cf' } },
-      { id:'luse2', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['cemetery', 'pitch', 'playground', 'stadium', 'track']), paint:{ 'fill-color':'#d9e9c8' } },
-      { id:'water', type:'fill', source:sid, 'source-layer':'water', paint:{ 'fill-color':'#a9d9f4' } },
-      { id:'waterway', type:'line', source:sid, 'source-layer':'waterway', paint:{ 'line-color':'#a9d9f4', 'line-width':W(1, 3, 6) } },
-      { id:'bldg', type:'fill', source:sid, 'source-layer':'building', minzoom:14, paint:{ 'fill-color':'#ece4d1', 'fill-outline-color':'#d9cfb6' } },
-      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail', 'transit']), paint:{ 'line-color':'#4a4a4a', 'line-width':W(1, 2, 3), 'line-dasharray':[4, 3] } },
-      { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14, filter:cls(['path', 'track']), paint:{ 'line-color':'#c9a24a', 'line-width':1, 'line-dasharray':[2, 2] } }
+      { id:'bg', type:'background', paint:{ 'background-color':P.bg } },
+      { id:'grass', type:'fill', source:sid, 'source-layer':'landcover', filter:cls(['grass', 'wood', 'forest']), paint:{ 'fill-color':P.grass } },
+      { id:'park', type:'fill', source:sid, 'source-layer':'park', paint:{ 'fill-color':P.park } },
+      { id:'luse', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['school', 'university', 'college', 'hospital', 'kindergarten']), paint:{ 'fill-color':P.luse } },
+      { id:'luse2', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['cemetery', 'pitch', 'playground', 'stadium', 'track']), paint:{ 'fill-color':P.luse2 } },
+      { id:'water', type:'fill', source:sid, 'source-layer':'water', paint:{ 'fill-color':P.water } },
+      { id:'waterway', type:'line', source:sid, 'source-layer':'waterway', paint:{ 'line-color':P.water, 'line-width':W(1, 3, 6) } },
+      { id:'bldg', type:'fill', source:sid, 'source-layer':'building', minzoom:14, paint:{ 'fill-color':P.bldg, 'fill-outline-color':P.bldgLine } },
+      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail', 'transit']), paint:{ 'line-color':P.rail, 'line-width':W(1, 2, 3), 'line-dasharray':[4, 3] } },
+      { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14, filter:cls(['path', 'track']), paint:{ 'line-color':P.path, 'line-width':1, 'line-dasharray':[2, 2] } }
     ];
-    layers = layers.concat(road('minor', ['minor', 'service'], '#dcab32', [0.8, 4.2, 9], '#fbf9f0'));
-    layers = layers.concat(road('tert', ['tertiary'], '#e0a923', [1.5, 6, 12], '#fbf9f0'));
-    layers = layers.concat(road('sec', ['secondary', 'primary'], '#9d9d9d', [2, 8, 15], '#ffffff'));
-    layers = layers.concat(road('trunk', ['trunk'], '#6f6f6f', [2.5, 9, 16], '#ffffff'));
-    layers = layers.concat(road('mway', ['motorway'], '#111111', [3, 10, 18], '#ffffff'));
+    layers = layers.concat(road('minor', ['minor', 'service'], P.minor, [0.8, 4.2, 9], P.cas));
+    layers = layers.concat(road('tert', ['tertiary'], P.tert, [1.5, 6, 12], P.cas));
+    layers = layers.concat(road('sec', ['secondary', 'primary'], P.sec, [2, 8, 15], P.casMain));
+    layers = layers.concat(road('trunk', ['trunk'], P.trunk, [2.5, 9, 16], P.casMain));
+    layers = layers.concat(road('mway', ['motorway'], P.mway, [3, 10, 18], P.casMain));
     layers.push(
-      { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 }, paint:{ 'text-color':'#8d8d8d' } },
+      { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:14.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
         layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9, 18, 14], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
-        paint:{ 'text-color':'#6b4e0a', 'text-halo-color':'#fbf9f0', 'text-halo-width':1.6 } },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.6 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10, 18, 16], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
-        paint:{ 'text-color':'#111111', 'text-halo-color':'#ffffff', 'text-halo-width':2 } },
+        paint:{ 'text-color':P.tMain, 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
         layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12, 16, 20], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
-        paint:{ 'text-color':'#1f78b4', 'text-opacity':0.75, 'text-halo-color':'#fbf9f0', 'text-halo-width':2 } }
+        paint:{ 'text-color':P.tPlace, 'text-opacity':0.8, 'text-halo-color':P.hPlace, 'text-halo-width':2 } }
     );
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
   }
@@ -413,7 +421,8 @@
       .then(function (base) {
         if (done) return;
         stage = 'map';
-        gl = L.maplibreGL({ style:directoryStyle(base) }).addTo(map);
+        dirBase = base; lastNight = nightNow();
+        gl = L.maplibreGL({ style:directoryStyle(base, lastNight) }).addTo(map); dirGl = gl;
         var m = gl.getMaplibreMap();
         function ok() { if (done) return; done = true; clearTimeout(timer); dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus(); }
         m.on('load', ok);
@@ -806,7 +815,7 @@
       var mine = []; try { mine = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (e) {}
       mine.forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < Math.max(1500, R)) cs.push({ lat:q[0], lon:q[1], kind:'C', label:'', mine:true }); });   // cameras you added yourself
       if (!S.cams) cs = [];
-      camList = cs; camLayer.clearLayers();
+      camList = cs; camLayer.clearLayers(); drawFarCams();
       var camIcon = L.divIcon({ className:'', iconSize:[30, 30], iconAnchor:[15, 15],
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
       camMarkers = {}; camHot = '';
@@ -834,7 +843,7 @@
       if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       bumpLayer.clearLayers();
       if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
-      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="2" width="24" height="24" rx="5" fill="#fff" stroke="#d62828" stroke-width="3"/><path d="M8 8 L20 20 M20 8 L8 20" stroke="#111" stroke-width="3.6" stroke-linecap="round"/></svg>', iconSize:[26, 26], iconAnchor:[13, 13] });
+      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 30 30" width="30" height="30"><rect x="1.5" y="1.5" width="27" height="27" rx="7" fill="#22314a" stroke="#fff" stroke-width="2"/><path d="M8 6.5V23.5M12.7 6.5V23.5M17.3 6.5V23.5M22 6.5V23.5" stroke="#c49a62" stroke-width="2.6" stroke-linecap="round"/><path d="M4.5 11.2H25.5M4.5 18.8H25.5" stroke="#eef1f6" stroke-width="2.4" stroke-linecap="round"/></svg>', iconSize:[30, 30], iconAnchor:[15, 15] });
       lvs.forEach(function (q) { L.marker([q[0], q[1]], { icon:lcIcon, interactive:false, keyboard:false }).addTo(bumpLayer); });   // railway crossings: always shown
       mineLayer.clearLayers();
       var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
@@ -1201,6 +1210,34 @@
     if (fix) { localLast = null; if (localBusy) reloadWanted = true; else maybeFetchGaps(fix.lat, fix.lon); }
     if (!following) startPanTimer();
   }
+  // ---- Cameras on the zoomed-out map: every camera in the view comes from one small file, not from the 3x3 cells around you ----
+  var farCams = null, farBusy = false, farLayer = map ? L.layerGroup().addTo(map) : null, farTm = null;
+  function drawFarCams() {
+    if (!map || !farLayer) return;
+    farLayer.clearLayers();
+    if (!S.cams || zoom > 13) return;   // close up, the detailed cameras take over
+    if (!farCams) {
+      if (!farBusy && LOCAL) {
+        farBusy = true;
+        fetch('data/cams.json?v=' + LOCAL.version).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+          .then(function (a) { farCams = a; farBusy = false; drawFarCams(); }).catch(function () { farBusy = false; });
+      }
+      return;
+    }
+    var b = map.getBounds().pad(0.15), hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
+    var cellDeg = (zoom >= 12 ? 150 : zoom >= 10 ? 600 : 2500) / 111320, grid = {};
+    farCams.forEach(function (q) {
+      if (!b.contains([q[0], q[1]])) return;
+      if (hid.some(function (h) { return dist(q[0], q[1], h[0], h[1]) < 60; })) return;
+      if (camList.some(function (c) { return dist(q[0], q[1], c.lat, c.lon) < 60; })) return;   // already drawn in detail
+      var k = Math.floor(q[0] / cellDeg) + ',' + Math.floor(q[1] / cellDeg), g = grid[k];
+      if (!g) grid[k] = { la:q[0], lo:q[1], n:1 }; else { g.la = (g.la * g.n + q[0]) / (g.n + 1); g.lo = (g.lo * g.n + q[1]) / (g.n + 1); g.n++; }
+    });
+    var ic = L.divIcon({ className:'', iconSize:[24, 24], iconAnchor:[12, 12],
+      html:'<div class="cam" style="width:24px;height:24px;border-width:2px"><svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
+    Object.keys(grid).forEach(function (k) { L.marker([grid[k].la, grid[k].lo], { icon:ic, interactive:false, keyboard:false }).addTo(farLayer); });
+  }
+  if (map) map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); });
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
   var meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
   function startPanTimer() { clearTimeout(panTimer); panTimer = setTimeout(resumeFollow, 4000); }
@@ -1345,7 +1382,7 @@
       $('voice').style.display = S.cams ? '' : 'none';
       if (!S.suburb) $('suburb').style.display = 'none'; else if (fix && placeList.length) updateSuburb(fix.lat, fix.lon);
       if (!S.nextRoad) clearAhead();
-      updateLimit(0); applyNight();
+      updateLimit(0); applyNight(); drawFarCams();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
       if (S.style !== styleAtLoad) { alert('The new map look applies the next time you open the app.'); styleAtLoad = S.style; }
     });
@@ -1378,7 +1415,15 @@
     var el = Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha)) / r;
     return el < -2;   // a little after sunset, a little before sunrise
   }
-  function applyNight() { $('map').classList.toggle('night', !!S.night && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145)); }
+  function nightNow() { return !!S.night && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145); }
+  function applyNight() {
+    var n = nightNow();
+    $('map').classList.toggle('night', n);
+    if (n !== lastNight) {   // street directory: swap to the matching colour set
+      lastNight = n;
+      if (dirOn && dirGl) { try { dirGl.getMaplibreMap().setStyle(directoryStyle(dirBase, n)); } catch (e) {} }
+    }
+  }
   applyNight(); setInterval(applyNight, 60000);
   // ---- Backup of your own cameras / lights / bumps (iOS won't let a web app save files silently, so it reminds you monthly) ----
   (function () {

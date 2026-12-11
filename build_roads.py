@@ -13,6 +13,7 @@ MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
 COLOUR = {'secondary': 0, 'primary': 1, 'trunk': 2, 'motorway': 3}
 PER_DEG = 10
+ALLCAMS = []   # every camera, for the zoomed-out map (data/cams.json)
 
 def speed_of(t):
     v = (t.get('maxspeed') or '').strip()
@@ -306,6 +307,7 @@ try:
             continue
         cgrid.setdefault(gk, []).append((la, lo))
         bucket(cell(la, lo))['c'].append([round(la, 5), round(lo, 5), 'C', label])
+        ALLCAMS.append([round(la, 5), round(lo, 5)])
         ncam += 1
     cam_report.append('Cameras saved (merged within 25 m): %d' % ncam)
 except Exception as e:
@@ -511,6 +513,8 @@ with open(os.path.join(OUT, 'cameras_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(cam_report))
 with open(os.path.join(OUT, 'exits_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(exit_report))
+with open(os.path.join(OUT, 'cams.json'), 'w') as f:
+    json.dump(ALLCAMS, f, separators=(',', ':'))
 meta = {'version': int(time.time()), 'cells': sorted(keys)}
 with open(os.path.join(OUT, 'meta.json'), 'w') as f:
     json.dump(meta, f, separators=(',', ':'))
