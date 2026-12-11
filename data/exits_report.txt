@@ -540,7 +540,7 @@ Western Ring Road | exit to Airport Drive | on-ramp 240 m
 Monash Freeway | exit to Belgrave - Hallam Road | on-ramp 40 m
 EastLink | exit to Maroondah Highway | on-ramp 60 m
 Gungahlin Drive | exit to Ginninderra Drive | on-ramp 30 m
-Monash Freeway | exit to Narre Warren North Road | on-ramp 130 m
+Monash Freeway | exit to Narre Warren North Road | on-ramp 60 m
 Princes Freeway | exit to Princes Highway | on-ramp 30 m
 Monash Freeway | exit to Princes Highway | on-ramp 70 m
 Hume Freeway | exit to Lithgow Street | on-ramp 0 m
