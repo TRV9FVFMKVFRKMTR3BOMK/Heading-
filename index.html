@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v48</title>
+<title>Heading · v49</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -174,6 +174,13 @@
   #settings .seg button { flex:1; font:inherit; font-size:17px; font-weight:700; padding:13px 6px; border-radius:10px; border:2px solid rgba(255,255,255,.25); background:transparent; color:#fff; }
   #settings .seg button.on { background:#fff; color:#0d1b2e; border-color:#fff; }
   #setDone { display:block; width:100%; margin-top:26px; font:inherit; font-size:22px; font-weight:700; padding:16px; border-radius:12px; border:0; background:#fff; color:#0d1b2e; }
+  #addSheet { position:fixed; inset:0; z-index:2200; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; padding:0 14px calc(env(safe-area-inset-bottom,0px) + 18px); }
+  #addSheet[hidden] { display:none; }
+  #addSheet .box { width:100%; max-width:420px; background:#fff; color:#0d1b2e; border-radius:16px; padding:16px; }
+  #addSheet h3 { margin:0 0 4px; font-size:20px; }
+  #addSheet p { margin:0 0 12px; font-size:13px; opacity:.65; }
+  #addSheet button { display:block; width:100%; font:inherit; font-size:19px; font-weight:700; padding:15px; margin-top:8px; border-radius:12px; border:0; background:#0d1b2e; color:#fff; }
+  #addSheet button.x { background:#e5e8ee; color:#0d1b2e; }
   .bump { width:24px; height:15px; border-radius:11px 11px 3px 3px; background:#ffb000; border:2px solid #1a1a1a; box-sizing:border-box; position:relative; }
   .bump::after { content:''; position:absolute; left:3px; right:3px; bottom:1px; height:5px; border-radius:6px 6px 0 0; background:#1a1a1a; }
   #nextRoad.exit-ok { background:#1b8a3a; color:#fff; border-color:#fff; }
@@ -225,6 +232,7 @@
   <button id="go">Start</button>
   <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
 </div>
+<div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
   <h2>Settings</h2>
   <h3>MAP LOOK</h3>
@@ -277,8 +285,12 @@
   // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
   function loadScript(src) { return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
   function directoryStyle(base) {
-    var src = (base && base.sources && Object.keys(base.sources).length) ? base.sources : { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
-    var sid = Object.keys(src)[0], glyphs = (base && base.glyphs) || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';
+    var src = { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
+    if (base && base.sources) {   // use the style's own vector source (it also lists raster sources we don't want)
+      Object.keys(base.sources).forEach(function (k) { if (base.sources[k] && base.sources[k].type === 'vector' && src.openmaptiles && !src.fromBase) { src = { openmaptiles:base.sources[k] }; src.fromBase = 1; } });
+      delete src.fromBase;
+    }
+    var sid = 'openmaptiles', glyphs = (base && base.glyphs) || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';
     if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; });
     var W = function (a, b, c) { return ['interpolate', ['exponential', 1.4], ['zoom'], 12, a, 16, b, 19, c]; };
     var cls = function (list) { return ['in', ['get', 'class'], ['literal', list]]; };
@@ -388,7 +400,7 @@
     map.getPane('roadLabelPane').style.zIndex = 590;   // below markers (600) so your arrow, lights and cameras sit on top
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
   }
-  var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, bumpLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
+  var camLayer = map ? L.layerGroup().addTo(map) : null, tlLayer = map ? L.layerGroup().addTo(map) : null, bumpLayer = map ? L.layerGroup().addTo(map) : null, mineLayer = map ? L.layerGroup().addTo(map) : null, roadLayer = map ? L.layerGroup().addTo(map) : null, gapLayer = map ? L.layerGroup().addTo(map) : null, gapCenter = null, roadBusy = false, junctionBusy = false, lastRoadFetch = 0, lastJunctionFetch = 0;
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   var ARTERIAL = /^(trunk|primary|secondary|tertiary)$/;
   function isMain(w) {
@@ -761,6 +773,22 @@
       if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       bumpLayer.clearLayers();
       if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
+      mineLayer.clearLayers();
+      var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
+      mp.forEach(function (q) {
+        if (dist(lat, lon, q[0], q[1]) >= 1500) return;
+        if (q[2] === 'L') cl.push({ lat:q[0], lon:q[1], k:'L' });
+        if ((q[2] === 'L' && !S.lights) || (q[2] === 'B' && !S.bumps)) return;
+        var ic = q[2] === 'L' ? L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] })
+                              : L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] });
+        L.marker([q[0], q[1]], { icon:ic, keyboard:false }).on('click', function () {
+          if (!confirm('Remove the ' + (q[2] === 'L' ? 'traffic lights' : 'speed bump') + ' you added here?')) return;
+          var all = []; try { all = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
+          all = all.filter(function (c) { return !(c[2] === q[2] && dist(c[0], c[1], q[0], q[1]) < 3); });
+          try { localStorage.setItem('myPts', JSON.stringify(all)); } catch (e) {}
+          localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+        }).addTo(mineLayer);
+      });
       gapLayer.clearLayers();
       if (S.gaps) gs.forEach(function (p) {
         L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
@@ -1120,7 +1148,18 @@
     map.on('dragend', startPanTimer);
     // Press and hold on the map to add a camera there (saved on this phone only).
     (function () {
-      var el = map.getContainer(), tm = null, sx = 0, sy = 0, held = false;
+      var el = map.getContainer(), tm = null, sx = 0, sy = 0, held = false, pendingLL = null;
+      Array.prototype.forEach.call($('addSheet').querySelectorAll('button'), function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-k'), ll = pendingLL; $('addSheet').hidden = true; pendingLL = null;
+          if (!ll || k === 'x') return;
+          var pt = [Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6];
+          var key = k === 'C' ? 'myCams' : 'myPts', q = []; try { q = JSON.parse(localStorage.getItem(key) || '[]'); } catch (x) {}
+          q.push(k === 'C' ? pt : [pt[0], pt[1], k]);
+          try { localStorage.setItem(key, JSON.stringify(q)); } catch (x) {}
+          localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+        });
+      });
       function stop() { clearTimeout(tm); tm = null; }
       el.addEventListener('touchstart', function (e) {
         stop(); held = false;
@@ -1130,11 +1169,7 @@
         tm = setTimeout(function () {
           tm = null; held = true;
           var r = el.getBoundingClientRect(), ll = map.containerPointToLatLng([sx - r.left, sy - r.top]);
-          if (!confirm('Add a camera here? It is saved on this phone only. (Tap a camera you added to remove it.)')) return;
-          var q = []; try { q = JSON.parse(localStorage.getItem('myCams') || '[]'); } catch (x) {}
-          q.push([Math.round(ll.lat * 1e6) / 1e6, Math.round(ll.lng * 1e6) / 1e6]);
-          try { localStorage.setItem('myCams', JSON.stringify(q)); } catch (x) {}
-          localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+          pendingLL = ll; $('addSheet').hidden = false;
         }, 800);
       }, { passive:true });
       el.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (tm && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) stop(); }, { passive:true });
