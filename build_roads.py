@@ -7,6 +7,7 @@ SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
 CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
 PLACES = sys.argv[5] if len(sys.argv) > 5 else None
 BUMPS = sys.argv[6] if len(sys.argv) > 6 else None
+LMARKS = sys.argv[7] if len(sys.argv) > 7 else None
 RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -65,6 +66,7 @@ class PassB(osmium.SimpleHandler):
         self.bear = {}
         self.short = []
         self.rbs = []
+        self.structs = []   # named tunnels and bridges: (name, kind, flat)
     def way(self, w):
         t = w.tags
         hw = t.get('highway')
@@ -82,6 +84,24 @@ class PassB(osmium.SimpleHandler):
             name = '' if RC.match(ref_) else ref_
         oneway = t.get('oneway')
         roundabout = t.get('junction') == 'roundabout'
+        sname, skind = '', ''
+        tv, bv = t.get('tunnel'), t.get('bridge')
+        if tv and tv not in ('no', 'building_passage', 'culvert'):
+            nm_ = t.get('tunnel:name') or (name if re.search(r'tunnel', name, re.I) else '')
+            if nm_: sname, skind = nm_, 't'
+        if not sname and bv and bv != 'no':
+            nm_ = t.get('bridge:name') or (name if re.search(r'bridge|viaduct|flyover', name, re.I) else '')
+            if nm_: sname, skind = nm_, 'b'
+        if sname and len(pts) >= 2:
+            keep_ = [pts[0]]
+            for p_ in pts[1:-1]:
+                if hav(keep_[-1][1], keep_[-1][2], p_[1], p_[2]) >= 10:
+                    keep_.append(p_)
+            keep_.append(pts[-1])
+            fl_ = []
+            for _, la, lo in keep_:
+                fl_.append(round(la, 5)); fl_.append(round(lo, 5))
+            self.structs.append((sname, skind, fl_))
         if roundabout and len(pts) >= 3:
             self.rbs.append((sum(p_[1] for p_ in pts) / len(pts), sum(p_[2] for p_ in pts) / len(pts)))
         if hw in COLOUR:
@@ -143,7 +163,7 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'l': [], 'r': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'l': [], 'r': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': [], 'u': [], 'k': [], 'v': []})
 
 for cls, name, flat, sp in B.lines:
     seen = set()
@@ -180,6 +200,20 @@ for name, flat, tert, sp in B.minor:
     for k in seen:
         bucket(k)['s'].append([name, flat, 1 if tert else 0, sp] if sp else ([name, flat, 1] if tert else [name, flat]))
 
+for name, kind, flat in B.structs:
+    seen = set()
+    for i in range(0, len(flat), 2):
+        seen.add(cell(flat[i], flat[i + 1]))
+        if i >= 2:
+            la0, lo0, la1, lo1 = flat[i - 2], flat[i - 1], flat[i], flat[i + 1]
+            n = int(max(abs(la1 - la0), abs(lo1 - lo0)) * PER_DEG * 2) + 1
+            for s_ in range(1, n):
+                f = s_ / n
+                seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
+    for k in seen:
+        bucket(k)['u'].append([name, kind, flat])
+print('tunnels and bridges', len(B.structs), flush=True)
+
 # ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
 class Places(osmium.SimpleHandler):
     def __init__(self):
@@ -198,16 +232,63 @@ if PLACES and os.path.exists(PLACES):
         nplace += 1
 print('places', nplace, flush=True)
 
+# ---- Landmarks (named libraries, hospitals, stations, malls, attractions, fuel stops...): [lat, lon, name, kind] ----
+LM_KIND = [('amenity', {'library': 'L', 'hospital': 'H', 'townhall': 'T', 'university': 'U', 'college': 'U', 'fire_station': 'F', 'fuel': 'P'}),
+           ('tourism', {'attraction': 'A', 'museum': 'A', 'gallery': 'A', 'zoo': 'A', 'theme_park': 'A'}),
+           ('shop', {'mall': 'M'}), ('leisure', {'stadium': 'S'}), ('railway', {'station': 'R'})]
+class Landmarks(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.pts = []
+    def kind(self, t):
+        nm = t.get('name')
+        if not nm:
+            return None
+        for key, m in LM_KIND:
+            k = m.get(t.get(key))
+            if k:
+                return nm, k
+        return None
+    def node(self, n):
+        r = self.kind(n.tags)
+        if r and n.location.valid():
+            self.pts.append((n.location.lat, n.location.lon, r[0], r[1]))
+    def way(self, w):   # buildings and sites drawn as areas: use the middle of their corners
+        r = self.kind(w.tags)
+        if not r:
+            return
+        try:
+            pl = [(n.lat, n.lon) for n in w.nodes if n.location.valid()]
+        except Exception:
+            return
+        if pl:
+            self.pts.append((sum(p[0] for p in pl) / len(pl), sum(p[1] for p in pl) / len(pl), r[0], r[1]))
+nlm = 0
+if LMARKS and os.path.exists(LMARKS):
+    LM = Landmarks(); LM.apply_file(LMARKS, locations=True)
+    done_lm = []
+    for la, lo, nm, kd in LM.pts:
+        if any(n2 == nm and abs(la - a) < 0.0008 and abs(lo - o) < 0.001 and hav(la, lo, a, o) < 80 for a, o, n2 in done_lm):
+            continue   # one entry per place, even when it's mapped as both a point and an area
+        done_lm.append((la, lo, nm))
+        bucket(cell(la, lo))['v'].append([round(la, 5), round(lo, 5), nm, kd])
+        nlm += 1
+print('landmarks', nlm, flush=True)
+
 # ---- Speed bumps / humps / raised crossings (traffic_calming nodes): [lat, lon, kind] ----
 class Bumps(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.pts = []
         self.lcs = []
+        self.sg = []
     def node(self, n):
         v = n.tags.get('traffic_calming')
         if v in ('bump', 'hump', 'table', 'cushion') and n.location.valid():
             self.pts.append((n.location.lat, n.location.lon, v))
+        hv = n.tags.get('highway')
+        if hv in ('stop', 'give_way') and n.location.valid():
+            self.sg.append((n.location.lat, n.location.lon, 0 if hv == 'stop' else 1))
         if n.tags.get('railway') == 'level_crossing' and n.location.valid():
             self.lcs.append((n.location.lat, n.location.lon))
 nbump = 0
@@ -227,6 +308,18 @@ if BUMPS and os.path.exists(BUMPS):
         bucket(cell(la, lo))['l'].append([round(la, 5), round(lo, 5)])
         nlc += 1
 print('level crossings', nlc, flush=True)
+nsg = 0
+if BUMPS and os.path.exists(BUMPS):
+    done_sg = {}
+    for la, lo, kd in BP.sg:
+        key = (cell(la, lo), kd)
+        lst = done_sg.setdefault(key, [])
+        if any(abs(la - a) < 0.0002 and abs(lo - o) < 0.0003 and hav(la, lo, a, o) < 12 for a, o in lst):
+            continue   # one sign per approach, not one per carriageway node
+        lst.append((la, lo))
+        bucket(cell(la, lo))['k'].append([round(la, 5), round(lo, 5), kd])
+        nsg += 1
+print('stop and give-way signs', nsg, flush=True)
 
 njunc = 0
 JIDX = {}   # (road a, road b) normalised -> junction positions

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v69</title>
+<title>Heading · v74</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -59,6 +59,7 @@
   .mb { font:700 22px "Helvetica Neue",Arial,sans-serif; min-width:52px; height:52px; padding:0 14px;
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
+  #map.night { background:#161b24; }
   #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.3) brightness(.96); }
   #map.big .leaflet-tile-pane { filter:grayscale(1) contrast(1.4) brightness(.95); }
   #map.dir .leaflet-tile-pane, #map.dir.big .leaflet-tile-pane { filter:none; }
@@ -81,6 +82,45 @@
   #sign.off #offDist { display:block; }
   #sign.off #street { padding-right:64px; }
   #sign.changed { animation:signpulse 3.6s ease-in-out 1; }
+  #camGlow { position:fixed; inset:0; z-index:1800; pointer-events:none; display:none; box-shadow:inset 0 0 38px 14px rgba(255,40,50,.85); animation:glowp 1s ease-in-out infinite; }
+  #camGlow.near { animation-duration:.45s; box-shadow:inset 0 0 52px 20px rgba(255,30,40,.95); }
+  @keyframes glowp { 0%,100% { opacity:.15; } 50% { opacity:1; } }
+  #redTint { position:fixed; inset:0; z-index:99999; pointer-events:none; display:none; background:#e60c0c; mix-blend-mode:multiply; }
+  #mapwrap #arBtn { position:absolute; left:8px; top:102px; width:40px; height:40px; border-radius:50%; border:0; padding:0; z-index:5; background:rgba(8,17,31,.72); color:#fff; font:inherit; font-size:14px; font-weight:800; display:none; }
+  #radar { position:absolute; left:8px; top:150px; width:112px; height:112px; z-index:4; border-radius:50%; pointer-events:none; display:none; }
+  body.dash #radar { display:none !important; }
+  #spider { position:absolute; right:8px; top:64px; width:270px; height:156px; z-index:4; background:rgba(8,17,31,.86); border-radius:14px; color:#fff; display:none; pointer-events:none; }
+  #spider svg { position:absolute; left:0; top:0; width:270px; height:156px; }
+  #spider .lb { position:absolute; font-size:12px; font-weight:800; white-space:nowrap; max-width:116px; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+  #spider .lb i { font-style:normal; display:inline-block; min-width:15px; text-align:center; background:#fff; color:#0d1b2e; border-radius:8px; margin-right:4px; padding:0 3px; }
+  #spider .lb.you { color:#ffd23f; } #spider .lb.you i { background:#ffd23f; }
+  #spider .lb.fwd { color:#7be0ff; } #spider .lb.fwd i { background:#7be0ff; }
+  body.dash #spider { top:56px; transform:scale(.8); transform-origin:top right; }
+  #ar { position:fixed; inset:0; z-index:1500; background:#000; }
+  #ar[hidden] { display:none; }
+  #arVid { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #arCv { position:absolute; inset:0; width:100%; height:100%; }
+  #arTop { position:absolute; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 14px; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; color:#fff; background:linear-gradient(rgba(0,0,0,.6),transparent); }
+  #arRoad { font-size:24px; font-weight:800; line-height:1.1; text-shadow:0 1px 4px rgba(0,0,0,.7); }
+  #arSpd { font-size:26px; font-weight:800; white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.7); font-variant-numeric:tabular-nums; }
+  #arBar { position:absolute; left:0; right:0; bottom:0; padding:14px 12px calc(env(safe-area-inset-bottom,0px) + 14px); display:flex; gap:8px; justify-content:center; flex-wrap:wrap; background:linear-gradient(transparent,rgba(0,0,0,.65)); }
+  #arBar button { font:inherit; font-size:15px; font-weight:700; padding:10px 13px; border-radius:12px; border:0; background:rgba(255,255,255,.22); color:#fff; }
+  #arBar button.x { background:#e63946; }
+  #arMsg { position:absolute; left:20px; right:20px; top:38%; text-align:center; color:#fff; font-size:18px; background:rgba(0,0,0,.65); padding:14px; border-radius:12px; display:none; }
+  #demoBar { position:fixed; left:10px; right:10px; top:calc(env(safe-area-inset-top,0px) + 8px); z-index:2000; background:#6a1b9a; color:#fff; border-radius:12px; padding:8px 10px; display:none; align-items:center; gap:8px; font-weight:800; font-size:14px; box-shadow:0 2px 10px rgba(0,0,0,.4); }
+  #demoBar span { flex:1; }
+  #demoBar button { font:inherit; font-size:14px; font-weight:800; padding:7px 11px; border-radius:9px; border:0; background:rgba(255,255,255,.25); color:#fff; }
+  #demoBar button.x { background:#e63946; }
+  #structTag { display:none; position:absolute; right:12px; top:8px; max-width:62%; font-size:14px; font-weight:800; color:#ffd23f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.02em; }
+  #sign.struct #structTag { display:block; }
+  body.dash #structTag { font-size:18px; top:10px; }
+  #sign { cursor:pointer; }
+  #whereSheet { position:fixed; inset:0; z-index:2200; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; padding:0 14px calc(env(safe-area-inset-bottom,0px) + 18px); }
+  #whereSheet[hidden] { display:none; }
+  #whereSheet .box { width:100%; max-width:420px; background:#fff; color:#0d1b2e; border-radius:16px; padding:16px; }
+  #whereSheet small { display:block; font-size:12px; font-weight:800; letter-spacing:.06em; opacity:.6; margin-top:10px; }
+  #whereSheet b { display:block; font-size:26px; line-height:1.1; overflow-wrap:anywhere; }
+  #whereSheet button { display:block; width:100%; font:inherit; font-size:19px; font-weight:700; padding:15px; margin-top:14px; border-radius:12px; border:0; background:#e5e8ee; color:#0d1b2e; }
   #currentLabel { color:#dceaff; font-size:13px; font-weight:800; letter-spacing:.06em; }
   #street { font-size:clamp(30px,8.5vw,48px); font-weight:800; line-height:1.02; overflow-wrap:anywhere; }
   #nextRoad { display:none; background:#fff; color:#111; border:3px solid #222; border-radius:10px;
@@ -207,6 +247,10 @@
     padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 120px; color:#fff; }
   #settings[hidden] { display:none; }
   #settings h2 { margin:6px 0 14px; font-size:28px; }
+  #settings .card { background:rgba(255,255,255,.07); border-radius:14px; padding:0 14px; margin-top:6px; }
+  #settings .card .row:last-child { border-bottom:0; }
+  #settings .card .avs { padding:2px 0 10px; }
+  #settings .avh { font-size:12px; font-weight:800; letter-spacing:.08em; opacity:.6; padding:12px 0 2px; }
   #settings h3 { margin:22px 0 6px; font-size:13px; letter-spacing:.08em; opacity:.65; font-weight:800; }
   #settings .row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid rgba(255,255,255,.12); font-size:18px; }
   #settings .row small { display:block; font-size:13px; opacity:.6; margin-top:2px; }
@@ -258,11 +302,11 @@
     <div id="meta"><span id="speed">0 km/h</span><span id="suburb"></span><button id="voice" aria-pressed="false" title="A buzzer when a fixed traffic camera is ahead. Plays over your music without pausing it.">Camera Alert Off</button></div>
     <div id="credit">© OpenStreetMap contributors</div>
     <div id="limit"></div>
-    <button id="gear2" aria-label="Settings">&#9881;&#xFE0E;</button>
+    <button id="gear2" aria-label="Settings">&#9881;&#xFE0E;</button><button id="arBtn" aria-label="AR view">AR</button><canvas id="radar" width="224" height="224"></canvas><div id="spider"></div>
   </div>
   <div id="main">
     <div id="sign">
-      <div id="currentLabel">CURRENT ROAD</div>
+      <div id="currentLabel">CURRENT ROAD</div><div id="structTag"></div>
       <div id="street">Waiting for GPS</div><div id="offDist"></div>
     </div>
     <div id="nextRoad" aria-live="polite">
@@ -284,31 +328,63 @@
   <button id="bkDue" hidden>Monthly backup due · tap to save</button>
   <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
 </div>
+<div id="ar" hidden><video id="arVid" playsinline muted autoplay></video><canvas id="arCv"></canvas><div id="arTop"><div id="arRoad"></div><div id="arSpd"></div></div><div id="arMsg"></div><div id="arBar"><button id="arClose" class="x">Close</button><button data-ar="z-">Zoom &minus;</button><button data-ar="z+">Zoom +</button><button data-ar="h-">Horizon &uarr;</button><button data-ar="h+">Horizon &darr;</button></div></div>
+<div id="demoBar"><span id="demoTxt">DEMO DRIVE</span><button id="demoSlow">Slower</button><button id="demoFast">Faster</button><button id="demoStop" class="x">Stop</button></div>
+<div id="camGlow"></div><div id="redTint"></div>
+<div id="whereSheet" hidden><div class="box"><small style="margin-top:0">YOU ARE ON</small><b id="wRoad"></b><small>SUBURB</small><b id="wSub"></b><small>NEAREST CROSS STREET</small><b id="wCross"></b><small>POSITION</small><b id="wPos" style="font-size:19px"></b><button id="wClose">Close</button></div></div>
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
   <h2>Settings</h2>
   <h3>MAP LOOK</h3>
-  <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
-  <div class="row" style="border:0"><small>Street directory needs internet, loads a map library and tiles from OpenFreeMap, and falls back to Standard if it can't load.</small></div>
+  <div class="card">
+    <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
+    <div class="row" style="border:0"><small>Street directory needs internet, loads a map library and tiles from OpenFreeMap, and falls back to Standard if it can't load.</small></div>
+    <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
+    <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
+    <label class="row"><span>Street names above icons<small>Street directory look only</small></span><input type="checkbox" data-k="labelsTop"></label>
+  </div>
   <h3>YOUR AVATAR</h3>
-  <div class="avs" id="avs"></div>
+  <div class="card"><div id="avs"><div class="avh">PRACTICAL</div><div class="avs" id="avsP"></div><div class="avh">FUN BUT USABLE</div><div class="avs" id="avsF"></div></div></div>
   <h3>ON THE MAP</h3>
-  <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
-  <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
-  <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
-  <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
-  <h3>SCREEN</h3>
-  <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
-  <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
-  <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
-  <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
-  <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date</small></span><input type="checkbox" data-k="limit"></label>
-  <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
-  <label class="row"><span>Zoom in at junctions<small>A closer view as you approach lights and roundabouts on main roads</small></span><input type="checkbox" data-k="jzoom"></label>
-  <label class="row"><span>Street names above icons<small>Street directory look only</small></span><input type="checkbox" data-k="labelsTop"></label>
-  <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
-  <label class="row"><span>Battery saver<small>Updates every 2 seconds and no sign flash. iPhones hide battery level from apps, so this is manual</small></span><input type="checkbox" data-k="saver"></label>
-  <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
+  <div class="card">
+    <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
+    <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
+    <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
+    <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
+    <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
+    <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label. Needs the data rebuild</small></span><input type="checkbox" data-k="landmarks"></label>
+  </div>
+  <h3>DRIVING VIEW</h3>
+  <div class="card">
+    <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
+    <label class="row"><span>Zoom in at junctions<small>A closer view as you approach lights and roundabouts on main roads</small></span><input type="checkbox" data-k="jzoom"></label>
+    <label class="row"><span>AR windscreen view<small>Adds an AR button on the map. It shows your camera with road, camera and junction labels floating over the road ahead. Mount the phone on the windscreen. The camera is only displayed, never recorded or sent anywhere</small></span><input type="checkbox" data-k="ar"></label>
+    <label class="row"><span>Radar ring<small>A small round radar showing cameras, lights, roundabouts, junctions and landmarks around you</small></span><input type="checkbox" data-k="radar"></label>
+  </div>
+  <h3>ROAD SIGN AND PANELS</h3>
+  <div class="card">
+    <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
+    <label class="row"><span>Junction diagram<small>Before a junction, a small diagram of every road arm with its name and N, E, S or W</small></span><input type="checkbox" data-k="spider"></label>
+    <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
+    <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
+    <label class="row"><span>Tunnel and bridge names<small>Shown on the road sign. Needs the data rebuild</small></span><input type="checkbox" data-k="struct"></label>
+    <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date</small></span><input type="checkbox" data-k="limit"></label>
+  </div>
+  <h3>ALERTS</h3>
+  <div class="card">
+    <label class="row"><span>Camera edge glow<small>The screen edges pulse red when a camera is within 300 m ahead. Silent, works without the buzzer</small></span><input type="checkbox" data-k="glow"></label>
+  </div>
+  <h3>DISPLAY AND POWER</h3>
+  <div class="card">
+    <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
+    <label class="row"><span>Red display after dark<small>Turns the whole screen red-only from sunset to sunrise to keep your eyes adjusted</small></span><input type="checkbox" data-k="red"></label>
+    <label class="row"><span>Battery saver<small>Updates every 2 seconds and no sign flash. iPhones hide battery level from apps, so this is manual</small></span><input type="checkbox" data-k="saver"></label>
+  </div>
+  <h3>DEMO</h3>
+  <div class="card">
+    <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
+      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div></div>
+  </div>
   <h3>BACKUP</h3>
   <div class="row" style="border:0;display:block"><small id="bkInfo"></small>
     <div class="bk"><button id="bkNow">Back up saved items</button><button id="bkRestore">Restore</button></div>
@@ -347,12 +423,22 @@
     duck:   ['Duck',   '<ellipse cx="23" cy="29" rx="13" ry="14" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/><path d="M10 28 Q5 34 12 40 Z" fill="#f2bd1d"/><path d="M36 28 Q41 34 34 40 Z" fill="#f2bd1d"/><circle cx="23" cy="13" r="8.5" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/><path d="M18.5 5.5 L23 0.5 L27.5 5.5 Q23 8 18.5 5.5 Z" fill="#ff8a1f"/><circle cx="19.5" cy="13" r="1.6" fill="#222"/><circle cx="26.5" cy="13" r="1.6" fill="#222"/>'],
     ufo:    ['UFO',    '<path d="M23 2 L28 11 L18 11 Z" fill="#ffb000"/><ellipse cx="23" cy="26" rx="19" ry="13" fill="#9aa5b1" stroke="#fff" stroke-width="3"/><circle cx="23" cy="24" r="7.5" fill="#7be0ff" stroke="#fff" stroke-width="2"/><circle cx="10" cy="28" r="2" fill="#ffb000"/><circle cx="36" cy="28" r="2" fill="#ffb000"/><circle cx="23" cy="36" r="2" fill="#ffb000"/>'],
     trolley:['Trolley','<rect x="11" y="9" width="24" height="29" rx="3" fill="#dfe4ea" stroke="#fff" stroke-width="2.5"/><path d="M15 12 V35 M23 12 V35 M31 12 V35 M13 18 H33 M13 25 H33 M13 32 H33" stroke="#7b8490" stroke-width="1.5"/><rect x="8" y="39" width="30" height="3.5" rx="1.7" fill="#e63946"/><circle cx="11" cy="6" r="3" fill="#222"/><circle cx="35" cy="6" r="3" fill="#222"/><circle cx="11" cy="37" r="3" fill="#222"/><circle cx="35" cy="37" r="3" fill="#222"/>'],
+    chevron:['Chevron','<path d="M23 2 L42 42 L23 33 L4 42 Z" fill="#fff" stroke="#0d1b2e" stroke-width="3" stroke-linejoin="round"/><path d="M23 13 L33 35 L23 30 L13 35 Z" fill="#0d1b2e"/>'],
+    suv:    ['SUV',    '<rect x="8" y="8" width="5" height="10" rx="2" fill="#222"/><rect x="33" y="8" width="5" height="10" rx="2" fill="#222"/><rect x="8" y="30" width="5" height="10" rx="2" fill="#222"/><rect x="33" y="30" width="5" height="10" rx="2" fill="#222"/><rect x="11" y="2" width="24" height="42" rx="7" fill="#5c6b7a" stroke="#fff" stroke-width="3"/><rect x="15" y="9" width="16" height="6" rx="2" fill="#cfe8ff"/><rect x="15" y="35" width="16" height="5" rx="2" fill="#cfe8ff"/><path d="M16 21 H30 M16 26 H30 M16 31 H30" stroke="#2d3a47" stroke-width="2" stroke-linecap="round"/>'],
+    van:    ['Van',    '<rect x="8" y="9" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="9" width="5" height="9" rx="2" fill="#222"/><rect x="8" y="31" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="31" width="5" height="9" rx="2" fill="#222"/><rect x="11" y="3" width="24" height="40" rx="5" fill="#f08c00" stroke="#fff" stroke-width="3"/><path d="M15 8 H31 L29 15 H17 Z" fill="#cfe8ff"/><rect x="15" y="19" width="16" height="20" rx="2" fill="#c76f00"/>'],
+    bus:    ['Bus',    '<rect x="9" y="5" width="5" height="8" rx="2" fill="#222"/><rect x="32" y="5" width="5" height="8" rx="2" fill="#222"/><rect x="9" y="33" width="5" height="8" rx="2" fill="#222"/><rect x="32" y="33" width="5" height="8" rx="2" fill="#222"/><rect x="12" y="1" width="22" height="44" rx="4" fill="#f4b400" stroke="#fff" stroke-width="3"/><rect x="15" y="4" width="16" height="5" rx="1.5" fill="#cfe8ff"/><rect x="17" y="14" width="12" height="6" rx="1.5" fill="#d99a00"/><rect x="17" y="23" width="12" height="6" rx="1.5" fill="#d99a00"/><rect x="17" y="32" width="12" height="6" rx="1.5" fill="#d99a00"/>'],
+    sports: ['Sports', '<rect x="8" y="9" width="6" height="9" rx="2.5" fill="#222"/><rect x="32" y="9" width="6" height="9" rx="2.5" fill="#222"/><rect x="8" y="30" width="6" height="9" rx="2.5" fill="#222"/><rect x="32" y="30" width="6" height="9" rx="2.5" fill="#222"/><rect x="13" y="2" width="20" height="40" rx="10" fill="#e63946" stroke="#fff" stroke-width="3"/><rect x="21" y="6" width="4" height="32" fill="#fff" opacity=".9"/><rect x="16" y="14" width="14" height="6" rx="2" fill="#cfe8ff"/><rect x="9" y="41" width="28" height="3.5" rx="1.7" fill="#222"/>'],
+    caravan:['Caravan','<rect x="15" y="1" width="16" height="19" rx="6" fill="#1a73e8" stroke="#fff" stroke-width="2.5"/><rect x="18" y="6" width="10" height="5" rx="1.5" fill="#cfe8ff"/><path d="M23 20 V26" stroke="#222" stroke-width="2.5"/><rect x="9" y="33" width="4" height="7" rx="1.5" fill="#222"/><rect x="33" y="33" width="4" height="7" rx="1.5" fill="#222"/><rect x="12" y="25" width="22" height="20" rx="3" fill="#f1f3f5" stroke="#1a73e8" stroke-width="2.5"/><rect x="17" y="30" width="12" height="9" rx="2" fill="#dbe7ff"/>'],
+    pizza:  ['Pizza',  '<path d="M23 2 L41 38 Q23 47 5 38 Z" fill="#ffc247" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 38 Q23 46 40 38" fill="none" stroke="#c8761a" stroke-width="6" stroke-linecap="round"/><circle cx="23" cy="16" r="3.3" fill="#d62839"/><circle cx="16" cy="28" r="3.3" fill="#d62839"/><circle cx="30" cy="28" r="3.3" fill="#d62839"/><circle cx="23" cy="34" r="2.6" fill="#d62839"/>'],
+    plane:  ['Paper plane','<path d="M23 2 L41 41 L23 32 L5 41 Z" fill="#fff" stroke="#1a73e8" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 2 L41 41 L23 32 Z" fill="#dbe7ff" stroke="#1a73e8" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 2 V32" stroke="#1a73e8" stroke-width="2"/>'],
+    shark:  ['Shark',  '<path d="M17 16 L5 28 L18 25 Z" fill="#6f8399" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M29 16 L41 28 L28 25 Z" fill="#6f8399" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M23 38 L14 46 L23 43 L32 46 Z" fill="#6f8399" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M23 1 C32 9 31 27 25 40 L23 38 L21 40 C15 27 14 9 23 1 Z" fill="#8aa0b6" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 19 L19 31 L27 31 Z" fill="#4f6276"/><circle cx="19.5" cy="9" r="1.5" fill="#102030"/><circle cx="26.5" cy="9" r="1.5" fill="#102030"/>'],
+    banana: ['Banana', '<path d="M31 2 C41 14 38 34 22 43 C17 45 14 42 18 40 C30 32 31 18 26 8 C25 4 28 1 31 2 Z" fill="#ffd23f" stroke="#e0a800" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 41 L14 45" stroke="#7a5a1c" stroke-width="3.5" stroke-linecap="round"/><path d="M29 6 C34 16 33 28 24 37" fill="none" stroke="#fff3b0" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>'],
     tractor:['Tractor','<rect x="5" y="23" width="9" height="19" rx="3.5" fill="#222"/><rect x="32" y="23" width="9" height="19" rx="3.5" fill="#222"/><rect x="11" y="5" width="5" height="9" rx="2" fill="#222"/><rect x="30" y="5" width="5" height="9" rx="2" fill="#222"/><rect x="15" y="3" width="16" height="40" rx="5" fill="#2f9e44" stroke="#fff" stroke-width="3"/><rect x="17" y="24" width="12" height="13" rx="2" fill="#cfe8ff"/><circle cx="23" cy="12" r="2.5" fill="#222"/>']
   };
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false }, S = {}, sv = {};
+  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
   var S0 = JSON.stringify(S);
@@ -743,6 +829,26 @@
   }
   // Nearest suburb / town centre from the saved data (approximate near suburb borders).
   var placeList = [], shownSuburb = '';
+  // ---- Landmark names: "Passing · Eltham Library" in the suburb label for a few seconds ----
+  var landList = [], lmShown = '', lmUntil = 0;
+  function showSuburbText() {
+    var el = $('suburb');
+    el.textContent = shownSuburb; el.style.display = (S.suburb && shownSuburb) ? 'block' : 'none';
+  }
+  function landmarkCheck(lat, lon) {
+    if (!S.landmarks || !landList.length) { if (lmShown) { lmShown = ''; showSuburbText(); } return; }
+    var best = null, bd = 70, now = Date.now();
+    for (var i = 0; i < landList.length; i++) {
+      var q = landList[i];
+      if (Math.abs(q[0] - lat) > 0.0008 || Math.abs(q[1] - lon) > 0.001) continue;
+      var d = dist(lat, lon, q[0], q[1]);
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best) {
+      lmUntil = now + 8000;
+      if (lmShown !== best[2]) { lmShown = best[2]; var el = $('suburb'); el.textContent = 'Passing \u00b7 ' + best[2]; el.style.display = 'block'; }
+    } else if (lmShown && now > lmUntil) { lmShown = ''; showSuburbText(); }
+  }
   function updateSuburb(lat, lon) {
     var best = '', bd = 1e12, kx = 111320 * Math.cos(lat * Math.PI / 180), i, p, dx, dy, d;
     for (i = 0; i < placeList.length; i++) {
@@ -751,8 +857,57 @@
     }
     if (best === shownSuburb) return;
     shownSuburb = best;
+    if (lmShown) return;   // a landmark name is showing; the suburb comes back when it expires
     var el = $('suburb'); el.textContent = best; el.style.display = best ? 'block' : 'none';
   }
+  // ---- Tunnel / bridge name on the sign (saved data only) ----
+  var structList = [], structNow = null, structMiss = 0;
+  function structAt(lat, lon) {
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), best = null, bd = 25;
+    for (var k = 0; k < structList.length; k++) {
+      var w = structList[k];
+      if (lat < w.b[0] || lat > w.b[1] || lon < w.b[2] || lon > w.b[3]) continue;
+      var g = w.g;
+      for (var i = 1; i < g.length; i++) {
+        var ax = (g[i - 1].lon - lon) * kx, ay = (g[i - 1].lat - lat) * 111320;
+        var dx = (g[i].lon - lon) * kx - ax, dy = (g[i].lat - lat) * 111320 - ay, l2 = dx * dx + dy * dy;
+        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+        if (d < bd) { bd = d; best = w; }
+      }
+    }
+    return best;
+  }
+  function structCheck(lat, lon) {
+    var sg = $('sign');
+    if (!S.struct || !structList.length) { if (structNow) { structNow = null; sg.classList.remove('struct'); } return; }
+    var w = structAt(lat, lon);
+    if (w) {
+      structMiss = 0;
+      if (structNow !== w.name) {
+        structNow = w.name;
+        $('structTag').textContent = /tunnel|bridge|viaduct|flyover/i.test(w.name) ? w.name : w.name + (w.kind === 't' ? ' · Tunnel' : ' · Bridge');
+        sg.classList.add('struct');
+      }
+    } else if (structNow && ++structMiss >= 3) {   // three misses in a row, so a patchy fix doesn't flicker it off
+      structNow = null; sg.classList.remove('struct');
+    }
+  }
+  // ---- Where am I: tap the road sign ----
+  function showWhere() {
+    if (!fix) return;
+    var cur = lastRoad ? rkey(lastRoad) : '', cross = '';
+    var list = roadsNear(fix.lat, fix.lon, null, 400).filter(function (r) { return r.name !== '~' && rkey(r.name) !== cur; });
+    if (list.length) cross = shortRoad(list[0].name) + ' · ' + Math.round(list[0].d) + ' m';
+    $('wRoad').textContent = lastRoad ? shortRoad(lastRoad) : 'Unknown road';
+    $('wSub').textContent = shownSuburb || '–';
+    $('wCross').textContent = cross || '–';
+    $('wPos').textContent = fix.lat.toFixed(5) + ', ' + fix.lon.toFixed(5);
+    $('whereSheet').hidden = false;
+  }
+  $('sign').addEventListener('click', showWhere);
+  $('wClose').addEventListener('click', function () { $('whereSheet').hidden = true; });
+  $('whereSheet').addEventListener('click', function (e) { if (e.target === this) this.hidden = true; });
   var shownRoad = '';
   function setStreet(name) {
     var n = shortRoad(name);
@@ -821,7 +976,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
+      var lms = [], sgs = [], strs = [], els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -850,6 +1005,13 @@
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
           minor.push({ name:w[0], g:g, tert:w[2] === 1, sp:w[3] || 0 });
         });
+        (c.u || []).forEach(function (u) {   // named tunnels and bridges: used only to label the road sign
+          var f = u[2], id = 'u|' + u[0] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          if (seen[id]) return; seen[id] = 1;
+          var g = [], la = [], lo = [], i;
+          for (i = 0; i < f.length; i += 2) { g.push({ lat:f[i], lon:f[i + 1] }); la.push(f[i]); lo.push(f[i + 1]); }
+          strs.push({ name:u[0], kind:u[1], g:g, b:[Math.min.apply(null, la) - 0.0003, Math.max.apply(null, la) + 0.0003, Math.min.apply(null, lo) - 0.0004, Math.max.apply(null, lo) + 0.0004] });
+        });
         (c.p || []).forEach(function (p) { pl.push(p); });   // suburb / town names (offline)
         c.j.forEach(function (j) {
           if (dist(lat, lon, j[0], j[1]) >= 1000) return;
@@ -859,6 +1021,8 @@
         (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 1500) cl.push({ lat:t[0], lon:t[1], k:'L' }); });
         (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 1500) cl.push({ lat:r[0], lon:r[1], k:'R' }); });
         if (zoom >= 14) (c.l || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1000) lvs.push(q); });
+        if (S.landmarks) (c.v || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1500) lms.push(q); });
+        if (zoom >= 16 && S.stops) (c.k || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 600) sgs.push(q); });
         if (zoom >= 14) (c.b || []).forEach(function (b) { if (dist(lat, lon, b[0], b[1]) < 1000) bs.push(b); });
         if (zoom >= 16) c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
         if (zoom >= 15) (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < Math.max(1000, R)) ts.push(t); });
@@ -878,7 +1042,7 @@
         snapWays.push({ name:w.name, g:w.g, minor:true, tert:w.tert, sp:w.sp, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
-      ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
+      landList = lms; structList = strs; ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
       if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
@@ -915,6 +1079,9 @@
       bumpLayer.clearLayers();
       if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
       var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 26 26" width="26" height="26"><g stroke-linecap="round" fill="none"><path d="M7 5V21M13 5V21M19 5V21" stroke="#fff" stroke-width="5.6"/><path d="M3 10H23M3 16H23" stroke="#fff" stroke-width="6"/><path d="M7 5V21M13 5V21M19 5V21" stroke="#8a5a1c" stroke-width="2.4"/><path d="M3 10H23M3 16H23" stroke="#1a1a1a" stroke-width="2.6"/></g></svg>', iconSize:[26, 26], iconAnchor:[13, 13] });
+      var stopIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z" fill="#d62839" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><text x="10" y="12.6" text-anchor="middle" font-size="6.2" font-weight="800" font-family="Arial,sans-serif" fill="#fff">STOP</text></svg>' });
+      var gwIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M2 3h16L10 18z" fill="#fff" stroke="#d62839" stroke-width="3" stroke-linejoin="round"/></svg>' });
+      sgs.forEach(function (q) { L.marker([q[0], q[1]], { icon:(q[2] === 1 ? gwIcon : stopIcon), interactive:false, keyboard:false }).addTo(bumpLayer); });
       lvs.forEach(function (q) { L.marker([q[0], q[1]], { icon:lcIcon, interactive:false, keyboard:false }).addTo(bumpLayer); });   // railway crossings: always shown
       mineLayer.clearLayers();
       var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
@@ -1254,7 +1421,9 @@
       best = m; bestD = d;
     }
     var el = $('camalert');
-    if (!best) { el.style.display = 'none'; setCamHot(''); return; }
+    var gl = $('camGlow');
+    if (!best) { el.style.display = 'none'; setCamHot(''); gl.style.display = 'none'; return; }
+    if (S.glow && bestD < 300) { gl.style.display = 'block'; gl.classList.toggle('near', bestD < 150); } else gl.style.display = 'none';
     var dd = bestD >= 100 ? Math.round(bestD / 10) * 10 : Math.round(bestD / 5) * 5;
     el.className = ''; el.style.display = 'block';
     $('camtype').textContent = 'Traffic camera'; $('camdist').textContent = dd + ' m';
@@ -1435,12 +1604,13 @@
   (function () {
     var box = $('settings');
     var av = $('avs');
-    Object.keys(ME).forEach(function (k) {
+    var AVG = { avsP:['arrow', 'chevron', 'dot', 'car', 'suv', 'van', 'ute', 'truck', 'bus', 'sports', 'caravan', 'bike'], avsF:['rocket', 'ufo', 'duck', 'shark', 'pizza', 'plane', 'banana', 'trolley', 'tractor'] };
+    Object.keys(AVG).forEach(function (gid) { AVG[gid].forEach(function (k) {
       var b = document.createElement('button'); b.setAttribute('data-me', k);
       b.innerHTML = '<svg viewBox="0 0 46 46">' + ME[k][1] + '</svg>' + ME[k][0];
       b.addEventListener('click', function () { S.me = k; saveS(); paint(); });
-      av.appendChild(b);
-    });
+      $(gid).appendChild(b);
+    }); });
     function paint() {
       Array.prototype.forEach.call(av.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-me') === S.me); });
       Array.prototype.forEach.call(box.querySelectorAll('input[data-k]'), function (i) { i.checked = !!S[i.getAttribute('data-k')]; });
@@ -1463,7 +1633,7 @@
       $('voice').style.display = S.cams ? '' : 'none';
       if (!S.suburb) $('suburb').style.display = 'none'; else if (fix && placeList.length) updateSuburb(fix.lat, fix.lon);
       if (!S.nextRoad) clearAhead();
-      updateLimit(0); applyNight(); drawFarCams(); applyDash();
+      updateLimit(0); applyNight(); drawFarCams(); applyDash(); applyOverlays();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
       if (S.bigText !== lastBig || (S.labelsTop !== false) !== lastTop) { liveBig(); restyleDir(); }
       if (S.style !== styleAtLoad) { styleAtLoad = S.style; applyStyleLive(); }
@@ -1497,10 +1667,11 @@
     var el = Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha)) / r;
     return el < -2;   // a little after sunset, a little before sunrise
   }
-  function nightNow() { return !!S.night && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145); }
+  function nightNow() { return !!(S.night || S.red) && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145); }
   function applyNight() {
     var n = nightNow();
     $('map').classList.toggle('night', n);
+    $('redTint').style.display = (S.red && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145)) ? 'block' : 'none';
     if (n !== lastNight) {   // street directory: swap to the matching colour set
       lastNight = n;
       restyleDir();
@@ -1663,6 +1834,7 @@
       setTimeout(function () {
         st.classList.add('out'); fx.warp();                                // bubbles rush past as the map comes up
         setTimeout(function () { st.style.display = 'none'; fx.stop(); }, 1000);
+        if (demoPending) { demoPending = false; setTimeout(beginDemo, 1500); }
       }, 150);
     }
     initChime();
@@ -1681,7 +1853,321 @@
   }
   // ---- Tunnels: when GPS drops out while you're moving, carry on along the road at your last speed until it returns ----
   var realAt = 0, lastReal = null, lastProc = 0;
+  // ==== AR windscreen view: the camera is only shown on screen, never recorded or sent anywhere ====
+  var ar = { on:false, stream:null, raf:0, last:0, beta:90, gamma:0, path:[], items:[], built:0, z:1, hy:0 };
+  try { var arc = JSON.parse(localStorage.getItem('arCal') || '{}'); ar.z = arc.z || 1; ar.hy = arc.hy || 0; } catch (e) {}
+  function arMsg(t) { var m = $('arMsg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; }
+  function arOrient(e) { if (e.beta != null) { ar.beta = e.beta; ar.gamma = e.gamma || 0; } }
+  function arPitch() {   // how far the camera points above (+) or below (-) the horizon, in radians, from the phone's tilt
+    var d = Math.PI / 180, v = -Math.cos(ar.beta * d) * Math.cos(ar.gamma * d);
+    return Math.asin(Math.max(-1, Math.min(1, v)));
+  }
+  function arCamAz() { return (fix && fix.h != null) ? fix.h : (heading != null ? heading : 0); }
+  function arProj(P, az, pitch, f, W, H, lat, lon, hgt) {
+    var d = dist(P.lat, P.lon, lat, lon);
+    if (d < 4) return null;
+    var b = norm(Math.atan2((lon - P.lon) * Math.cos(P.lat * Math.PI / 180), lat - P.lat) * 180 / Math.PI);
+    var rel = diff(b, az) * Math.PI / 180;
+    if (Math.abs(rel) > 1.25) return null;
+    var elev = Math.atan((hgt - 1.25) / d);   // camera is about 1.25 m above the road
+    return { x:W / 2 + f * Math.tan(rel), y:H / 2 - f * Math.tan(elev - pitch) + ar.hy, d:d, rel:rel };
+  }
+  function offLL(lat, lon, h, m) {
+    var r = Math.PI / 180;
+    return { lat:lat + m * Math.cos(h * r) / 111320, lon:lon + m * Math.sin(h * r) / (111320 * Math.cos(lat * r)) };
+  }
+  function arBuild() {   // once a second: the road ahead and the things worth labelling
+    var P = disp || fix; if (!P) return;
+    var az = arCamAz(), pts = [], i, d;
+    for (d = 8; d <= 320; d += 8) pts.push(drWalk(P.lat, P.lon, az, d));
+    ar.path = pts;
+    var cur = lastRoad ? rkey(lastRoad) : '', items = [];
+    function ahead(lat, lon, maxD) {
+      var dd = dist(P.lat, P.lon, lat, lon);
+      if (dd > maxD || dd < 8) return false;
+      var b = norm(Math.atan2((lon - P.lon) * Math.cos(P.lat * Math.PI / 180), lat - P.lat) * 180 / Math.PI);
+      return Math.abs(diff(b, az)) < 55;
+    }
+    camList.forEach(function (m) { if (S.cams && ahead(m.lat, m.lon, 700)) items.push({ lat:m.lat, lon:m.lon, t:'CAMERA', bg:'#d62839', fg:'#fff' }); });
+    ctlList.forEach(function (c) { if (ahead(c.lat, c.lon, 450)) items.push({ lat:c.lat, lon:c.lon, t:c.k === 'R' ? 'ROUNDABOUT' : 'LIGHTS', bg:c.k === 'R' ? '#1a73e8' : '#ffd23f', fg:c.k === 'R' ? '#fff' : '#1a1a1a' }); });
+    junctions.forEach(function (j) {
+      if (!ahead(j.lat, j.lon, 320)) return;
+      var nm = j.names.filter(function (n) { return rkey(n) !== cur && !hidden(n); });
+      if (nm.length) items.push({ lat:j.lat, lon:j.lon, t:shortRoad(nm[0]), bg:'#ffffff', fg:'#0d1b2e', plain:true });
+    });
+    if (S.landmarks) landList.forEach(function (q) { if (ahead(q[0], q[1], 400)) items.push({ lat:q[0], lon:q[1], t:q[2], bg:'#7b3fa0', fg:'#fff', plain:true }); });
+    ar.items = items; ar.built = Date.now();
+    $('arRoad').textContent = $('street').textContent;
+    $('arSpd').textContent = Math.round((fix ? fix.v : 0) * 3.6) + ' km/h';
+  }
+  function arDraw() {
+    var cv = $('arCv'), W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    var P = disp || fix; if (!P) return;
+    var v = $('arVid'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+    var sc = Math.max(W / vw, H / vh), fv = (Math.max(vw, vh) / 2) / Math.tan(33 * Math.PI / 180);   // about 66 degrees across the long side of the camera image
+    var f = sc * fv * ar.z, pitch = arPitch(), az = arCamAz(), i;
+    // horizon hint
+    var hy = H / 2 + f * Math.tan(pitch) + ar.hy;
+    c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(0, hy); c.lineTo(W, hy); c.stroke(); c.setLineDash([]);
+    // the road ahead as a glowing ribbon
+    var path = ar.path, prev = null;
+    for (i = 0; i < path.length; i++) {
+      var q = path[i], hh = q.h != null ? q.h : az;
+      var l = offLL(q.lat, q.lon, hh - 90, 1.7), r = offLL(q.lat, q.lon, hh + 90, 1.7);
+      var pl = arProj(P, az, pitch, f, W, H, l.lat, l.lon, 0), pr = arProj(P, az, pitch, f, W, H, r.lat, r.lon, 0);
+      if (!pl || !pr) { prev = null; continue; }
+      if (prev) {
+        var al = Math.max(0, .5 * (1 - (i * 8) / 330));
+        c.fillStyle = 'rgba(0,210,255,' + al + ')';
+        c.beginPath(); c.moveTo(prev.l.x, prev.l.y); c.lineTo(pl.x, pl.y); c.lineTo(pr.x, pr.y); c.lineTo(prev.r.x, prev.r.y); c.closePath(); c.fill();
+      }
+      prev = { l:pl, r:pr };
+    }
+    // labels, far ones first, nudged upward so they don't sit on top of each other
+    var list = [];
+    ar.items.forEach(function (it) {
+      var g = arProj(P, az, pitch, f, W, H, it.lat, it.lon, 0), t = arProj(P, az, pitch, f, W, H, it.lat, it.lon, 4.5);
+      if (g && t && t.x > -40 && t.x < W + 40) list.push({ it:it, g:g, t:t });
+    });
+    list.sort(function (a, b) { return b.g.d - a.g.d; });
+    var placed = [];
+    list.forEach(function (o) {
+      var d = o.g.d, fs = Math.max(12, Math.min(20, 22 - d / 40));
+      c.font = '800 ' + fs + 'px -apple-system, Helvetica, Arial, sans-serif';
+      var txt = o.it.plain ? o.it.t : o.it.t + ' · ' + (d >= 100 ? Math.round(d / 10) * 10 : Math.round(d / 5) * 5) + ' m';
+      if (o.it.plain) txt += ' · ' + (d >= 100 ? Math.round(d / 10) * 10 : Math.round(d / 5) * 5) + ' m';
+      var w = c.measureText(txt).width + 16, h = fs + 10, x = o.t.x - w / 2, y = o.t.y - h, n = 0;
+      function hit() { for (var k = 0; k < placed.length; k++) { var p = placed[k]; if (x < p.x + p.w + 3 && x + w + 3 > p.x && y < p.y + p.h + 3 && y + h + 3 > p.y) return true; } return false; }
+      while (hit() && n++ < 8) y -= h + 4;
+      if (y < 70) return;
+      placed.push({ x:x, y:y, w:w, h:h });
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(o.g.x, o.g.y); c.lineTo(o.t.x, y + h); c.stroke();
+      c.fillStyle = o.it.bg; c.beginPath(); c.arc(o.g.x, o.g.y, 4, 0, 7); c.fill();
+      c.fillStyle = o.it.bg; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2;
+      c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, 8); else c.rect(x, y, w, h); c.fill(); c.stroke();
+      c.fillStyle = o.it.fg; c.textBaseline = 'middle'; c.fillText(txt, x + 8, y + h / 2 + 1);
+    });
+  }
+  function arLoop(t) {
+    if (!ar.on) return;
+    ar.raf = requestAnimationFrame(arLoop);
+    if (t - ar.last < 45) return;
+    ar.last = t;
+    if (Date.now() - ar.built > 1000) arBuild();
+    arDraw();
+  }
+  function arOpen() {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('ar').hidden = false; ar.on = false; arMsg('The camera is not available here.'); return; }
+    $('ar').hidden = false; ar.on = true; arMsg('Starting camera…');
+    navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:false })
+      .then(function (st) {
+        if (!ar.on) { st.getTracks().forEach(function (k) { k.stop(); }); return; }
+        ar.stream = st; var v = $('arVid'); v.srcObject = st; if (v.play) v.play().catch(function () {}); arMsg('');
+      })
+      .catch(function () { arMsg('Camera blocked. Allow camera access for this app in iPhone Settings, then try again.'); });
+    window.addEventListener('deviceorientation', arOrient, true);
+    ar.built = 0; ar.raf = requestAnimationFrame(arLoop);
+  }
+  function arClose() {
+    ar.on = false; cancelAnimationFrame(ar.raf);
+    if (ar.stream) { ar.stream.getTracks().forEach(function (k) { k.stop(); }); ar.stream = null; }
+    $('arVid').srcObject = null; $('ar').hidden = true; arMsg('');
+    window.removeEventListener('deviceorientation', arOrient, true);
+  }
+  $('arBtn').addEventListener('click', arOpen);
+  $('arClose').addEventListener('click', arClose);
+  Array.prototype.forEach.call($('arBar').querySelectorAll('button[data-ar]'), function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-ar');
+      if (k === 'z-') ar.z = Math.max(.5, +(ar.z - .05).toFixed(2));
+      if (k === 'z+') ar.z = Math.min(2, +(ar.z + .05).toFixed(2));
+      if (k === 'h-') ar.hy -= 10;
+      if (k === 'h+') ar.hy += 10;
+      try { localStorage.setItem('arCal', JSON.stringify({ z:ar.z, hy:ar.hy })); } catch (e) {}
+    });
+  });
+  function applyOverlays() {
+    $('arBtn').style.display = S.ar ? 'block' : 'none';
+    if (!S.ar && ar.on) arClose();
+    if (!S.spider) $('spider').style.display = 'none';
+    drawRadar();
+  }
+
+  // ==== Junction diagram: every arm of the junction ahead, with its name and N / E / S / W ====
+  var spCache = {}, spShown = '';
+  function armEnd(g, i, t, fwd, D) {   // walk up to D metres along a road from a point on segment i
+    var cur = { lat:g[i - 1].lat + (g[i].lat - g[i - 1].lat) * t, lon:g[i - 1].lon + (g[i].lon - g[i - 1].lon) * t }, left = D, len = 0, j;
+    for (j = fwd ? i : i - 1; fwd ? j < g.length : j >= 0; j += fwd ? 1 : -1) {
+      var seg = dist(cur.lat, cur.lon, g[j].lat, g[j].lon);
+      if (seg >= left) { var f = seg ? left / seg : 0; cur = { lat:cur.lat + (g[j].lat - cur.lat) * f, lon:cur.lon + (g[j].lon - cur.lon) * f }; len += left; left = 0; break; }
+      len += seg; left -= seg; cur = g[j];
+    }
+    return { pt:cur, len:len };
+  }
+  function armsAt(jl, jo) {
+    var kx = 111320 * Math.cos(jl * Math.PI / 180), arms = [];
+    snapWays.forEach(function (w) {
+      if (w.name === '~' || hidden(w.name) || isRouteCode(w.name)) return;
+      if (jl < w.b[0] || jl > w.b[1] || jo < w.b[2] || jo > w.b[3]) return;
+      var g = w.g, best = null, bd = 1e9, i;
+      for (i = 1; i < g.length; i++) {
+        var ax = (g[i - 1].lon - jo) * kx, ay = (g[i - 1].lat - jl) * 111320, dx = (g[i].lon - jo) * kx - ax, dy = (g[i].lat - jl) * 111320 - ay, l2 = dx * dx + dy * dy;
+        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy, dd = Math.sqrt(px * px + py * py);
+        if (dd < bd) { bd = dd; best = { i:i, t:t }; }
+      }
+      if (!best || bd > 16) return;
+      [true, false].forEach(function (fwd) {
+        var a = armEnd(g, best.i, best.t, fwd, 45);
+        if (a.len >= 12) arms.push({ name:w.name, b:brg({ lat:jl, lon:jo }, a.pt) });
+      });
+    });
+    var out = [];
+    arms.forEach(function (a) {   // two copies of the same arm (dual carriageways, split ways) become one
+      for (var k = 0; k < out.length; k++) {
+        var dd = Math.abs(diff(out[k].b, a.b));
+        if (dd < 20 || (rkey(out[k].name) === rkey(a.name) && dd < 45)) return;
+      }
+      out.push(a);
+    });
+    return out.slice(0, 6);
+  }
+  function cardinal(b) { return 'NESW'.charAt(Math.round(norm(b) / 90) % 4); }
+  function spiderDraw(arms, hd, cur) {
+    var box = $('spider'), cx = 135, cy = 82, R = 30, NS = 'http://www.w3.org/2000/svg';
+    box.innerHTML = '';
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 270 156'); box.appendChild(svg);
+    arms.forEach(function (a) { a.rel = diff(a.b, hd); a.you = Math.abs(diff(a.b, hd + 180)) < 35; a.fwd = !a.you && Math.abs(a.rel) < 35; });
+    arms.forEach(function (a) {
+      var r = a.rel * Math.PI / 180, x = cx + R * Math.sin(r), y = cy - R * Math.cos(r);
+      var ln = document.createElementNS(NS, 'line');
+      ln.setAttribute('x1', cx); ln.setAttribute('y1', cy); ln.setAttribute('x2', x); ln.setAttribute('y2', y);
+      ln.setAttribute('stroke', a.you ? '#ffd23f' : a.fwd ? '#7be0ff' : '#fff'); ln.setAttribute('stroke-width', a.you || a.fwd ? 5 : 3.5); ln.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(ln);
+      a.x = x; a.y = y; a.s = Math.sin(r); a.c = Math.cos(r);
+    });
+    var dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', 5); dot.setAttribute('fill', '#fff'); svg.appendChild(dot);
+    arms.forEach(function (a) {
+      var lb = document.createElement('div'); lb.className = 'lb' + (a.you ? ' you' : a.fwd ? ' fwd' : '');
+      var i = document.createElement('i'); i.textContent = cardinal(a.b); lb.appendChild(i);
+      lb.appendChild(document.createTextNode(shortRoad(a.name)));
+      box.appendChild(lb);
+      if (a.s > .35) { lb.style.left = (a.x + 6) + 'px'; lb.style.top = (a.y - 9) + 'px'; lb.style.width = Math.max(40, 270 - a.x - 14) + 'px'; lb.style.whiteSpace = 'normal'; lb.style.overflow = 'visible'; lb.style.textAlign = 'left'; }
+      else if (a.s < -.35) { lb.style.right = (270 - a.x + 6) + 'px'; lb.style.top = (a.y - 9) + 'px'; lb.style.width = Math.max(40, a.x - 14) + 'px'; lb.style.whiteSpace = 'normal'; lb.style.overflow = 'visible'; lb.style.textAlign = 'right'; }
+      else if (a.c > 0) { lb.style.left = (a.x) + 'px'; lb.style.top = (a.y - 24) + 'px'; lb.style.transform = 'translateX(-50%)'; }
+      else { lb.style.left = (a.x) + 'px'; lb.style.top = (a.y + 7) + 'px'; lb.style.transform = 'translateX(-50%)'; }
+    });
+  }
+  function spiderTick() {
+    var box = $('spider');
+    if (!S.spider || !fix || !junctions.length) { if (spShown) { spShown = ''; box.style.display = 'none'; } return; }
+    var hd = fix.h != null ? fix.h : heading;
+    if (hd == null) { box.style.display = 'none'; spShown = ''; return; }
+    var best = null, bd = 190, i;
+    for (i = 0; i < junctions.length; i++) {
+      var j = junctions[i], d = dist(fix.lat, fix.lon, j.lat, j.lon);
+      if (d < 18 || d >= bd) continue;
+      var b = norm(Math.atan2((j.lon - fix.lon) * Math.cos(fix.lat * Math.PI / 180), j.lat - fix.lat) * 180 / Math.PI);
+      if (Math.abs(diff(b, hd)) > 45) continue;
+      best = j; bd = d;
+    }
+    if (!best) { if (spShown) { spShown = ''; box.style.display = 'none'; } return; }
+    var key = best.lat.toFixed(5) + ',' + best.lon.toFixed(5);
+    if (!spCache[key]) spCache[key] = armsAt(best.lat, best.lon);
+    var arms = spCache[key];
+    if (arms.length < 3) { box.style.display = 'none'; spShown = ''; return; }
+    var sig = key + '|' + Math.round(hd / 8);
+    if (sig === spShown) return;
+    spShown = sig; box.style.display = 'block';
+    spiderDraw(arms.map(function (a) { return { name:a.name, b:a.b }; }), hd, lastRoad);
+  }
+  setInterval(spiderTick, 600);
+
+  // ==== Radar ring ====
+  function drawRadar() {
+    var cv = $('radar');
+    if (!S.radar || !fix) { cv.style.display = 'none'; return; }
+    cv.style.display = 'block';
+    var c = cv.getContext('2d'), W = cv.width, R = W / 2, hd = (fix.h != null ? fix.h : heading) || 0, RANGE = 600, h = hd * Math.PI / 180;
+    var kx = 111320 * Math.cos(fix.lat * Math.PI / 180);
+    c.clearRect(0, 0, W, W);
+    c.fillStyle = 'rgba(8,17,31,.74)'; c.beginPath(); c.arc(R, R, R, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 2; c.beginPath(); c.arc(R, R, R * .46, 0, 7); c.stroke(); c.beginPath(); c.arc(R, R, R - 3, 0, 7); c.stroke();
+    function pos(lat, lon) {
+      var dx = (lon - fix.lon) * kx, dy = (lat - fix.lat) * 111320;
+      if (dx * dx + dy * dy > RANGE * RANGE) return null;
+      return { x:R + (dx * Math.cos(h) - dy * Math.sin(h)) / RANGE * (R - 10), y:R - (dx * Math.sin(h) + dy * Math.cos(h)) / RANGE * (R - 10) };
+    }
+    junctions.forEach(function (j) { var p = pos(j.lat, j.lon); if (p) { c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(p.x, p.y, 3, 0, 7); c.fill(); } });
+    if (S.landmarks) landList.forEach(function (q) { var p = pos(q[0], q[1]); if (p) { c.fillStyle = '#b57be0'; c.beginPath(); c.moveTo(p.x, p.y - 6); c.lineTo(p.x + 5, p.y); c.lineTo(p.x, p.y + 6); c.lineTo(p.x - 5, p.y); c.closePath(); c.fill(); } });
+    ctlList.forEach(function (t) {
+      var p = pos(t.lat, t.lon); if (!p) return;
+      if (t.k === 'R') { c.strokeStyle = '#6aa8ff'; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, 5, 0, 7); c.stroke(); }
+      else { c.fillStyle = '#ffd23f'; c.fillRect(p.x - 4, p.y - 4, 8, 8); }
+    });
+    if (S.cams) camList.forEach(function (m) { var p = pos(m.lat, m.lon); if (p) { c.fillStyle = '#ff3b4d'; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, p.y, 5.5, 0, 7); c.fill(); c.stroke(); } });
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(R, R - 9); c.lineTo(R + 7, R + 8); c.lineTo(R, R + 4); c.lineTo(R - 7, R + 8); c.closePath(); c.fill();
+    var nx = R + (R - 14) * Math.sin(-h), ny = R - (R - 14) * Math.cos(-h);
+    c.fillStyle = '#ff8a8a'; c.font = '800 18px -apple-system, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny);
+  }
+  setInterval(drawRadar, 500);
+  applyOverlays();
+
+  // ==== Demo drive (Settings > Demo): a simulated drive so you can see the app working without driving ====
+  var demo = null, demoPending = false, demoTimer = 0;
+  function demoSay(t) { var b = $('demoBar'); $('demoTxt').textContent = t; b.style.display = 'flex'; }
+  function polyLen(g) { var n = 0; for (var i = 1; i < g.length; i++) n += dist(g[i - 1].lat, g[i - 1].lon, g[i].lat, g[i].lon); return n; }
+  function startDemo() {
+    $('settings').hidden = true;
+    if (demo) return;
+    if (!started) { demoPending = true; $('go').click(); return; }
+    beginDemo();
+  }
+  function beginDemo() {
+    var base = fix ? { lat:fix.lat, lon:fix.lon } : { lat:-37.7165, lon:145.1475 };
+    demoSay('DEMO DRIVE · loading roads…');
+    localLast = null; maybeFetchGaps(base.lat, base.lon);
+    var tries = 0, iv = setInterval(function () {
+      tries++;
+      if (!snapWays.length && tries < 30) { if (tries % 8 === 0) { localLast = null; maybeFetchGaps(base.lat, base.lon); } return; }
+      clearInterval(iv);
+      var pick = null, ps = 1e12;
+      snapWays.forEach(function (w) {
+        if (w.minor || w.name === '~' || w.g.length < 2) return;
+        var len = polyLen(w.g); if (len < 500) return;
+        var dd = dist(base.lat, base.lon, w.g[0].lat, w.g[0].lon);
+        if (dd < ps) { ps = dd; pick = w; }
+      });
+      if (!pick) { $('demoBar').style.display = 'none'; alert('No saved main road found near here for a demo. Try it somewhere inside Victoria.'); return; }
+      demo = { lat:pick.g[0].lat, lon:pick.g[0].lon, h:brg(pick.g[0], pick.g[1]), v:0, target:16.7, name:pick.name, t0:Date.now() };
+      shownRoad = ''; setRoadNow(pick.name);
+      demoTimer = setInterval(demoTick, 500);
+      demoTick();
+    }, 400);
+  }
+  function demoTick() {
+    if (!demo) return;
+    if (Date.now() - demo.t0 > 15 * 60000) { stopDemo(); return; }
+    demo.v += Math.max(-3, Math.min(2, demo.target - demo.v)) * .5;
+    if (demo.v < 0) demo.v = 0;
+    if (demo.v > .3) {
+      var keep = lastRoad; lastRoad = demo.name;   // stay on the demo road even if the app briefly names a crossing street
+      var q = drWalk(demo.lat, demo.lon, demo.h, demo.v * .5);
+      lastRoad = keep;
+      demo.lat = q.lat; demo.lon = q.lon; demo.h = q.h;
+    }
+    realAt = Date.now(); lastReal = { lat:demo.lat, lon:demo.lon, v:demo.v, h:demo.h }; drActive = false;
+    demoSay('DEMO DRIVE · ' + Math.round(demo.target * 3.6) + ' km/h');
+    onPos({ timestamp:Date.now(), coords:{ latitude:demo.lat, longitude:demo.lon, speed:demo.v, heading:demo.h, accuracy:5 } });
+  }
+  function stopDemo() { demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none'; }
+  $('demoBtn').addEventListener('click', startDemo);
+  $('demoStop').addEventListener('click', stopDemo);
+  $('demoSlow').addEventListener('click', function () { if (demo) demo.target = Math.max(5.6, demo.target - 2.8); });
+  $('demoFast').addEventListener('click', function () { if (demo) demo.target = Math.min(30.5, demo.target + 2.8); });
   function onReal(p) {
+    if (demo) return;   // a demo drive is running: ignore the real GPS
     var c = p.coords;
     if (c.accuracy != null && c.accuracy > 100 && lastReal && lastReal.v >= 5) return;   // iOS keeps sending stale, wildly inaccurate fixes in tunnels: ignore them
     realAt = Date.now(); drActive = false;
@@ -1766,6 +2252,7 @@
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
     updateLimit(kmh); applyNight(); junctionZoom(fix.lat, fix.lon, fix.h);
     if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
+    structCheck(fix.lat, fix.lon); landmarkCheck(fix.lat, fix.lon);
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
@@ -1973,7 +2460,7 @@
       if (th != null && fix.acc <= 60) { if (!exShown) updateAhead(disp.lat, disp.lon, norm(th)); }
       else if (!exShown) clearAhead();
       }
-      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; setCamHot(''); }
+      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; $('camGlow').style.display = 'none'; setCamHot(''); }
     }
   }
   if (map && window.ResizeObserver) {
