@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v60</title>
+<title>Heading · v63</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -176,9 +176,10 @@
   #map.night .leaflet-tile-pane, #map.night.big .leaflet-tile-pane { filter:grayscale(1) invert(1) brightness(.8) contrast(1.15) sepia(.7) hue-rotate(185deg) saturate(1.5); }
   #map.dir.night .leaflet-tile-pane, #map.dir.night.big .leaflet-tile-pane { filter:none; }
   #map.night .bump { opacity:.8; }
-  #start > * { transition:opacity .25s ease; }
-  #start.go > * { opacity:0; pointer-events:none; }                 /* after Start: calm navy while iOS asks for the compass */
-  #start.out { opacity:0; transition:opacity .8s ease; pointer-events:none; }
+  #bgfx { position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
+  #start > *:not(#bgfx) { z-index:1; transition:opacity .25s ease; }
+  #start.go > *:not(#bgfx) { opacity:0; pointer-events:none; }      /* after Start: just the calm animated navy while iOS asks for the compass */
+  #start.out { opacity:0; transform:scale(1.12); transition:opacity .9s ease, transform .9s cubic-bezier(.3,.1,.2,1); pointer-events:none; }
   #settings { position:fixed; inset:0; bottom:-80px; z-index:2100; background:var(--grad); overflow-y:auto; -webkit-overflow-scrolling:touch;
     padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 120px; color:#fff; }
   #settings[hidden] { display:none; }
@@ -253,6 +254,7 @@
 </div>
 
 <div id="start">
+  <canvas id="bgfx"></canvas>
   <p>Needs location and motion access to show your heading, map and street.</p>
   <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="go">Start</button>
@@ -1470,6 +1472,82 @@
     $('gear').addEventListener('click', info); $('gear2').addEventListener('click', info);
     info();
   })();
+  // ---- Start screen backdrop: a night road running to the horizon, with lane lines, street lights and car lights ----
+  var fx = (function () {
+    var cv = $('bgfx'), c = cv.getContext && cv.getContext('2d'), W = 0, H = 0, vy = 0, run = !!c, warp = 0, last = performance.now(), t = 0, ph = 0, cars = [], lamps = [], city = [];
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!c) return { warp:function () {}, stop:function () {} };
+    var BASE = 2.2, SPAN = 16;
+    function size() { var d = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; vy = H * .43; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); }
+    function pr(lx, z) { var p = 1 / z; return { x:W / 2 + lx * W * .30 * p, y:vy + (H - vy) * p, p:p }; }
+    function seg(lx, z0, z1, wid, rgb, al) {
+      var A = pr(lx, z0), B = pr(lx, z1), f = Math.min(1, A.p * 3.5);
+      c.lineWidth = Math.max(.6, wid * A.p); c.strokeStyle = 'rgba(' + rgb + ',' + (al * f) + ')';
+      c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+    }
+    function glow(x, y, r, rgb, al) {
+      var g = c.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, 'rgba(' + rgb + ',' + al + ')'); g.addColorStop(.25, 'rgba(' + rgb + ',' + (al * .35) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 4, 0, 6.2832); c.fill();
+    }
+    var LANES = [[-1.275, 0], [-.425, 0], [.425, 1], [1.275, 1]];   // left-hand traffic: your side (red tail lights) and oncoming (white headlights)
+    function car(init) { var L = LANES[Math.floor(Math.random() * 4)]; return { lx:L[0], on:L[1], z:init ? 2 + Math.random() * 14 : (L[1] ? SPAN + 1 : .7), k:.55 + Math.random() * .9 }; }
+    size();
+    for (var i = 0; i < 7; i++) cars.push(car(true));
+    for (i = 0; i < 46; i++) city.push({ x:Math.random(), y:Math.random() * 6 - 1, a:.2 + Math.random() * .5, tw:.5 + Math.random() * 2, ph:Math.random() * 6.28, w:Math.random() < .2 ? 2 : 1 });
+    window.addEventListener('resize', size);
+    function frame(now) {
+      if (!run) return;
+      var dt = Math.min(.05, (now - last) / 1000); last = now; if (!still) t += dt;
+      if (warp) warp = Math.min(1, warp + dt * 1.6);
+      var S = still ? 0 : BASE * (1 + warp * 13); ph += S * dt;
+      c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H);
+      // horizon glow: cool blue with a warm city haze
+      c.save(); c.translate(W / 2, vy); c.scale(1, .3);
+      var g = c.createRadialGradient(0, 0, 0, 0, 0, W * .95); g.addColorStop(0, 'rgba(90,150,255,.28)'); g.addColorStop(.5, 'rgba(60,110,230,.10)'); g.addColorStop(1, 'rgba(13,27,46,0)');
+      c.fillStyle = g; c.fillRect(-W, -W, 2 * W, 2 * W);
+      g = c.createRadialGradient(0, 0, 0, 0, 0, W * .5); g.addColorStop(0, 'rgba(255,170,90,.16)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+      c.fillStyle = g; c.fillRect(-W, -W, 2 * W, 2 * W); c.restore();
+      // distant city lights along the horizon
+      city.forEach(function (q) { c.fillStyle = 'rgba(255,215,160,' + (q.a * (.6 + .4 * Math.sin(t * q.tw + q.ph))) + ')'; c.fillRect(q.x * W, vy - 1 - q.y * .7, q.w, q.w); });
+      // road surface
+      var l = pr(-1.95, .7), r = pr(1.95, .7);
+      g = c.createLinearGradient(0, vy, 0, H); g.addColorStop(0, 'rgba(150,190,255,0)'); g.addColorStop(1, 'rgba(150,190,255,.09)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(W / 2 - 4, vy); c.lineTo(W / 2 + 4, vy); c.lineTo(r.x, r.y); c.lineTo(l.x, l.y); c.closePath(); c.fill();
+      // lines: edges, double centre, dashed lane dividers sliding towards you
+      seg(-1.7, .7, SPAN + 2, 2.2, '200,220,255', .16); seg(1.7, .7, SPAN + 2, 2.2, '200,220,255', .16);
+      seg(-.035, .7, SPAN + 2, 1.6, '255,190,90', .22); seg(.035, .7, SPAN + 2, 1.6, '255,190,90', .22);
+      for (var n = 0; n < SPAN; n++) {
+        var z0 = ((n - ph) % SPAN + SPAN) % SPAN + .7;
+        seg(-.85, z0, z0 + .5, 2.6, '230,240,255', .34); seg(.85, z0, z0 + .5, 2.6, '230,240,255', .34);
+      }
+      // street lights either side
+      for (n = 0; n < SPAN / 2; n++) {
+        var zl = ((n * 2 - ph) % SPAN + SPAN) % SPAN + .7;
+        [-2.6, 2.6].forEach(function (lx) {
+          var q = pr(lx, zl), h = 1.3 * W * .30 * q.p * .5, f = Math.min(1, q.p * 3.5);
+          c.lineWidth = Math.max(.5, 1.4 * q.p); c.strokeStyle = 'rgba(150,175,215,' + (.16 * f) + ')'; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x, q.y - h); c.stroke();
+          c.globalCompositeOperation = 'lighter'; glow(q.x, q.y - h, 1.2 + 2.6 * q.p, '255,205,130', .55 * f); c.globalCompositeOperation = 'source-over';
+        });
+      }
+      // cars: red tail lights on your side, white headlights coming the other way, each with a light trail
+      c.globalCompositeOperation = 'lighter';
+      cars.forEach(function (v, i) {
+        var rel = v.on ? -(S + BASE * v.k * (1 + warp * 4)) : -S + BASE * (.8 + v.k * .5) * (1 + warp * 4);
+        v.z += rel * dt;
+        if (v.z < .6 || v.z > SPAN + 2) cars[i] = car(false);
+        var f = Math.min(1, (1 / v.z) * 4), rgb = v.on ? '255,245,225' : '255,70,70';
+        [-.13, .13].forEach(function (o) {
+          var A = pr(v.lx + o, v.z), B = pr(v.lx + o, v.z + (.6 + warp * 3));
+          c.lineWidth = Math.max(.8, 2.2 * A.p); c.strokeStyle = 'rgba(' + rgb + ',' + (.28 * f) + ')'; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke();
+          glow(A.x, A.y, 1 + 2.2 * A.p, rgb, .85 * f);
+        });
+      });
+      c.globalCompositeOperation = 'source-over';
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return { warp:function () { warp = .01; }, stop:function () { run = false; } };
+  })();
   $('go').addEventListener('click', function () {
     started = true;
     var st = $('start'), faded = false;
@@ -1477,8 +1555,8 @@
     function reveal() {                                               // then fade smoothly into the map
       if (faded) return; faded = true;
       setTimeout(function () {
-        st.classList.add('out');
-        setTimeout(function () { st.style.display = 'none'; }, 900);
+        st.classList.add('out'); fx.warp();                                // bubbles rush past as the map comes up
+        setTimeout(function () { st.style.display = 'none'; fx.stop(); }, 1000);
       }, 150);
     }
     initChime();
