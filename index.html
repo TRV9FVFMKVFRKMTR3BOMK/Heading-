@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9738.png">
-<title>Heading · v49</title>
+<title>Heading · v56</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
@@ -61,7 +61,8 @@
   #orient { font-size:16px; }
   #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.3) brightness(.96); }
   #map.big .leaflet-tile-pane { filter:grayscale(1) contrast(1.4) brightness(.95); }
-  #map.dir .leaflet-tile-pane, #map.dir.big .leaflet-tile-pane { filter:none; }   /* street-directory style keeps its own colours */
+  #map.dir .leaflet-tile-pane, #map.dir.big .leaflet-tile-pane { filter:none; }
+  #map.dir .leaflet-roadPane-pane, #map.dir .leaflet-roadLabelPane-pane { display:none; }   /* street directory draws its own roads and names */   /* street-directory style keeps its own colours */
   /* Road names sit above the coloured road strokes with a light halo for legibility. */
   #map .road-label { background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.9);
     border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.55); color:#fff;
@@ -93,8 +94,13 @@
   #nextRoadState { font-size:12px; font-weight:700; opacity:.78; margin-top:2px; }
   #nextRoadDistance { flex:none; text-align:right; font-size:clamp(25px,7vw,36px); line-height:1; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #nextRoad.at #nextRoadDistance { font-size:16px; white-space:normal; max-width:112px; }
-  #credit { position:absolute; left:6px; bottom:4px; font-size:11px; background:rgba(255,255,255,.85);
-    color:#000; padding:1px 5px; z-index:4; border-radius:3px; }
+  #credit { display:none; position:absolute; left:8px; right:8px; top:34px; font-size:14px; background:rgba(8,17,31,.92);
+    color:#fff; padding:8px 11px; z-index:6; border-radius:10px; }
+  #credit.show { display:block; }
+  #mapwrap #gear2 { position:absolute; left:8px; top:56px; width:40px; height:40px; border-radius:50%; border:0; padding:0; z-index:5;
+    background:rgba(8,17,31,.72); color:#fff; font-size:22px; line-height:40px; }
+  #gpsStatus.weak #gpsLight { background:#f0b429; box-shadow:0 0 8px rgba(240,180,41,.65); }
+  #gpsStatus.warn #gpsLight { background:#ff7a1a; box-shadow:0 0 9px rgba(255,122,26,.8); }
   #meta { display:flex; justify-content:space-between; padding:0 20px 10px; color:var(--dim);
     font-size:22px; font-weight:600; flex:none; font-variant-numeric:tabular-nums; align-items:center; }
   #voice { font:inherit; font-size:17px; color:var(--ink); background:none; border:2px solid var(--dim); border-radius:8px; padding:4px 12px; }
@@ -152,15 +158,29 @@
     #nextRoad { min-height:64px; padding:6px 10px; }
   }
   #start { position:fixed; inset:0; background:var(--grad); display:flex; flex-direction:column;
-    align-items:center; justify-content:center; gap:20px; padding:24px; text-align:center; z-index:2000; }
+    align-items:center; justify-content:center; gap:20px; padding:24px 24px 104px; bottom:-80px; text-align:center; z-index:2000; }
   #start p { color:var(--dim); font-size:18px; max-width:30ch; line-height:1.4; }
   #start button { font:inherit; font-size:24px; font-weight:700; padding:18px 40px; border-radius:12px;
     border:0; background:var(--ink); color:var(--bg); }
+  #mapwrap #gpsStatus { z-index:5; padding:12px; left:0; top:0; pointer-events:auto; }   /* bigger tap area for the status dot */
   #start #gear { position:absolute; top:calc(env(safe-area-inset-top,0px) + 14px); right:16px; width:46px; height:46px; border-radius:50%;
     border:0; background:rgba(255,255,255,.14); color:#fff; font-size:26px; line-height:46px; padding:0; }
   #start #gear { font-weight:400; }
-  #settings { position:fixed; inset:0; z-index:2100; background:var(--grad); overflow-y:auto; -webkit-overflow-scrolling:touch;
-    padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 40px; color:#fff; }
+  #start #bkDue { font-size:15px; font-weight:600; padding:10px 16px; background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.55); }
+  #limit { position:absolute; left:8px; top:104px; z-index:5; width:56px; height:56px; border-radius:50%; background:#fff; border:6px solid #d62828; color:#111;
+    box-sizing:border-box; font:800 22px/44px -apple-system,system-ui,sans-serif; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.4); display:none; }
+  #limit.over { background:#d62828; color:#fff; animation:camflash .7s ease-in-out infinite; }
+  #settings .bk { display:flex; gap:10px; flex-wrap:wrap; padding:10px 0 0; }
+  #settings .bk button { background:rgba(255,255,255,.12); border:0; border-radius:12px; padding:12px 16px; color:#fff; font:inherit; font-size:16px; font-weight:600; }
+  /* night map: inverted so the same layout reads dark; coloured main-road lines, markers and signs stay as they are */
+  #map.night .leaflet-tile-pane, #map.night.big .leaflet-tile-pane { filter:grayscale(1) invert(1) contrast(1.05) brightness(.9); }
+  #map.dir.night .leaflet-tile-pane, #map.dir.night.big .leaflet-tile-pane { filter:none; }
+  #map.dir.night canvas.maplibregl-canvas { filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.95) saturate(.9); }
+  #start > * { transition:opacity .25s ease; }
+  #start.go > * { opacity:0; pointer-events:none; }                 /* after Start: calm navy while iOS asks for the compass */
+  #start.out { opacity:0; transition:opacity .8s ease; pointer-events:none; }
+  #settings { position:fixed; inset:0; bottom:-80px; z-index:2100; background:var(--grad); overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 18px 120px; color:#fff; }
   #settings[hidden] { display:none; }
   #settings h2 { margin:6px 0 14px; font-size:28px; }
   #settings h3 { margin:22px 0 6px; font-size:13px; letter-spacing:.08em; opacity:.65; font-weight:800; }
@@ -181,6 +201,10 @@
   #addSheet p { margin:0 0 12px; font-size:13px; opacity:.65; }
   #addSheet button { display:block; width:100%; font:inherit; font-size:19px; font-weight:700; padding:15px; margin-top:8px; border-radius:12px; border:0; background:#0d1b2e; color:#fff; }
   #addSheet button.x { background:#e5e8ee; color:#0d1b2e; }
+  #settings .avs { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px; }
+  #settings .avs button { background:rgba(255,255,255,.08); border:2px solid transparent; border-radius:12px; padding:8px 2px 6px; color:#fff; font:inherit; font-size:12px; font-weight:600; }
+  #settings .avs button.on { border-color:#fff; background:rgba(255,255,255,.18); }
+  #settings .avs svg { width:44px; height:44px; display:block; margin:0 auto 3px; }
   .bump { width:24px; height:15px; border-radius:11px 11px 3px 3px; background:#ffb000; border:2px solid #1a1a1a; box-sizing:border-box; position:relative; }
   .bump::after { content:''; position:absolute; left:3px; right:3px; bottom:1px; height:5px; border-radius:6px 6px 0 0; background:#1a1a1a; }
   #nextRoad.exit-ok { background:#1b8a3a; color:#fff; border-color:#fff; }
@@ -209,6 +233,8 @@
     <div id="camalert" role="status"><b id="camtype"></b><span id="camdist"></span></div>
     <div id="meta"><span id="speed">0 km/h</span><span id="suburb"></span><button id="voice" aria-pressed="false" title="A buzzer when a fixed traffic camera is ahead. Plays over your music without pausing it.">Camera Alert Off</button></div>
     <div id="credit">© OpenStreetMap contributors</div>
+    <div id="limit"></div>
+    <button id="gear2" aria-label="Settings">&#9881;&#xFE0E;</button>
   </div>
   <div id="main">
     <div id="sign">
@@ -230,6 +256,7 @@
   <p>Needs location and motion access to show your heading, map and street.</p>
   <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="go">Start</button>
+  <button id="bkDue" hidden>Monthly backup due · tap to save</button>
   <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
 </div>
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
@@ -238,6 +265,8 @@
   <h3>MAP LOOK</h3>
   <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
   <div class="row" style="border:0"><small>Street directory needs internet, loads a map library and tiles from OpenFreeMap, and falls back to Standard if it can't load.</small></div>
+  <h3>YOUR AVATAR</h3>
+  <div class="avs" id="avs"></div>
   <h3>ON THE MAP</h3>
   <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
   <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
@@ -247,6 +276,15 @@
   <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
   <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
   <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
+  <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
+  <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date. Needs the data rebuild</small></span><input type="checkbox" data-k="limit"></label>
+  <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
+  <h3>BACKUP</h3>
+  <div class="row" style="border:0;display:block"><small id="bkInfo"></small>
+    <div class="bk"><button id="bkNow">Back up saved items</button><button id="bkRestore">Restore</button></div>
+    <small>Your own cameras, lights and bumps live only on this phone. A backup saves them to Files. The app reminds you monthly.</small>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+  <p style="font-size:12px;opacity:.6;margin:22px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="setDone">Done</button>
 </div>
 
@@ -266,19 +304,40 @@
   // Map
   var map = null, zoom = 17, headingUp = false, lastT = '';
   // Green means GPS, base tiles, coloured roads and intersection data are all ready.
+  // ---- Avatars for your position (all drawn pointing up; they turn with your heading) ----
+  var ME = {
+    arrow:  ['Arrow',  '<path d="M23 3 L40 41 L23 32 L6 41 Z" fill="#1a73e8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>'],
+    dot:    ['Dot',    '<path d="M23 2 L32 14 L14 14 Z" fill="#1a73e8" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="23" cy="27" r="11" fill="#1a73e8" stroke="#fff" stroke-width="3.5"/>'],
+    car:    ['Car',    '<rect x="8" y="10" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="10" width="5" height="9" rx="2" fill="#222"/><rect x="8" y="29" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="29" width="5" height="9" rx="2" fill="#222"/><rect x="12" y="4" width="22" height="38" rx="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/><rect x="16" y="13" width="14" height="7" rx="2" fill="#cfe8ff"/><rect x="16" y="29" width="14" height="6" rx="2" fill="#cfe8ff"/>'],
+    ute:    ['Ute',    '<rect x="8" y="9" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="9" width="5" height="9" rx="2" fill="#222"/><rect x="8" y="30" width="5" height="9" rx="2" fill="#222"/><rect x="33" y="30" width="5" height="9" rx="2" fill="#222"/><rect x="12" y="3" width="22" height="40" rx="6" fill="#2f9e44" stroke="#fff" stroke-width="3"/><rect x="16" y="9" width="14" height="6" rx="2" fill="#cfe8ff"/><rect x="16" y="18" width="14" height="5" rx="1.5" fill="#1d6b2d"/><rect x="16" y="26" width="14" height="14" rx="1.5" fill="#1d6b2d"/>'],
+    truck:  ['Truck',  '<rect x="9" y="6" width="5" height="8" rx="2" fill="#222"/><rect x="32" y="6" width="5" height="8" rx="2" fill="#222"/><rect x="9" y="30" width="5" height="12" rx="2" fill="#222"/><rect x="32" y="30" width="5" height="12" rx="2" fill="#222"/><rect x="13" y="2" width="20" height="14" rx="5" fill="#e63946" stroke="#fff" stroke-width="2.5"/><rect x="16" y="6" width="14" height="5" rx="1.5" fill="#cfe8ff"/><rect x="12" y="18" width="22" height="26" rx="3" fill="#f1f3f5" stroke="#9aa5b1" stroke-width="2.5"/>'],
+    bike:   ['Bike',   '<rect x="21.5" y="3" width="3" height="40" rx="1.5" fill="#222"/><rect x="11" y="10" width="24" height="3.5" rx="1.7" fill="#222"/><ellipse cx="23" cy="22" rx="6" ry="10" fill="#e63946" stroke="#fff" stroke-width="2.5"/><circle cx="23" cy="28" r="5" fill="#1a73e8" stroke="#fff" stroke-width="2"/>'],
+    rocket: ['Rocket', '<path d="M17 28 L8 41 L17 37 Z" fill="#e63946" stroke="#fff" stroke-width="1.5"/><path d="M29 28 L38 41 L29 37 Z" fill="#e63946" stroke="#fff" stroke-width="1.5"/><path d="M19 38 L23 46 L27 38 Z" fill="#ffb000"/><path d="M23 1 C32 9 31 26 29 38 L17 38 C15 26 14 9 23 1 Z" fill="#f1f3f5" stroke="#1a73e8" stroke-width="2.5"/><circle cx="23" cy="17" r="4" fill="#7be0ff" stroke="#1a73e8" stroke-width="1.5"/>'],
+    duck:   ['Duck',   '<ellipse cx="23" cy="29" rx="13" ry="14" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/><path d="M10 28 Q5 34 12 40 Z" fill="#f2bd1d"/><path d="M36 28 Q41 34 34 40 Z" fill="#f2bd1d"/><circle cx="23" cy="13" r="8.5" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/><path d="M18.5 5.5 L23 0.5 L27.5 5.5 Q23 8 18.5 5.5 Z" fill="#ff8a1f"/><circle cx="19.5" cy="13" r="1.6" fill="#222"/><circle cx="26.5" cy="13" r="1.6" fill="#222"/>'],
+    ufo:    ['UFO',    '<path d="M23 2 L28 11 L18 11 Z" fill="#ffb000"/><ellipse cx="23" cy="26" rx="19" ry="13" fill="#9aa5b1" stroke="#fff" stroke-width="3"/><circle cx="23" cy="24" r="7.5" fill="#7be0ff" stroke="#fff" stroke-width="2"/><circle cx="10" cy="28" r="2" fill="#ffb000"/><circle cx="36" cy="28" r="2" fill="#ffb000"/><circle cx="23" cy="36" r="2" fill="#ffb000"/>'],
+    trolley:['Trolley','<rect x="11" y="9" width="24" height="29" rx="3" fill="#dfe4ea" stroke="#fff" stroke-width="2.5"/><path d="M15 12 V35 M23 12 V35 M31 12 V35 M13 18 H33 M13 25 H33 M13 32 H33" stroke="#7b8490" stroke-width="1.5"/><rect x="8" y="39" width="30" height="3.5" rx="1.7" fill="#e63946"/><circle cx="11" cy="6" r="3" fill="#222"/><circle cx="35" cy="6" r="3" fill="#222"/><circle cx="11" cy="37" r="3" fill="#222"/><circle cx="35" cy="37" r="3" fill="#222"/>'],
+    tractor:['Tractor','<rect x="5" y="23" width="9" height="19" rx="3.5" fill="#222"/><rect x="32" y="23" width="9" height="19" rx="3.5" fill="#222"/><rect x="11" y="5" width="5" height="9" rx="2" fill="#222"/><rect x="30" y="5" width="5" height="9" rx="2" fill="#222"/><rect x="15" y="3" width="16" height="40" rx="5" fill="#2f9e44" stroke="#fff" stroke-width="3"/><rect x="17" y="24" width="12" height="13" rx="2" fill="#cfe8ff"/><circle cx="23" cy="12" r="2.5" fill="#222"/>']
+  };
+  function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
+  function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true }, S = {}, sv = {};
+  var DEF = { me:'arrow', style:'std', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
   var S0 = JSON.stringify(S);
   function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
-  var dirOn = false;
+  var dirOn = false, styleNote = '', started = false, styleAtLoad = S.style;
   var gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
   function updateGpsStatus(error) {
     var el = $('gpsStatus');
     if (!el) return;
     var ready = gpsFix && baseTilesReady && roadDataReady && junctionDataReady;
-    el.className = ready ? 'ready' : error ? 'error' : gpsFix ? 'loading' : 'waiting';
+    var weak = gpsFix && lastGpsAccuracy > 50, warn = !!styleNote;
+    el.className = error ? 'error' : (ready && !weak && !warn) ? 'ready' : warn ? 'warn' : weak ? 'weak' : gpsFix ? 'loading' : 'waiting';
+    // green = all good · grey = waiting for GPS · amber = loading or weak GPS · orange = map look fell back · red = GPS or data problem
+    el.title = el.className === 'ready' ? 'GREEN: all good' : el.className === 'error' ? 'RED: GPS blocked or no signal, or map data unavailable' : el.className === 'warn' ? 'ORANGE: ' + styleNote : el.className === 'weak' ? 'AMBER: weak GPS (' + Math.round(lastGpsAccuracy) + ' m accuracy)' : el.className === 'loading' ? 'AMBER: loading map data' : 'GREY: waiting for GPS';
+    el.setAttribute('aria-label', el.title);
+    return;
     el.title = ready ? 'GPS active · all map layers loaded' : error ? 'GPS or map data unavailable · last successful road layer retained where possible' : gpsFix ? 'GPS active · loading road and intersection data' : 'Waiting for GPS fix';
     el.setAttribute('aria-label', el.title);
   }
@@ -338,7 +397,8 @@
       if (done) return; done = true;
       try { if (gl) map.removeLayer(gl); } catch (e) {}
       dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map);
-      setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : ''));
+      styleNote = 'street directory map failed, using Standard' + (why ? ' (' + why + ')' : '');
+      setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : '')); updateGpsStatus();
     }
     var timer = setTimeout(function () { fallback('timed out at ' + stage + (lastErr ? ': ' + lastErr : '')); }, 20000);
     var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'; document.head.appendChild(css);
@@ -433,7 +493,7 @@
     });
   }
   var retryAt = 0, retryDelay = 8000;
-  function setRoadStatus(t) { $('credit').textContent = '© OpenStreetMap contributors' + (dirOn ? ' · OpenFreeMap © OpenMapTiles' : '') + (t ? ' · ' + t : ''); }
+  function setRoadStatus(t) { $('credit').setAttribute('data-note', t || ''); }
   // Roads that appear in the map data but don't exist yet (e.g. under construction).
   // They are not drawn, not used for intersections, and if the street lookup returns one
   // it is shown as the real road instead. Add lower-case name prefixes to hide more.
@@ -557,7 +617,7 @@
         var ok = true;
         if (hd != null) { var a = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)); ok = a <= 35 || a >= 145; }
         var f = found[w.name];
-        if (!f || d < f.d) found[w.name] = { name:w.name, d:d, ok:ok };
+        if (!f || d < f.d) found[w.name] = { name:w.name, d:d, ok:ok, sp:w.sp || 0 };
       }
     }
     return Object.keys(found).map(function (n) { return found[n]; }).sort(function (x, y) { return x.d - y.d; });
@@ -681,7 +741,7 @@
     Promise.all(keys.map(loadCell)).then(function (cells) {
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var els = [], bs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
+      var els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
@@ -695,7 +755,7 @@
           if (seen[id]) return; seen[id] = 1;
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
-          els.push({ tags:{ highway:NAMES[w[0]], name:w[1] }, geometry:g });
+          els.push({ tags:{ highway:NAMES[w[0]], name:w[1], sp:w[3] || 0 }, geometry:g });
           if (w[1]) rk[w[1]] = Math.max(rk[w[1]] || 0, w[0] + 1);
         });
         (c.s || []).forEach(function (w) {   // snap-only side streets: used to name the road you're on, never drawn
@@ -708,7 +768,7 @@
           if (seen[id]) return; seen[id] = 1;
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
-          minor.push({ name:w[0], g:g, tert:w[2] === 1 });
+          minor.push({ name:w[0], g:g, tert:w[2] === 1, sp:w[3] || 0 });
         });
         (c.p || []).forEach(function (p) { pl.push(p); });   // suburb / town names (offline)
         c.j.forEach(function (j) {
@@ -718,7 +778,8 @@
         });
         (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 1500) cl.push({ lat:t[0], lon:t[1], k:'L' }); });
         (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 1500) cl.push({ lat:r[0], lon:r[1], k:'R' }); });
-        if (zoom >= 16) (c.b || []).forEach(function (b) { if (dist(lat, lon, b[0], b[1]) < 1000) bs.push(b); });
+        if (zoom >= 14) (c.l || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1000) lvs.push(q); });
+        if (zoom >= 14) (c.b || []).forEach(function (b) { if (dist(lat, lon, b[0], b[1]) < 1000) bs.push(b); });
         if (zoom >= 16) c.g.forEach(function (g) { if (dist(lat, lon, g[0], g[1]) < 1000) gs.push(g); });
         if (zoom >= 15) (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < Math.max(1000, R)) ts.push(t); });
         (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < Math.max(1500, R)) cs.push({ lat:m[0], lon:m[1], kind:'C', label:m[3] || '' }); });
@@ -727,14 +788,14 @@
       if (!drawMajor(els)) roadLayer.clearLayers();
       snapWays = els.filter(function (w) { return !(w.tags.name && hidden(w.tags.name)) && w.geometry.length > 1; }).map(function (w) {
         var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
-        return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry,
+        return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry, sp:w.tags.sp || 0,
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
       });
       minor.forEach(function (w) {
         if (hidden(w.name) || isRouteCode(w.name)) return;
         var la = w.g.map(function (p) { return p.lat; }), lo = w.g.map(function (p) { return p.lon; });
-        snapWays.push({ name:w.name, g:w.g, minor:true, tert:w.tert, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
+        snapWays.push({ name:w.name, g:w.g, minor:true, tert:w.tert, sp:w.sp, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
       ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
@@ -773,6 +834,8 @@
       if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       bumpLayer.clearLayers();
       if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
+      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 28 28" width="26" height="26"><rect x="2" y="2" width="24" height="24" rx="5" fill="#fff" stroke="#d62828" stroke-width="3"/><path d="M8 8 L20 20 M20 8 L8 20" stroke="#111" stroke-width="3.6" stroke-linecap="round"/></svg>', iconSize:[26, 26], iconAnchor:[13, 13] });
+      lvs.forEach(function (q) { L.marker([q[0], q[1]], { icon:lcIcon, interactive:false, keyboard:false }).addTo(bumpLayer); });   // railway crossings: always shown
       mineLayer.clearLayers();
       var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
       mp.forEach(function (q) {
@@ -1123,8 +1186,17 @@
       else if (st < 2 && bestD < 300) { camSaid[id] = 2; chime(1); }  // second warning at 300 m
     }
   }
+  var manualZoomAt = 0, azTarget = 0, azSince = 0;
+  // Auto zoom: closer when slow, wider when fast. Waits for a steady speed, and backs off for 20 s after you pinch.
+  function autoZoom(kmh) {
+    if (!S.autoZoom || !following || Date.now() - manualZoomAt < 20000) { azTarget = 0; return; }
+    var t = kmh < 8 ? 18 : kmh < 35 ? 17 : kmh < 60 ? 16 : kmh < 85 ? 15 : 14;
+    if (t === zoom) { azTarget = 0; return; }
+    if (t !== azTarget) { azTarget = t; azSince = Date.now(); return; }
+    if (Date.now() - azSince > 4000) { azTarget = 0; setZoom(t); }
+  }
   function setZoom(z) {
-    zoom = Math.max(12, Math.min(20, z));
+    zoom = Math.max(7, Math.min(20, z));
     if (map) map.setView(map.getCenter(), zoom, { animate:false });
     if (fix) { localLast = null; if (localBusy) reloadWanted = true; else maybeFetchGaps(fix.lat, fix.lon); }
     if (!following) startPanTimer();
@@ -1189,8 +1261,8 @@
     wrap.addEventListener('touchmove', function (e) {
       if (e.touches.length !== 2 || !d0) return;
       e.preventDefault();
-      var z = Math.max(12, Math.min(20, Math.round(z0 + Math.log(dd(e.touches) / d0) / Math.log(1.6))));
-      if (z !== zoom) setZoom(z);
+      var z = Math.max(7, Math.min(20, Math.round(z0 + Math.log(dd(e.touches) / d0) / Math.log(1.6))));
+      if (z !== zoom) { manualZoomAt = Date.now(); setZoom(z); }
     }, { passive:false });
     wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) d0 = 0; }, { passive:true });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
@@ -1234,10 +1306,25 @@
     }
     if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
   }
+  // Tap the status dot to see what it means (hides again after a few seconds)
+  var creditTimer = null;
+  $('gpsStatus').addEventListener('click', function () {
+    var c = $('credit'); updateGpsStatus();
+    c.textContent = $('gpsStatus').title + ' · ' + c.getAttribute('data-note');
+    c.classList.add('show'); clearTimeout(creditTimer); creditTimer = setTimeout(function () { c.classList.remove('show'); }, 7000);
+  });
   // Settings screen (opened from the gear on the start screen)
   (function () {
     var box = $('settings');
+    var av = $('avs');
+    Object.keys(ME).forEach(function (k) {
+      var b = document.createElement('button'); b.setAttribute('data-me', k);
+      b.innerHTML = '<svg viewBox="0 0 46 46">' + ME[k][1] + '</svg>' + ME[k][0];
+      b.addEventListener('click', function () { S.me = k; saveS(); paint(); });
+      av.appendChild(b);
+    });
     function paint() {
+      Array.prototype.forEach.call(av.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-me') === S.me); });
       Array.prototype.forEach.call(box.querySelectorAll('input[data-k]'), function (i) { i.checked = !!S[i.getAttribute('data-k')]; });
       Array.prototype.forEach.call(box.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-style') === S.style); });
     }
@@ -1248,20 +1335,113 @@
       b.addEventListener('click', function () { S.style = b.getAttribute('data-style'); saveS(); paint(); });
     });
     $('gear').addEventListener('click', function () { paint(); box.hidden = false; });
+    $('gear2').addEventListener('click', function () { paint(); box.hidden = false; });
     $('setDone').addEventListener('click', function () {
       box.hidden = true;
-      if (JSON.stringify(S) !== S0) location.reload();   // apply the new settings from a clean start
+      if (JSON.stringify(S) === S0) return;
+      if (!started) { location.reload(); return; }   // before Start: apply from a clean start
+      S0 = JSON.stringify(S);                         // after Start: apply straight away
+      if (meMarker) { meMarker.setIcon(meIcon()); lastT = ''; }
+      $('voice').style.display = S.cams ? '' : 'none';
+      if (!S.suburb) $('suburb').style.display = 'none'; else if (fix && placeList.length) updateSuburb(fix.lat, fix.lon);
+      if (!S.nextRoad) clearAhead();
+      updateLimit(0); applyNight();
+      localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
+      if (S.style !== styleAtLoad) { alert('The new map look applies the next time you open the app.'); styleAtLoad = S.style; }
     });
     if (!S.suburb) $('suburb').style.display = 'none';
     if (!S.cams) $('voice').style.display = 'none';
   })();
+  // ---- Speed limit sign (from the road data; hidden when unknown) ----
+  var limVal = 0, limAt = 0;
+  function updateLimit(kmh) {
+    var el = $('limit');
+    if (!S.limit) { el.style.display = 'none'; return; }
+    var sp = 0;
+    if (fix && lastRoad && snapWays.length) {
+      var rn = roadsNear(fix.lat, fix.lon, fix.v >= 2 ? fix.h : null, 22), cur = rkey(lastRoad);
+      for (var i = 0; i < rn.length; i++) if (rn[i].ok && rn[i].sp && rkey(rn[i].name) === cur) { sp = rn[i].sp; break; }
+    }
+    if (sp) { limVal = sp; limAt = Date.now(); }
+    else if (Date.now() - limAt > 8000) limVal = 0;   // keep the last limit through junctions
+    if (!limVal) { el.style.display = 'none'; return; }
+    el.textContent = limVal; el.style.display = 'block';
+    el.classList.toggle('over', kmh >= limVal + 3);
+  }
+  // ---- Night map: dark between sunset and sunrise at your location ----
+  function sunLow(lat, lon) {
+    var d = new Date(), r = Math.PI / 180, n = Math.floor((d - new Date(d.getUTCFullYear(), 0, 0)) / 864e5);
+    var g = 2 * Math.PI / 365 * (n - 1 + (d.getUTCHours() - 12) / 24);
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var ha = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + 4 * lon) / 4 - 180) * r;
+    var el = Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha)) / r;
+    return el < -2;   // a little after sunset, a little before sunrise
+  }
+  function applyNight() { $('map').classList.toggle('night', !!S.night && sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145)); }
+  applyNight(); setInterval(applyNight, 60000);
+  // ---- Backup of your own cameras / lights / bumps (iOS won't let a web app save files silently, so it reminds you monthly) ----
+  (function () {
+    var KEYS = ['myCams', 'myPts', 'hiddenCams'];
+    function arr(k) { try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; } }
+    function items() { var n = 0; KEYS.forEach(function (k) { n += arr(k).length; }); return n; }
+    function last() { return +localStorage.getItem('lastBackup') || 0; }
+    function info() {
+      var n = items(), l = last();
+      $('bkInfo').textContent = n + ' saved item' + (n === 1 ? '' : 's') + ' · ' + (l ? 'last backup ' + new Date(l).toLocaleDateString() : 'never backed up');
+      $('bkDue').hidden = !(n > 0 && Date.now() - l > 30 * 864e5);
+    }
+    function backup() {
+      var o = { app:'heading', v:1, date:new Date().toISOString() }, txt, name = 'Heading backup ' + new Date().toISOString().slice(0, 10) + '.json', f = null;
+      KEYS.forEach(function (k) { o[k] = arr(k); });
+      try { o.hdgSet = JSON.parse(localStorage.getItem('hdgSet') || '{}'); } catch (e) { o.hdgSet = {}; }
+      txt = JSON.stringify(o);
+      function mark() { try { localStorage.setItem('lastBackup', String(Date.now())); } catch (e) {} info(); }
+      try { f = new File([txt], name, { type:'application/json' }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files:[f] })) navigator.share({ files:[f] }).then(mark).catch(function () {});
+      else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type:'application/json' })); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function () { document.body.removeChild(a); }, 500); mark();
+      }
+    }
+    $('bkNow').addEventListener('click', backup);
+    $('bkDue').addEventListener('click', backup);
+    $('bkRestore').addEventListener('click', function () { $('bkFile').click(); });
+    $('bkFile').addEventListener('change', function () {
+      var fl = this.files && this.files[0]; if (!fl) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var o; try { o = JSON.parse(rd.result); } catch (e) { o = null; }
+        if (!o || o.app !== 'heading') { alert('That is not a Heading backup file.'); return; }
+        if (!confirm('Replace the saved cameras, lights, bumps and settings on this phone with this backup?')) return;
+        try {
+          KEYS.forEach(function (k) { if (Array.isArray(o[k])) localStorage.setItem(k, JSON.stringify(o[k])); });
+          if (o.hdgSet && typeof o.hdgSet === 'object') localStorage.setItem('hdgSet', JSON.stringify(o.hdgSet));
+        } catch (e) {}
+        location.reload();
+      };
+      rd.readAsText(fl); this.value = '';
+    });
+    $('gear').addEventListener('click', info); $('gear2').addEventListener('click', info);
+    info();
+  })();
   $('go').addEventListener('click', function () {
-    $('start').style.display = 'none';
+    started = true;
+    var st = $('start'), faded = false;
+    st.classList.add('go');                                           // keep the navy screen up behind the permission box
+    function reveal() {                                               // then fade smoothly into the map
+      if (faded) return; faded = true;
+      setTimeout(function () {
+        st.classList.add('out');
+        setTimeout(function () { st.style.display = 'none'; }, 900);
+      }, 150);
+    }
     initChime();
     if (typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function') {
-      DeviceOrientationEvent.requestPermission().catch(function () {}).then(startSensors);
-    } else startSensors();
+      DeviceOrientationEvent.requestPermission().catch(function () {}).then(function () { startSensors(); reveal(); });
+      setTimeout(reveal, 20000);                                      // safety: never leave the navy screen stuck
+    } else { startSensors(); reveal(); }
   });
 
   function dist(la1, lo1, la2, lo2) {
@@ -1275,8 +1455,10 @@
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     lastGpsAccuracy = c.accuracy == null ? 999 : c.accuracy;
+    updateGpsStatus();
     $('speed').textContent = Math.round(kmh) + ' km/h';
     moving = c.speed != null && c.speed >= 1.2;
+    autoZoom(kmh);
     var travelHeading = null;
     if (moving && c.heading != null && !isNaN(c.heading)) {
       gpsFresh = Date.now();
@@ -1297,6 +1479,7 @@
     if (S.suburb && placeList.length) updateSuburb(fix.lat, fix.lon);
     if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
     if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
+    updateLimit(kmh); applyNight();
     if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
     if (map) maybeFetchGaps(c.latitude, c.longitude);
     var now = Date.now();
@@ -1475,8 +1658,7 @@
     if (map) {
       if (!meMarker) {
         meMarker = L.marker([disp.lat, disp.lon], { interactive:false, keyboard:false, zIndexOffset:1000,
-          icon:L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23],
-            html:'<div id="meArrow"><svg viewBox="0 0 46 46"><path d="M23 3 L40 41 L23 32 L6 41 Z" fill="#1a73e8" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></svg></div>' }) }).addTo(map);
+          icon:meIcon() }).addTo(map);
         lastT = '';
       }
       meMarker.setLatLng([disp.lat, disp.lon]);

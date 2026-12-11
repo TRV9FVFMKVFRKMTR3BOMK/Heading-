@@ -14,6 +14,10 @@ ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
 COLOUR = {'secondary': 0, 'primary': 1, 'trunk': 2, 'motorway': 3}
 PER_DEG = 10
 
+def speed_of(t):
+    v = (t.get('maxspeed') or '').strip()
+    return int(v) if v.isdigit() and 5 <= int(v) <= 130 else 0   # plain km/h numbers only; 0 = unknown
+
 def hav(la1, lo1, la2, lo2):
     r = math.pi / 180
     a = math.sin((la2 - la1) * r / 2) ** 2 + math.cos(la1 * r) * math.cos(la2 * r) * math.sin((lo2 - lo1) * r / 2) ** 2
@@ -83,7 +87,7 @@ class PassB(osmium.SimpleHandler):
             flat = []
             for _, la, lo in pts:
                 flat.append(round(la, 5)); flat.append(round(lo, 5))
-            self.lines.append((COLOUR[hw], name or '', flat))
+            self.lines.append((COLOUR[hw], name or '', flat, speed_of(t)))
         elif name and hw in ('tertiary', 'unclassified', 'residential'):
             # Snap-only lines (not drawn): lets the current-road sign switch instantly on any named street.
             keep = [pts[0]]
@@ -95,7 +99,7 @@ class PassB(osmium.SimpleHandler):
                 fl = []
                 for _, la, lo in keep:
                     fl.append(round(la, 5)); fl.append(round(lo, 5))
-                self.minor.append((name, fl, 1 if hw == 'tertiary' else 0))
+                self.minor.append((name, fl, 1 if hw == 'tertiary' else 0, speed_of(t)))
         if name:
             for ref, la, lo in pts:
                 if ref in self.majornodes:
@@ -138,9 +142,9 @@ print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
 
 cells = {}
 def bucket(k):
-    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'r': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
+    return cells.setdefault(k, {'m': [], 's': [], 'p': [], 'b': [], 'l': [], 'r': [], 'j': [], 'g': [], 't': [], 'c': [], 'x': []})
 
-for cls, name, flat in B.lines:
+for cls, name, flat, sp in B.lines:
     seen = set()
     for i in range(0, len(flat), 2):
         seen.add(cell(flat[i], flat[i + 1]))
@@ -151,7 +155,7 @@ for cls, name, flat in B.lines:
                 f = s_ / n
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
-        bucket(k)['m'].append([cls, name, flat])
+        bucket(k)['m'].append([cls, name, flat, sp] if sp else [cls, name, flat])
 
 # ---- Roundabout centres (a roundabout drawn as two halves is merged into one) ----
 rb_done = []
@@ -162,7 +166,7 @@ for la, lo in B.rbs:
     bucket(cell(la, lo))['r'].append([round(la, 5), round(lo, 5)])
 print('roundabouts', len(rb_done), flush=True)
 
-for name, flat, tert in B.minor:
+for name, flat, tert, sp in B.minor:
     seen = set()
     for i in range(0, len(flat), 2):
         seen.add(cell(flat[i], flat[i + 1]))
@@ -173,7 +177,7 @@ for name, flat, tert in B.minor:
                 f = s_ / n
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
-        bucket(k)['s'].append([name, flat, 1] if tert else [name, flat])
+        bucket(k)['s'].append([name, flat, 1 if tert else 0, sp] if sp else ([name, flat, 1] if tert else [name, flat]))
 
 # ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
 class Places(osmium.SimpleHandler):
@@ -198,10 +202,13 @@ class Bumps(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.pts = []
+        self.lcs = []
     def node(self, n):
         v = n.tags.get('traffic_calming')
         if v in ('bump', 'hump', 'table', 'cushion') and n.location.valid():
             self.pts.append((n.location.lat, n.location.lon, v))
+        if n.tags.get('railway') == 'level_crossing' and n.location.valid():
+            self.lcs.append((n.location.lat, n.location.lon))
 nbump = 0
 if BUMPS and os.path.exists(BUMPS):
     BP = Bumps(); BP.apply_file(BUMPS)
@@ -209,6 +216,16 @@ if BUMPS and os.path.exists(BUMPS):
         bucket(cell(la, lo))['b'].append([round(la, 5), round(lo, 5), v])
         nbump += 1
 print('speed bumps', nbump, flush=True)
+nlc = 0
+if BUMPS and os.path.exists(BUMPS):
+    done_lc = []
+    for la, lo in BP.lcs:
+        if any(abs(la - a) < 0.0004 and abs(lo - o) < 0.0005 and hav(la, lo, a, o) < 25 for a, o in done_lc):
+            continue   # two crossing points of one dual carriageway become one symbol
+        done_lc.append((la, lo))
+        bucket(cell(la, lo))['l'].append([round(la, 5), round(lo, 5)])
+        nlc += 1
+print('level crossings', nlc, flush=True)
 
 njunc = 0
 JIDX = {}   # (road a, road b) normalised -> junction positions
