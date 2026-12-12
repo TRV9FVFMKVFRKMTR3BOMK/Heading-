@@ -9,14 +9,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v76</title>
+<title>Heading · v79</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
-  :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; }
+  :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
   * { box-sizing:border-box; margin:0; }
   html,body { height:100%; background:var(--bg); color:var(--ink);
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
-  html { background:#0d1b2e; }
+  html { background:var(--bg); }
   body { background:transparent; display:flex; flex-direction:column;
     padding:env(safe-area-inset-top,0px) 0 4px; }
   #compass { width:100%; height:46px; display:block; flex:none; }
@@ -50,7 +50,7 @@
   #camalert span { display:block; font:900 40px "Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
-    border-radius:10px; border:3px solid #333; background:#f2f2f2; }
+    border-radius:10px; border:3px solid var(--frame); background:#f2f2f2; }
   #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
   #meArrow { width:46px; height:46px; transform-origin:50% 50%; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
   #meArrow svg { width:100%; height:100%; display:block; }
@@ -74,7 +74,7 @@
   #ahead { display:none; }
   #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
   #mapwrap, #mapwrap * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
-  #sign { position:relative; width:100%; background:var(--sign); border:3px solid var(--ink); border-radius:10px;
+  #sign { position:relative; width:100%; background:var(--sign); color:var(--signink); border:3px solid var(--edge); border-radius:10px;
     padding:8px 10px; text-align:center; }
   @keyframes signpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; }
     25%,75% { box-shadow:0 0 0 7px #ffd400; border-color:#ffd400; } 50% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; } }
@@ -89,13 +89,13 @@
   #mapwrap #arBtn { position:absolute; left:8px; top:102px; width:40px; height:40px; border-radius:50%; border:0; padding:0; z-index:5; background:rgba(8,17,31,.72); color:#fff; font:inherit; font-size:14px; font-weight:800; display:none; }
   #radar { position:absolute; left:8px; top:150px; width:112px; height:112px; z-index:4; border-radius:50%; pointer-events:none; display:none; }
   body.dash #radar { display:none !important; }
-  #spider { position:absolute; right:8px; top:64px; width:270px; height:156px; z-index:4; background:rgba(8,17,31,.86); border-radius:14px; color:#fff; display:none; pointer-events:none; }
-  #spider svg { position:absolute; left:0; top:0; width:270px; height:156px; }
-  #spider .lb { position:absolute; font-size:12px; font-weight:800; white-space:nowrap; max-width:116px; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+  #spider { position:absolute; right:8px; top:64px; width:270px; height:156px; z-index:4; background:none; color:#fff; display:none; pointer-events:none; transform:scale(.82); transform-origin:top right; }
+  #spider svg { overflow:visible; filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); position:absolute; left:0; top:0; width:270px; height:156px; }
+  #spider .lb { position:absolute; font-size:12px; font-weight:800; text-shadow:0 0 3px #0b1626,0 0 3px #0b1626,0 1px 2px #0b1626,0 -1px 2px #0b1626,1px 0 2px #0b1626,-1px 0 2px #0b1626; white-space:nowrap; max-width:116px; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
   #spider .lb i { font-style:normal; display:inline-block; min-width:15px; text-align:center; background:#fff; color:#0d1b2e; border-radius:8px; margin-right:4px; padding:0 3px; }
   #spider .lb.you { color:#ffd23f; } #spider .lb.you i { background:#ffd23f; }
   #spider .lb.fwd { color:#7be0ff; } #spider .lb.fwd i { background:#7be0ff; }
-  body.dash #spider { top:56px; transform:scale(.8); transform-origin:top right; }
+  body.dash #spider { top:56px; transform:scale(.7); }
   #ar { position:fixed; inset:0; z-index:1500; background:#000; }
   #ar[hidden] { display:none; }
   #arVid { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
@@ -157,13 +157,13 @@
   #mapwrap #meta { position:absolute; left:8px; right:8px; bottom:26px; z-index:4; padding:0; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; pointer-events:none; }
   #mapwrap #meta > * { pointer-events:auto; }
   #mapwrap #speed { justify-self:start; } #mapwrap #voice { justify-self:center; } #mapwrap #gpsStatus { justify-self:end; }
-  #mapwrap #speed { background:rgba(8,17,31,.82); color:#fff; font-size:24px; font-weight:800; padding:3px 10px; border-radius:10px; }
-  #mapwrap #voice { font-size:12px; font-weight:700; padding:0 9px; height:30px; background:rgba(8,17,31,.82); border-color:rgba(255,255,255,.7); }
+  #mapwrap #speed { background:var(--pill); color:#fff; font-size:24px; font-weight:800; padding:3px 10px; border-radius:10px; }
+  #mapwrap #voice { font-size:12px; font-weight:700; padding:0 9px; height:30px; background:var(--pill); border-color:rgba(255,255,255,.7); }
   #mapwrap #voice[aria-pressed=true] { background:#fff; color:#0d1b2e; }
-  #mapwrap #gpsStatus { min-width:0; gap:5px; background:rgba(8,17,31,.82); border-radius:10px; padding:5px 9px; font-size:12px; }
+  #mapwrap #gpsStatus { min-width:0; gap:5px; background:var(--pill); border-radius:10px; padding:5px 9px; font-size:12px; }
   /* GPS status: just a small dot in the map's top-left corner */
   #mapwrap #meta { grid-template-columns:auto 1fr auto; column-gap:8px; }
-  #suburb { display:none; justify-self:center; min-width:0; max-width:100%; font-size:15px; font-weight:800; color:#fff; background:rgba(8,17,31,.82); padding:5px 10px; border-radius:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  #suburb { display:none; justify-self:center; min-width:0; max-width:100%; font-size:15px; font-weight:800; color:#fff; background:var(--pill); padding:5px 10px; border-radius:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
   #mapwrap #voice { justify-self:end; }
   #mapwrap #gpsStatus { position:absolute; left:10px; top:10px; z-index:6; min-width:0; gap:0; background:none; padding:0; pointer-events:none; }
   #mapwrap #gpsStatus > span:first-child { display:none; }
@@ -284,6 +284,46 @@
   .cam { background:#1a1a1a; font-size:0; }
   .cam svg { width:20px; height:20px; display:block; }
   #camalert { background:#d62839; color:#fff; border-color:#fff; }
+  /* ---- Skins (Settings > SKIN). Camera alert colours never change. ---- */
+  body[data-skin="lcd"]     { --bg:#010d05; --grad:linear-gradient(165deg,#052512 0%,#010d05 60%,#000 100%); --ink:#8dff9f; --dim:#3fbf5c; --sign:#06321a; --signink:#8dff9f; --edge:#8dff9f; --pill:rgba(1,16,7,.88); --pillink:#8dff9f; --frame:#1f7a37; --font:ui-monospace,"SF Mono",Menlo,monospace; --fx:invert(1) grayscale(1) contrast(1.35) brightness(.95) sepia(1) hue-rotate(70deg) saturate(3.5); --mapbg:#000; }
+  body[data-skin="amber"]   { --bg:#120a00; --grad:linear-gradient(165deg,#2a1700 0%,#120a00 60%,#080400 100%); --ink:#ffb83d; --dim:#b9791a; --sign:#3a2200; --signink:#ffc766; --edge:#ffb83d; --pill:rgba(18,10,0,.88); --pillink:#ffb83d; --frame:#8a5a10; --font:ui-monospace,"SF Mono",Menlo,monospace; --fx:invert(1) grayscale(1) contrast(1.35) brightness(.95) sepia(1) hue-rotate(-10deg) saturate(3); --mapbg:#000; }
+  body[data-skin="cockpit"] { --bg:#04080d; --grad:linear-gradient(165deg,#0b1a28 0%,#04080d 60%,#020406 100%); --ink:#e6f7ff; --dim:#6fb7cf; --sign:#062a3a; --signink:#e6f7ff; --edge:#19d3ff; --pill:rgba(4,12,20,.88); --pillink:#bff0ff; --frame:#12708c; --font:ui-monospace,"SF Mono",Menlo,monospace; --fx:invert(1) grayscale(1) contrast(1.3) brightness(.95) sepia(1) hue-rotate(150deg) saturate(3); --mapbg:#000; }
+  body[data-skin="synth"]   { --bg:#12061f; --grad:linear-gradient(165deg,#3a0f66 0%,#12061f 60%,#09030f 100%); --ink:#ffd6f5; --dim:#c58be0; --sign:#a30f66; --signink:#fff; --edge:#38f2ff; --pill:rgba(26,6,46,.88); --pillink:#ffd6f5; --frame:#ff2e97; --font:"Avenir Next Condensed","Helvetica Neue",Arial,sans-serif; --fx:invert(1) grayscale(1) contrast(1.3) brightness(.95) sepia(1) hue-rotate(255deg) saturate(4); --mapbg:#000; }
+  body[data-skin="stealth"] { --bg:#000; --grad:#000; --ink:#aab2bb; --dim:#6c747c; --sign:#12181f; --signink:#c3cbd3; --edge:#3a444e; --pill:rgba(0,0,0,.82); --pillink:#aab2bb; --frame:#1a1f24; --fx:invert(1) grayscale(.85) contrast(1.1) brightness(.7); --mapbg:#000; }
+  body[data-skin="roadbook"]{ --bg:#efe4c4; --grad:#efe4c4; --ink:#1c1a14; --dim:#5d5642; --sign:#1c1a14; --signink:#f6ecd0; --edge:#e8590c; --pill:rgba(28,26,20,.9); --pillink:#f6ecd0; --frame:#1c1a14; --font:"American Typewriter","Courier New",serif; }
+  body[data-skin="melway"]  { --bg:#f7f0d9; --grad:#f7f0d9; --ink:#153462; --dim:#5c7098; --sign:#1f5fa8; --signink:#fff; --edge:#153462; --pill:rgba(21,52,98,.92); --pillink:#fff; --frame:#153462; --font:Georgia,"Times New Roman",serif; }
+  body[data-skin]:not([data-skin="classic"]) :is(#readout, #sign, #speed, #suburb, #voice, #gpsStatus, #dashSpeed) { font-family:var(--font); }
+  body[data-skin]:not([data-skin="classic"]) :is(#speed, #suburb, #voice, #gpsStatus) { color:var(--pillink); }
+  body[data-skin]:not([data-skin="classic"]) #voice { border-color:var(--pillink); }
+  body[data-skin]:not([data-skin="classic"]) #voice[aria-pressed=true] { background:var(--pillink); color:var(--pill); }
+  body[data-skin]:not([data-skin="classic"]) #mapwrap #arBtn { background:var(--pill); color:var(--pillink); }
+  body[data-skin]:not([data-skin="classic"]) #spider .lb i { background:var(--ink); color:var(--bg); }
+  body :is([data-skin="lcd"], [data-skin="amber"], [data-skin="cockpit"], [data-skin="synth"], [data-skin="stealth"]) {}
+  :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="cockpit"], body[data-skin="synth"], body[data-skin="stealth"]) #map { background:var(--mapbg); }
+  :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="cockpit"], body[data-skin="synth"], body[data-skin="stealth"]) #map :is(canvas.maplibregl-canvas, .leaflet-tile-pane) { filter:var(--fx) !important; }
+  :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="synth"]) :is(#dir, #street, .side) { text-shadow:0 0 8px currentColor; }
+  :is(body[data-skin="lcd"], body[data-skin="amber"]) { text-transform:none; }
+  :is(body[data-skin="lcd"], body[data-skin="amber"])::after { content:''; position:fixed; inset:0; z-index:99998; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
+  body[data-skin="synth"] #dir, body[data-skin="synth"] #street { font-style:italic; letter-spacing:.02em; }
+  body[data-skin="cockpit"] #sign, body[data-skin="synth"] #sign { box-shadow:0 0 12px var(--edge); }
+  body[data-skin="roadbook"] #street, body[data-skin="melway"] #street { letter-spacing:.01em; }
+  /* panels keep their normal dark look whatever the skin */
+  body[data-skin] :is(#settings, #start) { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; }
+  #skinGrid, #soundGrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px 0 4px; }
+  #skinGrid button, #soundGrid button { font:inherit; font-size:15px; font-weight:700; color:#fff; background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.25); border-radius:12px; padding:8px 10px; text-align:left; }
+  #skinGrid button.on, #soundGrid button.on { border-color:#fff; background:rgba(255,255,255,.2); }
+  #skinGrid button i, #soundGrid button i { display:block; height:16px; border-radius:6px; margin-bottom:6px; border:1px solid rgba(255,255,255,.35); }
+  #skinGrid button small, #soundGrid button small { display:block; font-size:11px; font-weight:600; color:#c3ccd5; margin-top:2px; }
+  /* ---- Left-handed layout ---- */
+  body.lefty #camalert { left:auto; right:8px; }
+  body.lefty #recentre { right:auto; left:8px; }
+  body.lefty #mapbtns { right:auto; left:8px; align-items:flex-start; }
+  body.lefty #mapwrap #arBtn, body.lefty #mapwrap #gear2, body.lefty #radar, body.lefty #limit { left:auto; right:8px; }
+  body.lefty #spider { right:auto; left:8px; transform-origin:top left; }
+  body.lefty #structTag { right:auto; left:12px; }
+  body.lefty #mapwrap #gpsStatus { left:auto; right:0; }
+  body.lefty #mapwrap #meta { direction:rtl; }
+  body.lefty #mapwrap #meta > * { direction:ltr; }
 </style>
 </head>
 <body>
@@ -335,6 +375,11 @@
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
   <h2>Settings</h2>
+  <h3>SKIN</h3>
+  <div class="card">
+    <div class="row" style="border:0;display:block"><small>Changes the colours and type of the whole screen, and tints the map. Camera alerts always stay red or orange. Auto uses Classic by day and Cockpit after dark.</small>
+      <div id="skinGrid"></div></div>
+  </div>
   <h3>MAP LOOK</h3>
   <div class="card">
     <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
@@ -375,10 +420,12 @@
   </div>
   <h3>ALERTS</h3>
   <div class="card">
+    <div class="row" style="display:block"><span>Camera alert sound<small>Tap one to hear it and pick it</small></span><div id="soundGrid"></div></div>
     <label class="row"><span>Camera edge glow<small>The screen edges pulse red when a camera is within 300 m ahead. Silent, works without the buzzer</small></span><input type="checkbox" data-k="glow"></label>
   </div>
   <h3>DISPLAY AND POWER</h3>
   <div class="card">
+    <label class="row"><span>Left-handed layout<small>Moves the map buttons, junction diagram and alerts to the other side and swaps the speed and camera buttons</small></span><input type="checkbox" data-k="lefty"></label>
     <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
     <label class="row"><span>Red display after dark<small>Turns the whole screen red-only from sunset to sunrise to keep your eyes adjusted</small></span><input type="checkbox" data-k="red"></label>
     <label class="row"><span>Battery saver<small>Updates every 2 seconds and no sign flash. iPhones hide battery level from apps, so this is manual</small></span><input type="checkbox" data-k="saver"></label>
@@ -441,7 +488,7 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
+  var DEF = { sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
@@ -1659,6 +1706,47 @@
     if (!S.suburb) $('suburb').style.display = 'none';
     if (!S.cams) $('voice').style.display = 'none';
   })();
+  // ---- Skins ----
+  var SK = { tick:'#8a96a2', card:'#ffffff', north:'#ff5a4d', northTxt:'#ff7a6e', txt:'rgba(255,255,255,.8)', ptr:'#ffffff' };
+  var SKINS = [
+    { id:'auto',     name:'Auto',          note:'Classic by day, Cockpit at night (recommended)', sw:'linear-gradient(90deg,#16294a 50%,#04080d 50%)' },
+    { id:'classic',  name:'Classic',       note:'The current navy look',          sw:'linear-gradient(90deg,#16294a,#0a52a8)' },
+    { id:'stealth',  name:'Stealth',       note:'Near-black, dimmest at night',   sw:'linear-gradient(90deg,#000,#3a444e)', c:{ tick:'#4b535b', card:'#aab2bb', north:'#8a4a45', northTxt:'#a56b66', txt:'rgba(170,178,187,.8)', ptr:'#aab2bb' } },
+    { id:'cockpit',  name:'Cockpit',       note:'Glass-cockpit cyan',             sw:'linear-gradient(90deg,#04080d,#19d3ff)', c:{ tick:'#2f7d95', card:'#bff0ff', north:'#ff5a4d', northTxt:'#ff7a6e', txt:'rgba(191,240,255,.85)', ptr:'#19d3ff' } },
+    { id:'lcd',      name:'Green LCD',     note:'Retro phosphor with scanlines',  sw:'linear-gradient(90deg,#010d05,#8dff9f)', c:{ tick:'#2f9a49', card:'#8dff9f', north:'#d8ff7a', northTxt:'#d8ff7a', txt:'rgba(141,255,159,.85)', ptr:'#8dff9f' } },
+    { id:'amber',    name:'Amber terminal',note:'Old monitor amber',              sw:'linear-gradient(90deg,#120a00,#ffb83d)', c:{ tick:'#a06a16', card:'#ffb83d', north:'#fff0b0', northTxt:'#fff0b0', txt:'rgba(255,184,61,.85)', ptr:'#ffb83d' } },
+    { id:'synth',    name:'Synthwave',     note:'Neon pink and cyan',             sw:'linear-gradient(90deg,#3a0f66,#ff2e97 60%,#38f2ff)', c:{ tick:'#9a5fc0', card:'#ffd6f5', north:'#38f2ff', northTxt:'#38f2ff', txt:'rgba(255,214,245,.85)', ptr:'#ff2e97' } },
+    { id:'roadbook', name:'Rally roadbook',note:'Cream paper, typewriter type',   sw:'linear-gradient(90deg,#efe4c4,#e8590c)', c:{ tick:'#8a8066', card:'#1c1a14', north:'#c0392b', northTxt:'#c0392b', txt:'rgba(28,26,20,.85)', ptr:'#1c1a14' } },
+    { id:'melway',   name:'Melway paper',  note:'Street-directory cream and blue',sw:'linear-gradient(90deg,#f7f0d9,#1f5fa8)', c:{ tick:'#7f8fb0', card:'#153462', north:'#c0392b', northTxt:'#c0392b', txt:'rgba(21,52,98,.85)', ptr:'#153462' } }
+  ];
+  function skinNow() {
+    var id = S.skin || 'classic';
+    if (id === 'auto') { var dark = false; try { dark = sunLow(fix ? fix.lat : -37.8, fix ? fix.lon : 145); } catch (e) {} id = dark ? 'cockpit' : 'classic'; }
+    return id;
+  }
+  var skinCur = '';
+  function applySkin() {
+    var id = skinNow(); if (id === skinCur) return; skinCur = id;
+    document.body.setAttribute('data-skin', id);
+    var d = null; SKINS.forEach(function (k) { if (k.id === id) d = k; });
+    SK = { tick:'#8a96a2', card:'#ffffff', north:'#ff5a4d', northTxt:'#ff7a6e', txt:'rgba(255,255,255,.8)', ptr:'#ffffff' };
+    if (d && d.c) Object.keys(d.c).forEach(function (q) { SK[q] = d.c[q]; });
+    var bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#0d1b2e';
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', bg);
+    document.documentElement.style.background = bg;
+  }
+  (function () {
+    var g = $('skinGrid');
+    SKINS.forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-skin-id', k.id);
+      b.innerHTML = '<i style="background:' + k.sw + '"></i>' + k.name + '<small>' + k.note + '</small>';
+      b.addEventListener('click', function () { S.skin = k.id; saveS(); mark(); applySkin(); });
+      g.appendChild(b);
+    });
+    function mark() { Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-skin-id') === (S.skin || 'classic')); }); }
+    mark(); window.markSkin = mark;
+    applySkin(); setInterval(applySkin, 60000);
+  })();
   // ---- Offline Melbourne map (street directory tiles saved on the phone) ----
   (function () {
     var info = $('offInfo'), go = $('offGo'), del = $('offDel'), bar = $('offBar'), fill = $('offFill'), busy = false, stop = false;
@@ -2110,13 +2198,17 @@
     arms.forEach(function (a) { a.rel = diff(a.b, hd); a.you = Math.abs(diff(a.b, hd + 180)) < 35; a.fwd = !a.you && Math.abs(a.rel) < 35; });
     arms.forEach(function (a) {
       var r = a.rel * Math.PI / 180, x = cx + R * Math.sin(r), y = cy - R * Math.cos(r);
+      var cs = document.createElementNS(NS, 'line');
+      cs.setAttribute('x1', cx); cs.setAttribute('y1', cy); cs.setAttribute('x2', x); cs.setAttribute('y2', y);
+      cs.setAttribute('stroke', '#0b1626'); cs.setAttribute('stroke-width', (a.you || a.fwd ? 5 : 3.5) + 3); cs.setAttribute('stroke-linecap', 'round'); cs.setAttribute('stroke-opacity', '.75');
+      svg.appendChild(cs);
       var ln = document.createElementNS(NS, 'line');
       ln.setAttribute('x1', cx); ln.setAttribute('y1', cy); ln.setAttribute('x2', x); ln.setAttribute('y2', y);
       ln.setAttribute('stroke', a.you ? '#ffd23f' : a.fwd ? '#7be0ff' : '#fff'); ln.setAttribute('stroke-width', a.you || a.fwd ? 5 : 3.5); ln.setAttribute('stroke-linecap', 'round');
       svg.appendChild(ln);
       a.x = x; a.y = y; a.s = Math.sin(r); a.c = Math.cos(r);
     });
-    var dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', 5); dot.setAttribute('fill', '#fff'); svg.appendChild(dot);
+    var dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', 5); dot.setAttribute('fill', '#fff'); dot.setAttribute('stroke', '#0b1626'); dot.setAttribute('stroke-width', 2); svg.appendChild(dot);
     arms.forEach(function (a) {
       var lb = document.createElement('div'); lb.className = 'lb' + (a.you ? ' you' : a.fwd ? ' fwd' : '');
       var i = document.createElement('i'); i.textContent = cardinal(a.b); lb.appendChild(i);
@@ -2392,6 +2484,42 @@
     var sq = Math.sin(2 * Math.PI * f * t) >= 0 ? 1 : -1, sw = 2 * ((f * 1.02 * t) % 1) - 1;
     return 0.8 * env * (0.5 * sq + 0.5 * sw);
   }
+  function hz(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+  function sonarSample(t) {
+    var v = 0, ec = [[0, 1], [0.9, 0.4], [1.5, 0.15]];
+    ec.forEach(function (e) { var d = t - e[0]; if (d >= 0 && d < 0.6) v += e[1] * Math.sin(2 * Math.PI * 1100 * d) * Math.exp(-d * 9) * Math.min(1, d / 0.004); });
+    return 0.85 * v;
+  }
+  function chimeSample(t) {
+    var v = 0;
+    [[0, 880], [0.3, 1318.5]].forEach(function (n) { var d = t - n[0]; if (d >= 0) v += Math.exp(-d * 4.5) * Math.min(1, d / 0.004) * (Math.sin(2 * Math.PI * n[1] * d) + 0.35 * Math.sin(2 * Math.PI * n[1] * 2.76 * d) * Math.exp(-d * 6)); });
+    return 0.5 * v;
+  }
+  var gTimes = (function () { var a = [], t = 0.05, gap = 0.4; while (t < 2.5) { a.push(t); t += gap; gap = Math.max(0.045, gap * 0.8); } return a; })();
+  function geigerSample(t) {
+    var v = 0;
+    for (var q = 0; q < gTimes.length; q++) { var d = t - gTimes[q]; if (d >= 0 && d < 0.012) v += hz(Math.round(t * 22050)) * Math.exp(-d * 700); }
+    return 0.9 * v;
+  }
+  function sweepSample(t) {
+    var k = Math.floor(t / 0.5), lt = t - k * 0.5;
+    if (k >= 3 || lt >= 0.3) return 0;
+    var ph = 2 * Math.PI * (500 * lt + 0.5 * (1300 / 0.3) * lt * lt), env = Math.min(1, lt / 0.02, (0.3 - lt) / 0.06);
+    return 0.7 * env * Math.sin(ph);
+  }
+  var SOUNDS = [
+    { id:'buzzer', name:'Buzzer', note:'The original loud alarm', n:22050, f:buzzSample },
+    { id:'sonar', name:'Sonar ping', note:'A ping with echoes', n:48510, f:sonarSample },
+    { id:'chime', name:'Soft chime', note:'Two gentle bell tones', n:35280, f:chimeSample },
+    { id:'geiger', name:'Geiger counter', note:'Clicks that speed up', n:57330, f:geigerSample },
+    { id:'sweep', name:'Radar sweep', note:'Three rising sweeps', n:33075, f:sweepSample }
+  ];
+  var soundUrls = {};
+  function soundUrl() {
+    var id = S.sound || 'buzzer', d = SOUNDS[0]; SOUNDS.forEach(function (k) { if (k.id === id) d = k; });
+    if (!soundUrls[d.id]) soundUrls[d.id] = wavUrl(22050, d.n, d.f);
+    return soundUrls[d.id];
+  }
   var buzzAudio = null, buzzUrl = '';
   // Fully let go of the audio hardware so iOS can tell the paused music app it may carry on.
   function releaseAudio() {
@@ -2402,17 +2530,30 @@
   function chime(times) {
     setAudio(carMode ? 'playback' : 'ambient');
     try {
-      if (!buzzUrl) buzzUrl = wavUrl(22050, 22050, buzzSample);
       if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; }
       // Mix mode: leave the audio session exactly as it was while playing (changing it afterwards is what stopped Spotify).
       buzzAudio.onended = carMode ? function () { releaseAudio(); } : null;
-      buzzAudio.src = buzzUrl;
+      buzzAudio.src = soundUrl();
       var pr = buzzAudio.play();
       if (pr && pr.catch) pr.catch(function () { webChime(times); });
       return;
     } catch (e) {}
     webChime(times);
   }
+  (function () {
+    var g = $('soundGrid');
+    function mark() { Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-snd') === (S.sound || 'buzzer')); }); }
+    SOUNDS.forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-snd', k.id);
+      b.innerHTML = k.name + '<small>' + k.note + '</small>';
+      b.addEventListener('click', function () { S.sound = k.id; saveS(); mark(); chime(1); });
+      g.appendChild(b);
+    });
+    mark();
+  })();
+  function applyLefty() { document.body.classList.toggle('lefty', !!S.lefty); }
+  applyLefty();
+  (function () { var i = document.querySelector('input[data-k=lefty]'); if (i) i.addEventListener('change', applyLefty); })();
   function say(text) {
     if (!hasTTS) return;
     setAudio('transient');
@@ -2551,18 +2692,18 @@
     for (var d = Math.floor((hd - half) / 5) * 5; d <= hd + half; d += 5) {
       var n = norm(d), x = cx + (d - hd) * PX, cardinal = LABELS[n];
       var len = cardinal ? 20 : (n % 15 === 0 ? 13 : 7);
-      ctx.strokeStyle = cardinal ? (n === 0 ? '#ff5a4d' : '#ffffff') : '#8a96a2';
+      ctx.strokeStyle = cardinal ? (n === 0 ? SK.north : SK.card) : SK.tick;
       ctx.lineWidth = cardinal ? 3 : 2;
       ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h - 4 - len); ctx.stroke();
       if (cardinal) {
         if (Math.abs(x - cx) > 62) {
-          ctx.fillStyle = n === 0 ? '#ff7a6e' : 'rgba(255,255,255,.8)';
+          ctx.fillStyle = n === 0 ? SK.northTxt : SK.txt;
           ctx.font = '800 20px "Helvetica Neue",Arial,sans-serif';
           ctx.fillText(cardinal, x, h - 27);
         }
       }
     }
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = SK.ptr;
     ctx.beginPath(); ctx.moveTo(cx - 8, 0); ctx.lineTo(cx + 8, 0); ctx.lineTo(cx, 9); ctx.fill();
 
     if (shown != null) {
