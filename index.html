@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v82</title>
+<title>Heading · v83</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -650,7 +650,7 @@
       .catch(function () { clearTimeout(timer); fallback('library failed'); });
   }
   if (window.L) {
-    map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, touchZoom:false, zoomSnap:0,
+    map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, touchZoom:false,
       doubleClickZoom:false, scrollWheelZoom:false, boxZoom:false, keyboard:false })
       .setView([-37.8136, 144.9631], zoom);
     // Large labels: ask for tiles one zoom level out and draw them twice the size. Roads stay in the
@@ -1510,7 +1510,7 @@
   }
   // Zoom is eased: `zoom` is the whole-number level the data and labels use, `zoomGoal` is where the view is heading,
   // and `zoomView` is the (fractional) zoom actually drawn, so changes glide instead of jumping.
-  var zoomGoal = zoom, zoomView = zoom, zvT = 0, zvTau = 0.35, zvDirty = false, azSpeed = null, azLast = 0;
+  var mapRot = 0, lastTS = '', zoomGoal = zoom, zoomView = zoom, zvT = 0, zvTau = 0.35, zvDirty = false, azSpeed = null, azLast = 0;
   function azCurve(k) {   // speed (km/h) to zoom level, joined up smoothly
     var P = [[0, 18.2], [8, 18], [35, 17], [60, 16], [85, 15], [110, 14.3]], i;
     if (k <= P[0][0]) return P[0][1];
@@ -1524,8 +1524,6 @@
     var zt = Math.max(7, Math.min(20, azCurve(azSpeed)));
     if (Math.abs(zt - zoomGoal) < 0.04) return;
     zoomGoal = zt; zvTau = 1.1;
-    var zi = Math.round(zoomGoal);
-    if (Math.abs(zoomGoal - zoom) > 0.7 && zi !== zoom) { zoom = zi; refreshForZoom(); }
   }
   function refreshForZoom() {
     if (fix) { localLast = null; if (localBusy) reloadWanted = true; else maybeFetchGaps(fix.lat, fix.lon); }
@@ -1533,6 +1531,9 @@
   }
   function setZoom(z) {
     zoom = Math.max(7, Math.min(20, z)); zoomGoal = zoom; zvTau = 0.35;
+    if (map) map.setView(map.getCenter(), zoom, { animate:false });   // the map jumps to the new level, the scale below glides the picture across
+    if (Math.abs(zoomView - zoom) > 0.8) zoomView = zoom + (zoomView > zoom ? 0.8 : -0.8);
+    lastView = '';
     refreshForZoom();
   }
   // ---- Cameras on the zoomed-out map: every camera in the view comes from one small file, not from the 3x3 cells around you ----
@@ -2658,13 +2659,15 @@
     var now = Date.now();
     if (now - stepT < 30) return;
     stepT = now;
-    if (map && Math.abs(zoomView - zoomGoal) > 0.004 && now - zvT >= 55) {   // about 18 zoom updates a second keeps the map light
-      var zdt = Math.min(0.25, (now - (zvT || now - 55)) / 1000); zvT = now;
+    if (Math.abs(zoomView - zoomGoal) > 0.002) {   // the glide is a GPU scale of the map layer, so it costs almost nothing per frame
+      var zdt = Math.min(0.25, (now - (zvT || now - 30)) / 1000); zvT = now;
       zoomView += (zoomGoal - zoomView) * (1 - Math.exp(-zdt / zvTau));
-      if (Math.abs(zoomView - zoomGoal) < 0.01) zoomView = zoomGoal;
-      zvDirty = true;
+      if (Math.abs(zoomView - zoomGoal) < 0.003) zoomView = zoomGoal;
+    } else zvT = now;
+    if (map && azSpeed != null && Math.abs(zoomView - zoom) > 0.55) {   // keep the real map level within half a step of what's drawn
+      zoom = Math.max(7, Math.min(20, Math.round(zoomView))); lastView = '';
+      map.setView(map.getCenter(), zoom, { animate:false }); refreshForZoom();
     }
-    if (map && zvDirty && !following) { zvDirty = false; map.setView(map.getCenter(), zoomView, { animate:false }); }
     var t = predicted(now);
     if (!t) return;
     if (!disp || dist(disp.lat, disp.lon, t.lat, t.lon) > 80) disp = { lat:t.lat, lon:t.lon };
@@ -2692,8 +2695,8 @@
       off.la = lookS * Math.cos(hh) / 111320;
       off.lo = lookS * Math.sin(hh) / (111320 * Math.cos(disp.lat * Math.PI / 180));
       if (following) {
-        var key = (disp.lat + off.la).toFixed(6) + ',' + (disp.lon + off.lo).toFixed(6) + ',' + zoomView.toFixed(3);
-        if (key !== lastView) { lastView = key; zvDirty = false; map.setView([disp.lat + off.la, disp.lon + off.lo], zoomView, { animate:false }); }
+        var key = (disp.lat + off.la).toFixed(6) + ',' + (disp.lon + off.lo).toFixed(6) + ',' + zoom;
+        if (key !== lastView) { lastView = key; map.setView([disp.lat + off.la, disp.lon + off.lo], zoom, { animate:false }); }
       }
     }
     if (now - aheadT > 250) {
@@ -2751,10 +2754,12 @@
     var t = headingUp ? hd.toFixed(1) : 'n' + hd.toFixed(1);
     if (t !== lastT) {
       lastT = t;
-      $('map').style.transform = 'rotate(' + (headingUp ? -hd : 0) + 'deg)';
+      mapRot = headingUp ? -hd : 0; lastTS = '';
       $('map').style.setProperty('--rot', (headingUp ? hd : 0) + 'deg');
       var ma = $('meArrow'); if (ma) ma.style.transform = 'rotate(' + hd + 'deg)';
     }
+    var ts = 'rotate(' + mapRot + 'deg) scale(' + Math.pow(2, zoomView - zoom).toFixed(4) + ')';
+    if (ts !== lastTS) { lastTS = ts; $('map').style.transform = ts; }
     requestAnimationFrame(draw);
   }
   updateGpsStatus();
