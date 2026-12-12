@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v80</title>
+<title>Heading · v81</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -2195,18 +2195,34 @@
     var box = $('spider'), cx = 135, cy = 82, R = 30, NS = 'http://www.w3.org/2000/svg';
     box.innerHTML = '';
     var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 270 156'); box.appendChild(svg);
-    arms.forEach(function (a) { a.rel = diff(a.b, hd); a.you = Math.abs(diff(a.b, hd + 180)) < 35; a.fwd = !a.you && Math.abs(a.rel) < 35; });
+    var ref = headingUp ? hd : 0;   // same way up as the map: north-up map = north at the top
+    arms.forEach(function (a) { a.rel = diff(a.b, ref); a.you = Math.abs(diff(a.b, hd + 180)) < 35; a.fwd = !a.you && Math.abs(diff(a.b, hd)) < 35; });
+    function style(rk) {   // the same colours and outlines the map uses for each road type
+      if (rk >= 5) return { f:'#33a852', c:'#0d5a25', w:7 };
+      if (rk >= 3) return { f:'#ffffff', c:'#111111', w:6 };
+      if (rk === 2) return { f:'#ffa133', c:'#d9780a', w:5 };
+      if (rk === 1) return { f:'#fffdf0', c:'#c28d12', w:4.5 };
+      return { f:'#ffffff', c:'#b8911f', w:4 };
+    }
+    function ln(x2, y2, col, w, op) {
+      var l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', cx); l.setAttribute('y1', cy); l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      l.setAttribute('stroke', col); l.setAttribute('stroke-width', w); l.setAttribute('stroke-linecap', 'round'); if (op) l.setAttribute('stroke-opacity', op);
+      svg.appendChild(l);
+    }
     arms.forEach(function (a) {
-      var r = a.rel * Math.PI / 180, x = cx + R * Math.sin(r), y = cy - R * Math.cos(r);
-      var cs = document.createElementNS(NS, 'line');
-      cs.setAttribute('x1', cx); cs.setAttribute('y1', cy); cs.setAttribute('x2', x); cs.setAttribute('y2', y);
-      cs.setAttribute('stroke', '#0b1626'); cs.setAttribute('stroke-width', (a.you || a.fwd ? 5 : 3.5) + 3); cs.setAttribute('stroke-linecap', 'round'); cs.setAttribute('stroke-opacity', '.75');
-      svg.appendChild(cs);
-      var ln = document.createElementNS(NS, 'line');
-      ln.setAttribute('x1', cx); ln.setAttribute('y1', cy); ln.setAttribute('x2', x); ln.setAttribute('y2', y);
-      ln.setAttribute('stroke', a.you ? '#ffd23f' : a.fwd ? '#7be0ff' : '#fff'); ln.setAttribute('stroke-width', a.you || a.fwd ? 5 : 3.5); ln.setAttribute('stroke-linecap', 'round');
-      svg.appendChild(ln);
-      a.x = x; a.y = y; a.s = Math.sin(r); a.c = Math.cos(r);
+      var r = a.rel * Math.PI / 180; a.x = cx + R * Math.sin(r); a.y = cy - R * Math.cos(r); a.s = Math.sin(r); a.c = Math.cos(r); a.st = style(roadRank[a.name] || 0);
+      ln(a.x, a.y, '#0b1626', a.st.w + 3.2, .55);   // soft dark edge so it floats on any map
+    });
+    arms.forEach(function (a) { ln(a.x, a.y, a.st.c, a.st.w + 2); });
+    arms.forEach(function (a) { ln(a.x, a.y, a.st.f, a.st.w - .6); });
+    arms.forEach(function (a) {   // where you came from (yellow dot) and where you are heading (cyan arrow)
+      if (a.you) { var d = document.createElementNS(NS, 'circle'); d.setAttribute('cx', a.x); d.setAttribute('cy', a.y); d.setAttribute('r', 4.5); d.setAttribute('fill', '#ffd23f'); d.setAttribute('stroke', '#0b1626'); d.setAttribute('stroke-width', 1.5); svg.appendChild(d); }
+      if (a.fwd) {
+        var ang = Math.atan2(a.s, -a.c), tx = a.x + 5 * Math.sin(a.rel * Math.PI / 180), ty = a.y - 5 * Math.cos(a.rel * Math.PI / 180), q = [[0, -6], [5, 4], [-5, 4]];
+        var th = a.rel * Math.PI / 180, pts = q.map(function (v) { return (tx + v[0] * Math.cos(th) - v[1] * Math.sin(th)).toFixed(1) + ',' + (ty + v[0] * Math.sin(th) + v[1] * Math.cos(th)).toFixed(1); }).join(' ');
+        var tri = document.createElementNS(NS, 'polygon'); tri.setAttribute('points', pts); tri.setAttribute('fill', '#7be0ff'); tri.setAttribute('stroke', '#0b1626'); tri.setAttribute('stroke-width', 1.5); tri.setAttribute('stroke-linejoin', 'round'); svg.appendChild(tri);
+      }
     });
     var dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.setAttribute('r', 5); dot.setAttribute('fill', '#fff'); dot.setAttribute('stroke', '#0b1626'); dot.setAttribute('stroke-width', 2); svg.appendChild(dot);
     arms.forEach(function (a) {
