@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v83</title>
+<title>Heading · v84</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -1629,6 +1629,26 @@
     }, { passive:false });
     wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) d0 = 0; }, { passive:true });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
+  })();
+  // Panning when the map is turned to your heading: Leaflet's own drag is off then (it would move the wrong way),
+  // so one finger drags it here, with the finger movement turned back through the map's rotation and zoom scale.
+  (function () {
+    var wrap = $('mapwrap'), lx = 0, ly = 0, on = false, started = false;
+    wrap.addEventListener('touchstart', function (e) {
+      on = headingUp && e.touches.length === 1 && !(e.target.closest && e.target.closest('button, a, input, #spider, #sign'));
+      started = false; if (on) { lx = e.touches[0].clientX; ly = e.touches[0].clientY; }
+    }, { passive:true });
+    wrap.addEventListener('touchmove', function (e) {
+      if (!on || !map || e.touches.length !== 1) { on = false; return; }
+      var t = e.touches[0], dx = t.clientX - lx, dy = t.clientY - ly;
+      if (!started) { if (Math.abs(dx) + Math.abs(dy) < 8) return; started = true; resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block'; }
+      lx = t.clientX; ly = t.clientY;
+      var th = mapRot * Math.PI / 180, k = Math.pow(2, zoomView - zoom);
+      var mx = (Math.cos(th) * dx + Math.sin(th) * dy) / k, my = (-Math.sin(th) * dx + Math.cos(th) * dy) / k;
+      map.panBy([-mx, -my], { animate:false });
+      e.preventDefault();
+    }, { passive:false });
+    wrap.addEventListener('touchend', function () { if (on && started) startPanTimer(); on = false; started = false; }, { passive:true });
   })();
   $('orient').addEventListener('click', function () {
     headingUp = !headingUp; this.textContent = headingUp ? 'Map: Heading up' : 'Map: North up';
