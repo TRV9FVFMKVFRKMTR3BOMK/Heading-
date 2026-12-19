@@ -336,6 +336,23 @@
     padding:6px 11px; border-radius:10px; white-space:nowrap; max-width:88%; overflow:hidden; text-overflow:ellipsis; box-shadow:0 2px 6px rgba(0,0,0,.35); }
   #xhairLbl { left:50%; top:calc(50% + 22px); transform:translateX(-50%); }
   #tapTip { transform:translate(-50%, calc(-100% - 12px)); }
+  /* ---- Street search (double-tap the map) ---- */
+  #srch { position:fixed; left:10px; right:10px; top:calc(env(safe-area-inset-top, 0px) + 10px); z-index:2300; background:#0d1b2e; color:#fff; border-radius:16px; padding:10px; box-shadow:0 6px 22px rgba(0,0,0,.5); }
+  #srch[hidden] { display:none; }
+  #srch .sbox { display:flex; gap:8px; }
+  #srchIn { flex:1; font:inherit; font-size:19px; padding:12px; border-radius:10px; border:0; background:#fff; color:#0d1b2e; min-width:0; }
+  #srchX { font:inherit; font-size:16px; font-weight:700; padding:0 14px; border-radius:10px; border:0; background:#2a3a55; color:#fff; }
+  #srchList button { display:block; width:100%; text-align:left; font:inherit; font-size:18px; font-weight:800; padding:11px 10px; margin-top:6px; border-radius:10px; border:0; background:rgba(255,255,255,.08); color:#fff; }
+  #srchList button small { display:block; font-size:13px; font-weight:600; color:#c3ccd5; margin-top:2px; }
+  #srchNote { display:block; font-size:12px; color:#9fb0c4; margin:8px 2px 0; }
+  #srchMsg { display:none; position:absolute; left:50%; top:62px; transform:translateX(-50%); z-index:6; pointer-events:none; background:rgba(8,17,31,.9); color:#fff; font-weight:800; font-size:15px;
+    padding:7px 12px; border-radius:10px; max-width:88%; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+  #hlBar { display:none; position:absolute; left:50%; top:62px; transform:translateX(-50%); z-index:7; align-items:center; gap:10px; background:rgba(8,17,31,.9); color:#fff;
+    font-weight:800; font-size:15px; padding:5px 6px 5px 12px; border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,.35); max-width:92%; white-space:nowrap; }
+  #hlBar span { overflow:hidden; text-overflow:ellipsis; }
+  #hlLock { font:inherit; font-size:14px; font-weight:800; border:0; border-radius:9px; padding:7px 12px; background:#e0115f; color:#fff; }
+  #hlLock.on { background:#fff; color:#e0115f; }
+  #srchMsg { top:112px !important; }
 </style>
 </head>
 <body>
@@ -346,7 +363,7 @@
     <div id="map"></div>
     <span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span>
     <button class="mb" id="recentre">Re-centre</button>
-    <div id="xhair"></div><div id="xhairLbl"></div><div id="tapTip"></div>
+    <div id="hlBar"><span id="hlName"></span><button id="hlLock" type="button">Lock</button></div><div id="srchMsg"></div><div id="xhair"></div><div id="xhairLbl"></div><div id="tapTip"></div>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
     </div>
@@ -385,6 +402,10 @@
 <div id="demoBar"><span id="demoTxt">DEMO DRIVE</span><button id="demoSlow">Slower</button><button id="demoFast">Faster</button><button id="demoStop" class="x">Stop</button></div>
 <div id="camGlow"></div><div id="redTint"></div>
 <div id="whereSheet" hidden><div class="box"><small style="margin-top:0">YOU ARE ON</small><b id="wRoad"></b><small>SUBURB</small><b id="wSub"></b><small>NEAREST CROSS STREET</small><b id="wCross"></b><small>POSITION</small><b id="wPos" style="font-size:19px"></b><button id="wClose">Close</button></div></div>
+<div id="srch" hidden>
+  <div class="sbox"><input id="srchIn" type="search" enterkeyhint="search" placeholder="Street, e.g. 40 Frank St" autocomplete="off" autocorrect="off" spellcheck="false"><button id="srchX" type="button">Close</button></div>
+  <div id="srchList"></div><small id="srchNote">Searches about 15 km around the middle of the map, from your saved road data.</small>
+</div>
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
   <h2>Settings</h2>
@@ -411,9 +432,10 @@
     <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
     <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
     <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
+    <div class="row"><span>Search a street<small>Double-tap the map, type a street (add a house number for a pin, e.g. 40 Frank St) and pick it to highlight it. Lock keeps it highlighted after re-centring. Double-tap again to clear it. Searches about 15 km around the middle of the map</small></span></div>
     <label class="row"><span>Show side streets when panning<small>When you drag the map, side-street names show even when zoomed out. Your zoom never changes. Street directory map only</small></span><input type="checkbox" data-k="panStreets"></label>
     <label class="row"><span>Street under the crosshair<small>While you pan, a crosshair in the middle of the map names the street and suburb under it</small></span><input type="checkbox" data-k="crosshair"></label>
-    <label class="row"><span>Tap a street to name it<small>Tap any road on the map to see its name, and how far and which way it is from you</small></span><input type="checkbox" data-k="tapName"></label>
+    <label class="row"><span>Tap a street to name it<small>Tap any road on the map to see its name</small></span><input type="checkbox" data-k="tapName"></label>
     <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
     <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label. Needs the data rebuild</small></span><input type="checkbox" data-k="landmarks"></label>
   </div>
@@ -824,7 +846,8 @@
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:13.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
-        layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 13.5, 9.5 * k, 18, 15 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.04, 'text-max-angle':35, 'text-padding':1 },
+        // Small at this zoom so the name fits along short, bendy side streets (bigger type was being dropped for lack of room).
+        layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 13.5, 8 * k, 15, 9.5 * k, 16.5, 11.5 * k, 18, 15 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':180 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
         layout:{ 'text-field':melwayName([[' Reserve', ' Res'], [' Recreation Reserve', ' Rec Res'], [' Park', ' Pk'], [' Gardens', ' Gdns']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 10 * k, 18, 14 * k], 'text-max-width':7 },
@@ -834,7 +857,7 @@
         layout:{ 'symbol-placement':'line', 'text-field':melwayName([[' Creek', ' Ck'], [' River', ' R']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 13, 10 * k, 18, 15 * k], 'text-max-angle':35, 'symbol-spacing':500 },
         paint:{ 'text-color':night ? '#7fb4ff' : '#2b8fd8', 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'poi-fuel', type:'symbol', source:sid, 'source-layer':'poi', minzoom:14.5, filter:['any', ['==', fc('class'), 'fuel'], ['==', fc('subclass'), 'fuel']],
-        layout:{ 'icon-image':'ic-fuel', 'icon-size':['interpolate', ['linear'], ['zoom'], 14.5, 0.75, 18, 1.1], 'icon-allow-overlap':true } },
+        layout:{ 'icon-image':'ic-fuel', 'icon-size':['interpolate', ['linear'], ['zoom'], 14.5, 1, 18, 1.55], 'icon-allow-overlap':false, 'icon-padding':26 } },
       { id:'poi-pol', type:'symbol', source:sid, 'source-layer':'poi', minzoom:14, filter:['any', ['==', fc('class'), 'police'], ['==', fc('subclass'), 'police']],
         layout:{ 'icon-image':'ic-pol', 'icon-size':['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1], 'icon-allow-overlap':true, 'text-field':'Police', 'text-font':[ital], 'text-size':11 * k, 'text-offset':[0, 1.3], 'text-anchor':'top', 'text-optional':true },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
@@ -1428,7 +1451,7 @@
       var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
       if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false }).addTo(tlLayer); });
       bumpLayer.clearLayers();
-      if (S.bumps) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
+      if (S.bumps && zoom >= 16) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
       var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 26 26" width="26" height="26"><g stroke-linecap="round" fill="none"><path d="M7 5V21M13 5V21M19 5V21" stroke="#fff" stroke-width="5.6"/><path d="M3 10H23M3 16H23" stroke="#fff" stroke-width="6"/><path d="M7 5V21M13 5V21M19 5V21" stroke="#8a5a1c" stroke-width="2.4"/><path d="M3 10H23M3 16H23" stroke="#1a1a1a" stroke-width="2.6"/></g></svg>', iconSize:[26, 26], iconAnchor:[13, 13] });
       var stopIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z" fill="#d62839" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><text x="10" y="12.6" text-anchor="middle" font-size="6.2" font-weight="800" font-family="Arial,sans-serif" fill="#fff">STOP</text></svg>' });
       var gwIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M2 3h16L10 18z" fill="#fff" stroke="#d62839" stroke-width="3" stroke-linejoin="round"/></svg>' });
@@ -1912,12 +1935,12 @@
   if (map) map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); });
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
   var panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
-  function startPanTimer() { clearTimeout(panTimer); panTimer = setTimeout(resumeFollow, 4000); }
+  function startPanTimer() { clearTimeout(panTimer); if (searchHold) return; panTimer = setTimeout(resumeFollow, 4000); }
   function panNames(on) {   // while you look around, side-street names show from further out (Street directory map)
     on = !!(on && S.panStreets);
     try { if (map && map.gl.getLayer('rname-minor')) map.gl.setLayerZoomRange('rname-minor', on ? 11.5 : 13.5, 24); } catch (e) {}
   }
-  function restorePanZoom() { panNames(false); }
+  function restorePanZoom() { panNames(false); clearSearch(); }
   function resumeFollow() {
     clearTimeout(panTimer); restorePanZoom();
     if (!map || following || !disp) { $('recentre').style.display = 'none'; return; }
@@ -2030,12 +2053,170 @@
     var la = e.lngLat.lat, lo = e.lngLat.lng, mpp = 156543.03 * Math.cos(la * Math.PI / 180) / Math.pow(2, zoomView);
     identifyAt(la, lo, Math.max(12, 24 * mpp)).then(function (r) {
       var tip = $('tapTip'), y = Math.max(40, e.point.y);
-      tip.textContent = r && r.name ? shortRoad(r.name) + (fix ? ' \u00b7 ' + fromYou(la, lo) : '') : 'No street here';
+      tip.textContent = r && r.name ? shortRoad(r.name) : 'No street here';
       tip.style.left = Math.min(Math.max(e.point.x, 90), (map.getContainer().clientWidth || 300) - 90) + 'px'; tip.style.top = y + 'px';
       tip.style.display = 'block';
       clearTimeout(tapTm); tapTm = setTimeout(function () { tip.style.display = 'none'; }, 4000);
     });
   });
+  // ---- Street search: double-tap the map. Offline road data finds the street; house numbers come from the
+  // street directory map's own data (shown where the map has them). Nothing is sent anywhere.
+  var hlLocked = false, searchHold = false, searchLayer = map ? L.layerGroup().addTo(map) : null, srchTm = 0, srchOpenAt = 0, srchSeq = 0, msgTm = 0;
+  var ABBR = { st:'street', rd:'road', av:'avenue', ave:'avenue', ct:'court', dr:'drive', cl:'close', pl:'place', cr:'crescent', cres:'crescent', gv:'grove', la:'lane', ln:'lane',
+    pde:'parade', hwy:'highway', bvd:'boulevard', blvd:'boulevard', tce:'terrace', cct:'circuit', sq:'square', fwy:'freeway', pkwy:'parkway', esp:'esplanade', mt:'mount' };
+  function srchMsg(t) { var el = $('srchMsg'); el.textContent = t; el.style.display = 'block'; clearTimeout(msgTm); msgTm = setTimeout(function () { el.style.display = 'none'; }, 5000); }
+  function clearSearch(force) {   // re-centring keeps a locked highlight; a double-tap (force) always clears it
+    searchHold = false;
+    if (hlLocked && !force) return;
+    hlLocked = false; if (searchLayer) searchLayer.clearLayers();
+    var b = $('hlBar'); if (b) b.style.display = 'none';
+    var k = $('hlLock'); if (k) { k.classList.remove('on'); k.textContent = 'Lock'; }
+  }
+  function hlShown() { return !!(searchLayer && searchLayer._ls.length); }
+  function openSearch() {
+    if (Date.now() - srchOpenAt < 700 || !$('addSheet').hidden) return;
+    if (hlShown()) { srchOpenAt = Date.now(); clearSearch(true); return; }   // double-tap again: un-highlight
+    srchOpenAt = Date.now(); $('srch').hidden = false; $('srchList').innerHTML = '';
+    var i = $('srchIn'); i.value = ''; i.focus();   // straight away, so iOS opens the keyboard
+  }
+  function closeSearch() { $('srch').hidden = true; $('srchIn').blur(); }
+  function parseQ(q) {
+    var m = /^\s*(\d+[a-z]?)(?:\s*[\/,-]\s*\d+[a-z]?)?\s+(.*)$/i.exec(q), num = null;
+    if (m) { num = m[1].toLowerCase(); q = m[2]; }
+    var toks = q.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean).map(function (t) { return ABBR[t] || t; });
+    return { num:num, toks:toks };
+  }
+  function nameMatch(name, toks) {
+    var w = name.toLowerCase().split(/[\s-]+/), exact = true;
+    for (var i = 0; i < toks.length; i++) {
+      var hit = false;
+      for (var j = 0; j < w.length; j++) if (w[j].indexOf(toks[i]) === 0) { hit = true; if (w[j] !== toks[i]) exact = false; break; }
+      if (!hit) return 0;
+    }
+    return exact && toks.length === w.length ? 2 : 1;
+  }
+  function searchStreets(q) {
+    var P = parseQ(q), c = map.gl.getCenter(), keys = [], seq = ++srchSeq;
+    if (!P.toks.length || !LOCAL || !LOCAL.set) return Promise.resolve({ P:P, res:[] });
+    var cx = Math.floor((c.lng + 180) * 10), cy = Math.floor((c.lat + 90) * 10);
+    for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) keys.push((cx + dx) + '_' + (cy + dy));
+    return Promise.all(keys.map(loadCell)).then(function (cells) {
+      var byName = {}, places = [];
+      cells.forEach(function (cl) {
+        if (!cl) return;
+        (cl.p || []).forEach(function (p) { places.push(p); });
+        function add(name, f) {
+          if (!name || isRouteCode(name) || hidden(name)) return;
+          var sc = nameMatch(name, P.toks); if (!sc) return;
+          var pts = []; for (var i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]);
+          (byName[name] || (byName[name] = { sc:sc, lines:[] })).lines.push(pts);
+        }
+        (cl.m || []).forEach(function (w) { add(w[1], w[2]); });
+        (cl.s || []).forEach(function (w) { add(w[0], w[1]); });
+      });
+      var res = [];
+      Object.keys(byName).forEach(function (name) {   // the same name in different suburbs becomes separate results
+        var groups = [];
+        byName[name].lines.forEach(function (pts) {
+          var m = pts[Math.floor(pts.length / 2)], g = null;
+          for (var i = 0; i < groups.length && !g; i++) if (groups[i].lines.some(function (o) { return o.some(function (q) { return dist(q[0], q[1], m[0], m[1]) < 600; }) || dist(o[0][0], o[0][1], pts[0][0], pts[0][1]) < 600; })) g = groups[i];
+          if (!g) groups.push(g = { lines:[] });
+          g.lines.push(pts);
+        });
+        groups.forEach(function (g) {
+          var la = 0, lo = 0, n = 0; g.lines.forEach(function (o) { o.forEach(function (q) { la += q[0]; lo += q[1]; n++; }); });
+          la /= n; lo /= n;
+          var sub = '', sd = 1e15, kx = Math.cos(la * Math.PI / 180);
+          places.forEach(function (p) { var d = Math.pow((p[1] - lo) * kx, 2) + Math.pow(p[0] - la, 2); if (d < sd) { sd = d; sub = p[2]; } });
+          res.push({ name:name, sc:byName[name].sc, lines:g.lines, lat:la, lon:lo, sub:sub, d:dist(c.lat, c.lng, la, lo) });
+        });
+      });
+      res.sort(function (a, b) { return (b.sc - a.sc) || (a.d - b.d); });
+      return { P:P, res:res.slice(0, 8), seq:seq };
+    });
+  }
+  function houseOn(num, lines) {   // nearest matching house number beside the chosen street, from the map's own data
+    var gm = map.gl, feats = [];
+    try { if (gm.getSource('openmaptiles')) feats = gm.querySourceFeatures('openmaptiles', { sourceLayer:'housenumber' }); } catch (e) {}
+    var best = null, bd = 45;
+    feats.forEach(function (f) {
+      var h = String((f.properties && f.properties.housenumber) || '').toLowerCase().replace(/\s/g, '');
+      var ok = h === num || (/^\d+$/.test(num) && (new RegExp('^' + num + '[a-z]?$').test(h) || h.split(/[-–,]/).indexOf(num) >= 0));
+      if (!ok || !f.geometry || f.geometry.type !== 'Point') return;
+      var q = { lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0] }, kx = 111320 * Math.cos(q.lat * Math.PI / 180);
+      lines.forEach(function (o) { for (var i = 1; i < o.length; i++) { var d = segD(q.lat, q.lon, { lat:o[i - 1][0], lon:o[i - 1][1] }, { lat:o[i][0], lon:o[i][1] }, kx); if (d < bd) { bd = d; best = q; } } });
+    });
+    return best;
+  }
+  function showResult(r, num) {
+    closeSearch(); clearSearch(true);
+    resumeTok++; following = false; returning = false; clearTimeout(panTimer); searchHold = true; $('recentre').style.display = 'block'; panNames(true);
+    var s_ = 90, n_ = -90, w_ = 180, e_ = -180;
+    r.lines.forEach(function (o) {
+      L.polyline(o, { pane:'hl', color:'#e0115f', weight:8, opacity:0.5 }).addTo(searchLayer);
+      o.forEach(function (q) { s_ = Math.min(s_, q[0]); n_ = Math.max(n_, q[0]); w_ = Math.min(w_, q[1]); e_ = Math.max(e_, q[1]); });
+    });
+    var gm = map.gl, brg = headingUp ? (shown || 0) : 0;
+    var cam = gm.cameraForBounds([[w_, s_], [e_, n_]], { padding:60, bearing:brg, maxZoom:17 }) || { center:[r.lon, r.lat], zoom:15.5 };
+    var z = Math.max(num ? 14.6 : 12, Math.min(17, cam.zoom));   // a house number needs street-level map data loaded
+    zoomGoal = zoomView = z + 1; lastView = '';
+    gm.easeTo({ center:cam.center, zoom:z, bearing:brg, duration:700 });
+    var label = shortRoad(r.name) + (r.sub ? ', ' + r.sub : '');
+    $('hlName').textContent = (num ? num + ' ' : '') + label; $('hlBar').style.display = 'flex';
+    if (!num) return;
+    srchMsg('Looking for No. ' + num + '…');
+    var tries = 0;
+    (function look() {
+      if (!searchHold) return;
+      var h = houseOn(num, r.lines);
+      if (h) {
+        var pin = L.marker([h.lat, h.lon], { interactive:false, zIndexOffset:900, icon:L.divIcon({ iconSize:[34, 44], iconAnchor:[17, 42],
+          html:'<svg viewBox="0 0 34 44" width="34" height="44"><path d="M17 43C17 43 3 26 3 16a14 14 0 0 1 28 0c0 10-14 27-14 27z" fill="#e0115f" stroke="#fff" stroke-width="3"/><circle cx="17" cy="16" r="5.5" fill="#fff"/></svg>' }) }).addTo(searchLayer);
+        zoomGoal = zoomView = 18; lastView = '';
+        gm.easeTo({ center:[h.lon, h.lat], zoom:17, bearing:brg, duration:700 });
+      } else if (++tries < 8) setTimeout(look, 600);   // give the map a moment to load the street's tiles
+      else srchMsg('No. ' + num + ' isn\u2019t in the map data here. Showing ' + label);
+    })();
+  }
+  if (map) {
+    $('srchIn').addEventListener('input', function () {
+      clearTimeout(srchTm); var q = this.value;
+      srchTm = setTimeout(function () {
+        if (q.trim().length < 2) { $('srchList').innerHTML = ''; return; }
+        searchStreets(q).then(function (o) {
+          if (o.seq && o.seq !== srchSeq) return;
+          var box = $('srchList'); box.innerHTML = '';
+          if (!o.res.length) { box.innerHTML = '<button type="button" disabled>No match nearby<small>Pan the map to the area and double-tap again</small></button>'; return; }
+          o.res.forEach(function (r) {
+            var b = document.createElement('button'); b.type = 'button';
+            var nm = (o.P.num ? o.P.num + ' ' : '') + shortRoad(r.name);
+            b.innerHTML = nm.replace(/[&<]/g, '') + '<small>' + (r.sub || '').replace(/[&<]/g, '') + '</small>';
+            b.addEventListener('click', function () { showResult(r, o.P.num); });
+            box.appendChild(b);
+          });
+        });
+      }, 220);
+    });
+    $('srchIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { var b = $('srchList').querySelector('button:not([disabled])'); if (b) b.click(); } });
+    $('srchX').addEventListener('click', closeSearch);
+    $('hlLock').addEventListener('click', function () {
+      hlLocked = !hlLocked; this.classList.toggle('on', hlLocked); this.textContent = hlLocked ? 'Locked' : 'Lock';
+    });
+    // double-tap anywhere on the map opens the search
+    (function () {
+      var el = map.getContainer(), last = 0, lx = 0, ly = 0, sx = 0, sy = 0, moved = false;
+      el.addEventListener('touchstart', function (e) { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; moved = false; } else moved = true; }, { passive:true });
+      el.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t && Math.abs(t.clientX - sx) + Math.abs(t.clientY - sy) > 12) moved = true; }, { passive:true });
+      el.addEventListener('touchend', function (e) {
+        if (moved || e.touches.length || e.changedTouches.length !== 1) return;
+        if (e.target.closest && e.target.closest('.hd-mk')) return;
+        var p = e.changedTouches[0], t = Date.now();
+        if (t - last < 330 && Math.abs(p.clientX - lx) + Math.abs(p.clientY - ly) < 40) { last = 0; openSearch(); }
+        else { last = t; lx = p.clientX; ly = p.clientY; }
+      }, { passive:true });
+      map.gl.on('dblclick', openSearch);
+    })();
+  }
   $('recentre').addEventListener('click', resumeFollow);
   // Pinch to zoom the map only (the page itself is locked). Zoom steps as the fingers move.
   (function () {
