@@ -352,6 +352,26 @@
   #hlLock.on { background:#e0115f; color:#fff; border-color:#fff; }
   body.lefty #hlLock { left:auto; right:8px; }
 
+  .hd-mk > * { animation:hdIn .22s ease-out; }
+  @keyframes hdIn { from { opacity:0; } to { opacity:1; } }
+  /* ---- Settings: fixed close button, folding sections ---- */
+  #settings { padding-top:0 !important; }
+  #setTop { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; margin:0 -18px 6px; padding:calc(env(safe-area-inset-top,0px) + 10px) 18px 10px;
+    background:rgba(13,27,46,.94); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  #setTop h2 { margin:0 !important; }
+  #setX { width:42px; height:42px; border-radius:50%; border:0; background:rgba(255,255,255,.14); color:#fff; font-size:20px; font-weight:800; line-height:42px; padding:0; }
+  #settings details > summary { list-style:none; cursor:pointer; position:relative; padding-right:30px; }
+  #settings details > summary::-webkit-details-marker { display:none; }
+  #settings details > summary::after { content:''; position:absolute; right:6px; top:50%; width:9px; height:9px; margin-top:-7px; border-right:2.5px solid currentColor; border-bottom:2.5px solid currentColor; transform:rotate(45deg); opacity:.7; transition:transform .2s; }
+  #settings details[open] > summary::after { transform:rotate(225deg); margin-top:-2px; }
+  #settings details.grp { background:rgba(255,255,255,.06); border-radius:16px; margin-top:10px; padding:0 12px; }
+  #settings details.grp > summary { font-size:21px; font-weight:800; padding:16px 30px 16px 2px; }
+  #settings details.grp > summary small, #settings details.sub > summary small { display:block; font-size:13px; font-weight:600; opacity:.6; margin-top:3px; }
+  #settings details.sub { border-top:1px solid rgba(255,255,255,.12); }
+  #settings details.sub > summary { font-size:18px; font-weight:700; padding:13px 30px 13px 4px; }
+  #settings details.sub[open] { padding-bottom:10px; }
+  #settings details.sub .card { margin-top:0; background:rgba(0,0,0,.18); }
+  #setDone { display:none !important; }   /* the X at the top saves and closes */
 </style>
 </head>
 <body>
@@ -407,78 +427,122 @@
 </div>
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
-  <h2>Settings</h2>
-  <h3>SKIN</h3>
-  <div class="card">
+  <div id="setTop"><h2>Settings</h2><button id="setX" type="button" aria-label="Save and close">&#x2715;</button></div>
+  <details class="grp"><summary>Personalisation<small>Colour ways, avatars, map style, layout</small></summary>
+    <details class="sub"><summary>Colour ways<small>Skins for the whole screen</small></summary>
+      <div class="card">
     <div class="row" style="border:0;display:block"><small>Changes the colours and type of the whole screen, and tints the map. Camera alerts always stay red or orange. Auto uses Classic by day and Cockpit after dark.</small>
       <div id="skinGrid"></div></div>
-  </div>
-  <h3>MAP LOOK</h3>
-  <div class="card">
+      </div>
+    </details>
+    <details class="sub"><summary>Avatars<small>Your arrow or vehicle on the map</small></summary>
+      <div class="card">
+        <div id="avs"><div class="avh">PRACTICAL</div><div class="avs" id="avsP"></div><div class="avh">FUN BUT USABLE</div><div class="avs" id="avsF"></div></div>
+      </div>
+    </details>
+    <details class="sub"><summary>Map style<small>Street directory or Standard, night map, text size</small></summary>
+      <div class="card">
     <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
     <div class="row" style="border:0"><small>Street directory loads a map library and tiles from OpenFreeMap. It falls back to Standard if it can't load. Save Melbourne below to use it without signal.</small></div>
-    <div class="row" style="display:block"><span>Offline Melbourne map<small id="offInfo">Not saved yet</small></span>
-      <div style="display:flex;gap:8px;margin-top:8px"><button id="offGo" type="button" style="flex:1">Save Melbourne for offline</button><button id="offDel" type="button">Delete</button></div>
-      <div id="offBar" style="height:6px;background:#2a3344;border-radius:3px;margin-top:8px;display:none"><div id="offFill" style="height:6px;width:0;background:#2b9de6;border-radius:3px"></div></div></div>
     <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
     <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
-  </div>
-  <h3>YOUR AVATAR</h3>
-  <div class="card"><div id="avs"><div class="avh">PRACTICAL</div><div class="avs" id="avsP"></div><div class="avh">FUN BUT USABLE</div><div class="avs" id="avsF"></div></div></div>
-  <h3>ON THE MAP</h3>
-  <div class="card">
+      </div>
+    </details>
+    <details class="sub"><summary>Layout<small>Left-handed, sideways dash</small></summary>
+      <div class="card">
+    <label class="row"><span>Left-handed layout<small>Moves the map buttons, junction diagram and alerts to the other side and swaps the speed and camera buttons</small></span><input type="checkbox" data-k="lefty"></label>
+    <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Map<small>What shows on the map, and exploring it</small></summary>
+    <details class="sub"><summary>On the map<small>Cameras, lights, gaps, bumps, signs, landmarks</small></summary>
+      <div class="card">
     <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
     <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
     <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
     <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
+    <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
+    <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label. Needs the data rebuild</small></span><input type="checkbox" data-k="landmarks"></label>
+      </div>
+    </details>
+    <details class="sub"><summary>Exploring and search<small>Double-tap search, panning, crosshair, tap a street</small></summary>
+      <div class="card">
     <div class="row"><span>Search a street<small>Double-tap the map, type a street (add a house number for a pin, e.g. 40 Frank St) and pick it to highlight it. Lock keeps it highlighted after re-centring. Double-tap again to clear it. Searches about 15 km around the middle of the map</small></span></div>
     <label class="row"><span>Show side streets when panning<small>When you drag the map, side-street names show even when zoomed out. Your zoom never changes. Street directory map only</small></span><input type="checkbox" data-k="panStreets"></label>
     <label class="row"><span>Street under the crosshair<small>While you pan, a crosshair in the middle of the map names the street and suburb under it</small></span><input type="checkbox" data-k="crosshair"></label>
     <label class="row"><span>Tap a street to name it<small>Tap any road on the map to see its name</small></span><input type="checkbox" data-k="tapName"></label>
-    <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
-    <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label. Needs the data rebuild</small></span><input type="checkbox" data-k="landmarks"></label>
-  </div>
-  <h3>DRIVING VIEW</h3>
-  <div class="card">
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Driving<small>Zoom, AR, radar, the road sign and panels</small></summary>
+    <details class="sub"><summary>Driving view<small>Auto zoom, junction zoom, AR, radar</small></summary>
+      <div class="card">
     <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
     <label class="row"><span>Zoom in at junctions<small>A closer view as you approach lights and roundabouts on main roads</small></span><input type="checkbox" data-k="jzoom"></label>
     <label class="row"><span>AR windscreen view<small>Adds an AR button on the map. It shows your camera with road, camera and junction labels floating over the road ahead. Mount the phone on the windscreen. The camera is only displayed, never recorded or sent anywhere</small></span><input type="checkbox" data-k="ar"></label>
     <label class="row"><span>Radar ring<small>A small round radar showing cameras, lights, roundabouts, junctions and landmarks around you</small></span><input type="checkbox" data-k="radar"></label>
-  </div>
-  <h3>ROAD SIGN AND PANELS</h3>
-  <div class="card">
+      </div>
+    </details>
+    <details class="sub"><summary>Road sign and panels<small>Suburb, junction diagram, next road, speed limit</small></summary>
+      <div class="card">
     <label class="row"><span>Suburb name</span><input type="checkbox" data-k="suburb"></label>
     <label class="row"><span>Junction diagram<small>Before a junction, a small diagram of every road arm with its name and N, E, S or W</small></span><input type="checkbox" data-k="spider"></label>
     <label class="row"><span>Next road panel</span><input type="checkbox" data-k="nextRoad"></label>
     <label class="row"><span>Flash sign when the road name changes</span><input type="checkbox" data-k="flash"></label>
     <label class="row"><span>Tunnel and bridge names<small>Shown on the road sign. Needs the data rebuild</small></span><input type="checkbox" data-k="struct"></label>
     <label class="row"><span>Speed limit sign<small>From map data, so it can be missing or out of date</small></span><input type="checkbox" data-k="limit"></label>
-  </div>
-  <h3>ALERTS</h3>
-  <div class="card">
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Alerts<small>Camera sound and edge glow</small></summary>
+    <details class="sub"><summary>Camera alerts<small>Sound pack and edge glow</small></summary>
+      <div class="card">
     <div class="row" style="display:block"><span>Camera alert sound<small>Tap one to hear it and pick it</small></span><div id="soundGrid"></div></div>
     <label class="row"><span>Camera edge glow<small>The screen edges pulse red when a camera is within 300 m ahead. Silent, works without the buzzer</small></span><input type="checkbox" data-k="glow"></label>
-  </div>
-  <h3>DISPLAY AND POWER</h3>
-  <div class="card">
-    <label class="row"><span>Left-handed layout<small>Moves the map buttons, junction diagram and alerts to the other side and swaps the speed and camera buttons</small></span><input type="checkbox" data-k="lefty"></label>
-    <label class="row"><span>Dash layout when sideways<small>Turn the phone to landscape for a big heading, speed and road name, with the map on the right</small></span><input type="checkbox" data-k="dash"></label>
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Display<small>Red night display, battery saver</small></summary>
+    <details class="sub"><summary>Screen<small>Red display after dark, battery saver</small></summary>
+      <div class="card">
     <label class="row"><span>Red display after dark<small>Turns the whole screen red-only from sunset to sunrise to keep your eyes adjusted</small></span><input type="checkbox" data-k="red"></label>
     <label class="row"><span>Battery saver<small>Updates every 2 seconds and no sign flash. iPhones hide battery level from apps, so this is manual</small></span><input type="checkbox" data-k="saver"></label>
-  </div>
-  <h3>DEMO</h3>
-  <div class="card">
-    <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
-      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div></div>
-  </div>
-  <h3>BACKUP</h3>
-  <div class="row" style="border:0;display:block"><small id="bkInfo"></small>
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Offline and backup<small>Offline Melbourne map, your saved items</small></summary>
+    <details class="sub"><summary>Offline map</summary>
+      <div class="card">
+    <div class="row" style="display:block"><span>Offline Melbourne map<small id="offInfo">Not saved yet</small></span>
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="offGo" type="button" style="flex:1">Save Melbourne for offline</button><button id="offDel" type="button">Delete</button></div>
+      <div id="offBar" style="height:6px;background:#2a3344;border-radius:3px;margin-top:8px;display:none"><div id="offFill" style="height:6px;width:0;background:#2b9de6;border-radius:3px"></div></div></div>
+      </div>
+    </details>
+    <details class="sub"><summary>Backup</summary>
+      <div class="card">
+    <div class="row" style="border:0;display:block"><small id="bkInfo"></small>
     <div class="bk"><button id="bkNow">Back up saved items</button><button id="bkRestore">Restore</button></div>
     <small>Your own cameras, lights and bumps live only on this phone. A backup saves them to Files. The app reminds you monthly.</small>
     <input type="file" id="bkFile" accept=".json,application/json" hidden></div>
-  <p style="font-size:12px;opacity:.6;margin:22px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
-  <p id="verLine" style="font-size:13px;opacity:.75;margin:18px 0 0"></p>
-  <button id="setDone">Done</button>
+      </div>
+    </details>
+  </details>
+  <details class="grp"><summary>Help<small>Demo drive, status dot, version</small></summary>
+    <details class="sub"><summary>Demo drive</summary>
+      <div class="card">
+    <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
+      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div></div>
+      </div>
+    </details>
+    <details class="sub"><summary>About</summary>
+      <div class="card">
+  <p style="font-size:12px;opacity:.6;margin:12px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
+  <p id="verLine" style="font-size:13px;opacity:.75;margin:10px 0 12px"></p>
+      </div>
+    </details>
+  </details>
+  <button id="setDone" hidden>Done</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
@@ -515,7 +579,7 @@
     var gm = this.gl = new maplibregl.Map({ container:el,
       style:withOverlay({ version:8, sources:{}, layers:[{ id:'bg0', type:'background', paint:{ 'background-color':'#f2f2f2' } }] }),
       center:[144.9631, -37.8136], zoom:14, attributionControl:false, dragRotate:false, touchZoomRotate:false, touchPitch:false,
-      pitchWithRotate:false, doubleClickZoom:false, scrollZoom:false, boxZoom:false, keyboard:false, fadeDuration:0,
+      pitchWithRotate:false, doubleClickZoom:false, scrollZoom:false, boxZoom:false, keyboard:false, fadeDuration:220,
       maxZoom:20.5, maxPitch:0, renderWorldCopies:false });
     gm.on('styleimagemissing', function (e) { var f = window.HL_IMAGES[e.id]; if (f) try { f(gm, e.id); } catch (x) {} });
     gm.on('style.load', function () { try { if (!gm.getSource('hd-ov')) { gm.addSource('hd-ov', { type:'geojson', data:ovData }); gm.addLayer(OVL[0]); } } catch (x) {} self._paint(); });
@@ -736,8 +800,8 @@
     for (z = 12; z <= 19; z++) f.push(z, ['all', ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], z] : ['>', ['get', 'zf'], z]]);
     return f;
   }
-  function NAME_SIZE(k) { return ['interpolate', ['linear'], ['zoom'], 13.5, 8.5 * k, 15, 10.5 * k, 16.5, 12.5 * k, 18, 15 * k]; }
-  function nameSizeAt(zm) { var P = [[13.5, 8.5], [15, 10.5], [16.5, 12.5], [18, 15]]; if (zm <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (zm <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (zm - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 15; }
+  function NAME_SIZE(k) { return ['interpolate', ['linear'], ['zoom'], 12, 7 * k, 13.5, 8.5 * k, 15, 10.5 * k, 16.5, 12.5 * k, 18, 15 * k]; }
+  function nameSizeAt(zm) { var P = [[12, 7], [13.5, 8.5], [15, 10.5], [16.5, 12.5], [18, 15]]; if (zm <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (zm <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (zm - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 15; }
   function melShort(n) { for (var i = 0; i < SHORT.length; i++) { var t = SHORT[i][0]; if (n.length > t.length && n.slice(-t.length) === t) return n.slice(0, -t.length) + SHORT[i][1]; } return n; }
   function melwayName(T2) {
     var T = T2 || [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
@@ -858,12 +922,12 @@
     layers = layers.concat(road('mway', ['motorway'], P.mwF, [2.6, 7, 15], P.mwC, [1.4, 1.8, 2.4]));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
-      { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:13.5, filter:nameFilter(true),
-        layout:{ 'symbol-placement':'line', 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':200 },
+      { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:12, filter:nameFilter(true),
+        layout:{ 'symbol-sort-key':['get', 'p'], 'symbol-placement':'line', 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':200 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       // Streets too short for the name along them: written across the street on up to two lines, turned to its angle (as Melway does)
-      { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:13.5, filter:nameFilter(false),
-        layout:{ 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
+      { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:12.5, filter:nameFilter(false),
+        layout:{ 'symbol-sort-key':['get', 'p'], 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
         layout:{ 'text-field':melwayName([[' Reserve', ' Res'], [' Recreation Reserve', ' Rec Res'], [' Park', ' Pk'], [' Gardens', ' Gdns']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 10 * k, 18, 14 * k], 'text-max-width':7 },
@@ -1955,7 +2019,7 @@
   function startPanTimer() { clearTimeout(panTimer); if (searchHold) return; panTimer = setTimeout(resumeFollow, 4000); }
   function panNames(on) {   // while you look around, side-street names show from further out (Street directory map)
     on = !!(on && S.panStreets);
-    ['rname-minor', 'rname-pt'].forEach(function (id) { try { if (map && map.gl.getLayer(id)) map.gl.setLayerZoomRange(id, on ? 11.5 : 13.5, 24); } catch (e) {} });
+    ['rname-minor', 'rname-pt'].forEach(function (id) { try { if (map && map.gl.getLayer(id)) map.gl.setLayerZoomRange(id, on ? 10.5 : (id === 'rname-pt' ? 12.5 : 12), 24); /* panning: names from much further out; driving: as before */ } catch (e) {} });
   }
   function restorePanZoom() { panNames(false); clearSearch(); }
   function resumeFollow() {
@@ -2015,14 +2079,15 @@
     for (i = 0; i < f.length; i += 2) { co.push([f[i + 1], f[i]]); if (i) len += dist(f[i - 2], f[i - 1], f[i], f[i + 1]); }
     var n = melShort(name), cos = Math.cos(f[0] * Math.PI / 180), zf = 99, z;
     for (z = 11; z <= 19; z += 0.25) { if (len / (78271.5 * cos / Math.pow(2, z)) > n.length * 0.68 * nameSizeAt(z) * (S.bigText ? 1.35 : 1) * 1.15) { zf = z; break; } }
-    var out = [{ type:'Feature', properties:{ n:n, zf:zf }, geometry:{ type:'LineString', coordinates:co } }];
+    var pr = -Math.round(len);   // longer streets win when names compete for space
+    var out = [{ type:'Feature', properties:{ n:n, zf:zf, p:pr }, geometry:{ type:'LineString', coordinates:co } }];
     if (zf > 13) {   // short street: label at its middle, turned to the street's angle (never upside down)
       var half = len / 2, run = 0, j = 1;
       for (; j < co.length; j++) { var sl = dist(co[j - 1][1], co[j - 1][0], co[j][1], co[j][0]); if (run + sl >= half) break; run += sl; }
       j = Math.min(j, co.length - 1);
       var A = co[j - 1], B = co[j], ang = -Math.atan2(B[1] - A[1], (B[0] - A[0]) * cos) * 180 / Math.PI;
       if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      out.push({ type:'Feature', properties:{ n:n, zf:zf, r:Math.round(ang) }, geometry:{ type:'Point', coordinates:[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] } });
+      out.push({ type:'Feature', properties:{ n:n, zf:zf, p:pr, r:Math.round(ang) }, geometry:{ type:'Point', coordinates:[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] } });
     }
     return out;
   }
@@ -2031,8 +2096,9 @@
     nmTm = setTimeout(function () {
       nmTm = 0;
       if (!dirOn) return;
-      var b = map.getBounds().pad(0.5), c = map.gl.getCenter(), keys = {};
-      [[b.s, b.w], [b.s, b.e], [b.n, b.w], [b.n, b.e], [c.lat, c.lng]].forEach(function (q) { keys[cellKey(q[0], q[1])] = 1; });
+      var b = map.getBounds().pad(0.25), keys = {}, x0 = Math.floor((b.w + 180) * 10), x1 = Math.floor((b.e + 180) * 10), y0 = Math.floor((b.s + 90) * 10), y1 = Math.floor((b.n + 90) * 10);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 16) return;   // zoomed right out: too wide for street names anyway
+      for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) keys[x + '_' + y] = 1;
       var kl = Object.keys(keys).sort(), key = kl.join(' ') + (S.bigText ? 'B' : '');
       if (key === nmKey) return;   // same area: labels stay exactly as they are
       var seq = ++nmSeq;
@@ -2428,6 +2494,7 @@
     mark(); window.markSkin = mark;
     applySkin(); setInterval(applySkin, 60000);
   })();
+  $('setX').addEventListener('click', function () { $('setDone').click(); });
   // ---- Offline Melbourne map (street directory tiles saved on the phone) ----
   (function () {
     var info = $('offInfo'), go = $('offGo'), del = $('offDel'), bar = $('offBar'), fill = $('offFill'), busy = false, stop = false;
