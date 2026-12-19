@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.0</title>
+<title>Heading · 1.01</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -372,6 +372,20 @@
   #settings details.sub[open] { padding-bottom:10px; }
   #settings details.sub .card { margin-top:0; background:rgba(0,0,0,.18); }
   #setDone { display:none !important; }   /* the X at the top saves and closes */
+  /* top-level sections: big tile with a coloured icon; sub-sections: indented, smaller, with a coloured rule */
+  #settings details.grp { border:1.5px solid rgba(255,255,255,.08); }
+  #settings details.grp[open] { border-color:var(--acc); background:rgba(255,255,255,.08); }
+  #settings details.grp > summary { display:grid; grid-template-columns:44px 1fr; column-gap:12px; align-items:center; padding:14px 34px 14px 2px; }
+  #settings details.grp > summary .gi { grid-row:1 / span 2; width:44px; height:44px; border-radius:12px; background:var(--acc); display:flex; align-items:center; justify-content:center; font-style:normal; font-size:22px; }
+  #settings details.grp > summary b { font-size:21px; font-weight:800; }
+  #settings details.grp > summary small { margin-top:0 !important; }
+  #settings details.grp[open] > summary { border-bottom:1px solid rgba(255,255,255,.1); margin-bottom:6px; }
+  #settings details.sub { border-top:0 !important; margin:6px 0 6px 10px; border-left:3px solid var(--acc); border-radius:0 10px 10px 0; background:rgba(0,0,0,.14); padding-left:4px; }
+  #settings details.sub > summary { font-size:16px !important; font-weight:700; padding:10px 30px 10px 8px !important; opacity:.92; }
+  #settings details.sub > summary small { font-size:12px !important; }
+  #settings details.sub > summary::after { width:7px !important; height:7px !important; border-width:2px !important; }
+  #settings details.sub[open] > summary { color:var(--acc); filter:brightness(1.35); }
+  #settings details.sub .card { margin:0 6px 4px 0; }
 </style>
 </head>
 <body>
@@ -428,7 +442,7 @@
 <div id="addSheet" hidden><div class="box"><h3>Add here</h3><p>Saved on this phone only. Tap an item you added to remove it.</p><button data-k="C">Camera</button><button data-k="L">Traffic lights</button><button data-k="B">Speed bump</button><button class="x" data-k="x">Cancel</button></div></div>
 <div id="settings" hidden>
   <div id="setTop"><h2>Settings</h2><button id="setX" type="button" aria-label="Save and close">&#x2715;</button></div>
-  <details class="grp"><summary>Personalisation<small>Colour ways, avatars, map style, layout</small></summary>
+  <details class="grp" style="--acc:#8e5bd6"><summary><i class="gi">🎨</i><b>Personalisation</b><small>Colour ways, avatars, map style, layout</small></summary>
     <details class="sub"><summary>Colour ways<small>Skins for the whole screen</small></summary>
       <div class="card">
     <div class="row" style="border:0;display:block"><small>Changes the colours and type of the whole screen, and tints the map. Camera alerts always stay red or orange. Auto uses Classic by day and Cockpit after dark.</small>
@@ -443,7 +457,7 @@
     <details class="sub"><summary>Map style<small>Street directory or Standard, night map, text size</small></summary>
       <div class="card">
     <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
-    <div class="row" style="border:0"><small>Street directory loads a map library and tiles from OpenFreeMap. It falls back to Standard if it can't load. Save Melbourne below to use it without signal.</small></div>
+    <div class="row" style="border:0"><small>Street directory loads a map library and tiles from OpenFreeMap. It falls back to Standard if it can't load. To use it without signal, save Melbourne under Offline and backup.</small></div>
     <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
     <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
       </div>
@@ -455,7 +469,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Map<small>What shows on the map, and exploring it</small></summary>
+  <details class="grp" style="--acc:#2b9de6"><summary><i class="gi">🗺️</i><b>Map</b><small>What shows on the map, and exploring it</small></summary>
     <details class="sub"><summary>On the map<small>Cameras, lights, gaps, bumps, signs, landmarks</small></summary>
       <div class="card">
     <label class="row"><span>Cameras and camera alert<small>Icons and the buzzer</small></span><input type="checkbox" data-k="cams"></label>
@@ -475,7 +489,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Driving<small>Zoom, AR, radar, the road sign and panels</small></summary>
+  <details class="grp" style="--acc:#2f9e4f"><summary><i class="gi">🚗</i><b>Driving</b><small>Zoom, AR, radar, the road sign and panels</small></summary>
     <details class="sub"><summary>Driving view<small>Auto zoom, junction zoom, AR, radar</small></summary>
       <div class="card">
     <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
@@ -495,7 +509,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Alerts<small>Camera sound and edge glow</small></summary>
+  <details class="grp" style="--acc:#e0393e"><summary><i class="gi">🔔</i><b>Alerts</b><small>Camera sound and edge glow</small></summary>
     <details class="sub"><summary>Camera alerts<small>Sound pack and edge glow</small></summary>
       <div class="card">
     <div class="row" style="display:block"><span>Camera alert sound<small>Tap one to hear it and pick it</small></span><div id="soundGrid"></div></div>
@@ -503,7 +517,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Display<small>Red night display, battery saver</small></summary>
+  <details class="grp" style="--acc:#f0a020"><summary><i class="gi">📱</i><b>Display</b><small>Red night display, battery saver</small></summary>
     <details class="sub"><summary>Screen<small>Red display after dark, battery saver</small></summary>
       <div class="card">
     <label class="row"><span>Red display after dark<small>Turns the whole screen red-only from sunset to sunrise to keep your eyes adjusted</small></span><input type="checkbox" data-k="red"></label>
@@ -511,7 +525,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Offline and backup<small>Offline Melbourne map, your saved items</small></summary>
+  <details class="grp" style="--acc:#5a6b85"><summary><i class="gi">💾</i><b>Offline and backup</b><small>Offline Melbourne map, your saved items</small></summary>
     <details class="sub"><summary>Offline map</summary>
       <div class="card">
     <div class="row" style="display:block"><span>Offline Melbourne map<small id="offInfo">Not saved yet</small></span>
@@ -528,7 +542,7 @@
       </div>
     </details>
   </details>
-  <details class="grp"><summary>Help<small>Demo drive, status dot, version</small></summary>
+  <details class="grp" style="--acc:#3a8f8f"><summary><i class="gi">❓</i><b>Help</b><small>Demo drive, status dot, version</small></summary>
     <details class="sub"><summary>Demo drive</summary>
       <div class="card">
     <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
