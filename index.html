@@ -411,7 +411,7 @@
     <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
     <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
     <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
-    <label class="row"><span>Show side streets when panning<small>When you drag the map, it zooms in to street level so side streets and their names show, then goes back to your zoom when it re-centres</small></span><input type="checkbox" data-k="panStreets"></label>
+    <label class="row"><span>Show side streets when panning<small>When you drag the map, side-street names show even when zoomed out. Your zoom never changes. Street directory map only</small></span><input type="checkbox" data-k="panStreets"></label>
     <label class="row"><span>Street under the crosshair<small>While you pan, a crosshair in the middle of the map names the street and suburb under it</small></span><input type="checkbox" data-k="crosshair"></label>
     <label class="row"><span>Tap a street to name it<small>Tap any road on the map to see its name, and how far and which way it is from you</small></span><input type="checkbox" data-k="tapName"></label>
     <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
@@ -704,8 +704,8 @@
     loc:'#8f7a3a', ter:'#7d8798', sec:'#d98426', pri:'#e6ebf2', mwF:'#2fbf5a', mwC:'#06361a',
     hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
   // Melway-style short street types: Frank Street -> FRANK ST, Ridgeview Court -> RIDGEVIEW CT
-  function melwayName() {
-    var T = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
+  function melwayName(T2) {
+    var T = T2 || [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
       [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
       [' Freeway', ' Fwy'], [' Parkway', ' Pkwy'], [' Esplanade', ' Esp'], [' Rise', ' Rise']];
     var n = ['var', 'n'], len = ['length', n], c = ['case'];
@@ -751,6 +751,25 @@
         x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(5, 5, 30, 30, 6); x.fill();
       }), { pixelRatio:2, stretchX:[[11, 29]], stretchY:[[11, 29]], content:[8, 7, 32, 33] });
     };
+    function badge(bg, txt) {
+      return function (gm, id) {
+        gm.addImage(id, canvas(36, 36, function (x) {
+          x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(0, 0, 36, 36, 8); x.fill();
+          x.fillStyle = bg; x.beginPath(); x.roundRect(3, 3, 30, 30, 6); x.fill();
+          x.fillStyle = '#ffffff'; x.font = 'bold 22px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 18, 19);
+        }), { pixelRatio:2 });
+      };
+    }
+    HL_IMAGES['ic-hosp'] = badge('#1a6fd1', 'H');
+    HL_IMAGES['ic-pol'] = badge('#13306b', 'P');
+    HL_IMAGES['ic-fuel'] = function (gm, id) {   // Melway's purple petrol pump
+      gm.addImage(id, canvas(32, 36, function (x) {
+        x.fillStyle = '#8e2b7f'; x.beginPath(); x.roundRect(5, 4, 16, 28, 3); x.fill();
+        x.fillStyle = '#ffffff'; x.fillRect(8, 8, 10, 7);
+        x.strokeStyle = '#8e2b7f'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(21, 12); x.lineTo(27, 16); x.lineTo(27, 27); x.stroke();
+      }), { pixelRatio:2 });
+    };
+    HL_IMAGES['ic-dot'] = function (gm, id) { gm.addImage(id, canvas(14, 14, function (x) { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 14, 14); x.fillStyle = '#111111'; x.fillRect(2, 2, 10, 10); }), { pixelRatio:2 }); };
     HL_IMAGES['ow'] = function (gm, id) {
       gm.addImage(id, canvas(36, 18, function (x) {
         x.strokeStyle = '#3d3a30'; x.fillStyle = '#3d3a30'; x.lineWidth = 3; x.lineCap = 'round';
@@ -767,7 +786,9 @@
       delete src.fromBase;
     }
     var sid = 'openmaptiles', glyphs = (base && base.glyphs) || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';
-    if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; });
+    var ital = 'Noto Sans Italic';
+    if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; if (f && f.length && /italic/i.test(f[0]) && !/bold/i.test(f[0])) ital = f[0]; });
+    var fc = function (cl) { return ['coalesce', ['get', cl], '']; };
     var W = function (a, b, c) { return ['interpolate', ['exponential', 1.4], ['zoom'], 12, a, 16, b, 19, c]; };
     var cls = function (list) { return ['in', ['get', 'class'], ['literal', list]]; };
     var road = function (id, list, color, w, cas, add) {
@@ -806,16 +827,33 @@
         layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 13.5, 9.5 * k, 18, 15 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.04, 'text-max-angle':35, 'text-padding':1 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
-        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 13 * k], 'text-max-width':6 },
-        paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.5 } },
+        layout:{ 'text-field':melwayName([[' Reserve', ' Res'], [' Recreation Reserve', ' Rec Res'], [' Park', ' Pk'], [' Gardens', ' Gdns']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 10 * k, 18, 14 * k], 'text-max-width':7 },
+        paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
+      // ---- Melway details: creek names, Play, Vet, petrol, police, hospitals, schools ----
+      { id:'water-name', type:'symbol', source:sid, 'source-layer':'waterway', minzoom:13, filter:['has', 'name'],
+        layout:{ 'symbol-placement':'line', 'text-field':melwayName([[' Creek', ' Ck'], [' River', ' R']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 13, 10 * k, 18, 15 * k], 'text-max-angle':35, 'symbol-spacing':500 },
+        paint:{ 'text-color':night ? '#7fb4ff' : '#2b8fd8', 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
+      { id:'poi-fuel', type:'symbol', source:sid, 'source-layer':'poi', minzoom:14.5, filter:['any', ['==', fc('class'), 'fuel'], ['==', fc('subclass'), 'fuel']],
+        layout:{ 'icon-image':'ic-fuel', 'icon-size':['interpolate', ['linear'], ['zoom'], 14.5, 0.75, 18, 1.1], 'icon-allow-overlap':true } },
+      { id:'poi-pol', type:'symbol', source:sid, 'source-layer':'poi', minzoom:14, filter:['any', ['==', fc('class'), 'police'], ['==', fc('subclass'), 'police']],
+        layout:{ 'icon-image':'ic-pol', 'icon-size':['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1], 'icon-allow-overlap':true, 'text-field':'Police', 'text-font':[ital], 'text-size':11 * k, 'text-offset':[0, 1.3], 'text-anchor':'top', 'text-optional':true },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
+      { id:'poi-hosp', type:'symbol', source:sid, 'source-layer':'poi', minzoom:14, filter:['any', ['==', fc('class'), 'hospital'], ['==', fc('subclass'), 'hospital']],
+        layout:{ 'icon-image':'ic-hosp', 'icon-size':['interpolate', ['linear'], ['zoom'], 14, 0.7, 18, 1], 'icon-allow-overlap':true, 'text-field':['get', 'name'], 'text-font':[ital], 'text-size':11 * k, 'text-max-width':8, 'text-offset':[0, 1.3], 'text-anchor':'top', 'text-optional':true },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
+      { id:'poi-play', type:'symbol', source:sid, 'source-layer':'poi', minzoom:15.5, filter:['any', ['==', fc('class'), 'playground'], ['==', fc('subclass'), 'playground']],
+        layout:{ 'icon-image':'ic-dot', 'icon-size':0.8, 'text-field':'Play', 'text-font':[ital], 'text-size':11 * k, 'text-anchor':'left', 'text-offset':[0.6, 0], 'text-optional':true },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
+      { id:'poi-vet', type:'symbol', source:sid, 'source-layer':'poi', minzoom:15.5, filter:['any', ['==', fc('class'), 'veterinary'], ['==', fc('subclass'), 'veterinary']],
+        layout:{ 'icon-image':'ic-dot', 'icon-size':0.8, 'text-field':'Vet', 'text-font':[ital], 'text-size':11 * k, 'text-anchor':'left', 'text-offset':[0.6, 0], 'text-optional':true },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
+      { id:'poi-sch', type:'symbol', source:sid, 'source-layer':'poi', minzoom:15, filter:['any', ['in', fc('class'), ['literal', ['school', 'college', 'kindergarten']]], ['in', fc('subclass'), ['literal', ['school', 'college', 'kindergarten']]]],
+        layout:{ 'text-field':melwayName([[' Primary School', ' Prim. Sch.'], [' Secondary College', ' Sec. Coll.'], [' High School', ' High Sch.'], [' Kindergarten', ' Kinder'], [' School', ' Sch.'], [' College', ' Coll.']]),
+          'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 15, 10 * k, 18, 13 * k], 'text-max-width':7 },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
       { id:'oneway', type:'symbol', source:sid, 'source-layer':'transportation', minzoom:16, filter:['all', ['has', 'oneway'], ['!=', ['get', 'oneway'], 0], cls(['minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk'])],
         layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':'ow', 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
         paint:{ 'icon-opacity':night ? 0.55 : 0.8 } },
-      { id:'rref', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:11, filter:['all', cls(['motorway', 'trunk', 'primary', 'secondary']), ['has', 'ref']],
-        layout:{ 'symbol-placement':'line', 'symbol-spacing':480, 'text-field':['get', 'ref'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 10 * k, 17, 12.5 * k],
-          'icon-image':['case', ['==', ['slice', ['get', 'ref'], 0, 1], 'M'], 'sh-g', 'sh-b'], 'icon-text-fit':'both', 'icon-text-fit-padding':[1, 3, 1, 3],
-          'icon-rotation-alignment':'viewport', 'text-rotation-alignment':'viewport', 'text-max-angle':30 },
-        paint:{ 'text-color':['case', ['==', ['slice', ['get', 'ref'], 0, 1], 'M'], '#ffffff', '#1a6fd1'] } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
         paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
@@ -1330,8 +1368,8 @@
           var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
           if (nm.length > 1 && mj.length) js.push({ lat:j[0], lon:j[1], names:nm, major:mj });
         });
-        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 1500) cl.push({ lat:t[0], lon:t[1], k:'L' }); });
-        (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 1500) cl.push({ lat:r[0], lon:r[1], k:'R' }); });
+        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 2500) cl.push({ lat:t[0], lon:t[1], k:'L' }); });
+        (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 2500) cl.push({ lat:r[0], lon:r[1], k:'R' }); });
         if (zoom >= 14) (c.l || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1000) lvs.push(q); });
         if (S.landmarks) (c.v || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1500) lms.push(q); });
         if (zoom >= 16 && S.stops) (c.k || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 600) sgs.push(q); });
@@ -1367,6 +1405,7 @@
         html:'<div class="cam"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
       camMarkers = {}; camHot = '';
       cs.forEach(function (m) {
+        if (zoom < 14) return;   // detailed camera icons only at street level (alerts still work at any zoom)
         var mk = L.marker([m.lat, m.lon], { icon:camIcon, interactive:true, keyboard:false }).addTo(camLayer);
         camMarkers[m.lat + ',' + m.lon] = mk;
         mk.on('click', function () {
@@ -1557,7 +1596,7 @@
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = isR ? 'NEXT ROUNDABOUT' : 'NEXT TRAFFIC LIGHTS';
     $('nextRoadName').textContent = ctl.name ? shortRoad(ctl.name) : 'Roundabout';
-    $('nextRoadDistance').textContent = at ? (isR ? 'AT ROUNDABOUT' : 'AT LIGHTS') : m + ' m';
+    $('nextRoadDistance').textContent = at ? (isR ? 'AT ROUNDABOUT' : 'AT LIGHTS') : ctl.d >= 1000 ? (ctl.d / 1000).toFixed(1) + ' km' : m + ' m';
     $('nextRoadState').textContent = at ? (isR ? 'Roundabout reached' : 'Lights reached') : near ? '↑ Approaching' : '↑ Ahead';
     var sn = sideNames(ctl.c, lat, lon, hd);
     if (sn) { $('nextRoadState').textContent = '← ' + shortRoad(sn.l) + '  ·  ' + shortRoad(sn.r) + ' →'; $('nextRoadState').style.fontSize = '16px'; }
@@ -1583,7 +1622,7 @@
     });
     if (!bw) return false;
     var w = bw, dir = bdir, idx = dir > 0 ? bi : bi - 1, acc = dist(lat, lon, w.g[idx].lat, w.g[idx].lon), found = [], steps = 0;
-    while (acc < 700 && !found.length && steps++ < 600) {
+    while (acc < 1500 && !found.length && steps++ < 1200) {
       var pt = w.g[idx], ent = vm.m[vkey(pt)] || [], nm = null;
       ent.forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && rkey(n) !== cur && (!e.w.minor || e.w.tert || (vm.len[rkey(n)] || 0) >= 700)) nm = n; });   // main roads, collector roads and long through streets only; never short side streets
       if (nm && acc >= 20) found.push({ n:nm, d:acc });
@@ -1608,6 +1647,69 @@
     $('ahead').style.display = 'none';
     return true;
   }
+  // ---- Lights and roundabouts first (1.0): follows the road you're on, round its bends, up to 1.5 km ahead,
+  // and returns the first traffic-light or roundabout intersection on it.
+  var ctlGrid = null, ctlGridSrc = null;
+  function ctlCands(lat, lon) {
+    if (ctlGridSrc !== ctlList) {
+      ctlGridSrc = ctlList; ctlGrid = {};
+      ctlList.forEach(function (c) { var k = Math.round(c.lat * 500) + ',' + Math.round(c.lon * 500); (ctlGrid[k] || (ctlGrid[k] = [])).push(c); });
+    }
+    var a = Math.round(lat * 500), b = Math.round(lon * 500), out = [];
+    for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var g = ctlGrid[(a + i) + ',' + (b + j)]; if (g) out = out.concat(g); }
+    return out;
+  }
+  function walkAlong(lat, lon, hd, maxD, visit) {
+    var cur = rkey(lastRoad);
+    if (!cur || offRoad || !snapWays.length || hd == null) return false;
+    if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), bw = null, bi = 0, bd = 25, bdir = 1;
+    snapWays.forEach(function (w) {
+      if (rkey(w.name) !== cur || lat < w.b[0] || lat > w.b[1] || lon < w.b[2] || lon > w.b[3]) return;
+      for (var i = 1; i < w.g.length; i++) {
+        var d = segD(lat, lon, w.g[i - 1], w.g[i], kx);
+        if (d < bd) { bd = d; bw = w; bi = i; var sb = norm(Math.atan2((w.g[i].lon - w.g[i - 1].lon) * kx, (w.g[i].lat - w.g[i - 1].lat) * 111320) * 180 / Math.PI); bdir = Math.abs(diff(sb, hd)) <= 90 ? 1 : -1; }
+      }
+    });
+    if (!bw) return false;
+    var w = bw, dir = bdir, idx = dir > 0 ? bi : bi - 1, prev = { lat:lat, lon:lon }, acc = 0, steps = 0;
+    while (acc < maxD && steps++ < 1200) {
+      var pt = w.g[idx];
+      if (visit(prev, pt, acc)) return true;
+      acc += dist(prev.lat, prev.lon, pt.lat, pt.lon); prev = pt;
+      var ni = idx + dir;
+      if (ni < 0 || ni >= w.g.length) {   // end of this piece: carry on along the same road if it continues
+        var ent = vm.m[vkey(pt)] || [], nx = null;
+        ent.forEach(function (e) { if (!nx && e.w !== w && rkey(e.w.name) === cur && (e.i === 0 || e.i === e.w.g.length - 1)) nx = e; });
+        if (!nx) break;
+        w = nx.w; dir = nx.i === 0 ? 1 : -1; ni = nx.i + dir;
+        if (ni < 0 || ni >= w.g.length) break;
+      }
+      idx = ni;
+    }
+    return false;
+  }
+  function controlAhead(lat, lon, hd, maxD) {
+    var cur = rkey(lastRoad), best = null;
+    walkAlong(lat, lon, hd, maxD, function (a, b, acc) {
+      var kx = 111320 * Math.cos(a.lat * Math.PI / 180), segL = dist(a.lat, a.lon, b.lat, b.lon), n = Math.max(1, Math.ceil(segL / 120)), seen = {}, hit = null;
+      for (var s_ = 0; s_ <= n; s_++) {
+        var t = s_ / n;
+        ctlCands(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t).forEach(function (c) {
+          var id = c.lat + ',' + c.lon; if (seen[id]) return; seen[id] = 1;
+          if (segD(c.lat, c.lon, a, b, kx) > (c.k === 'R' ? 32 : 25)) return;
+          var along = acc + dist(a.lat, a.lon, c.lat, c.lon);
+          if (along < 20 || (hit && along >= hit.d)) return;
+          var cross = roadsNear(c.lat, c.lon, null, 40).filter(function (r) { return r.name !== '~' && rkey(r.name) !== cur; })[0];
+          if (c.k === 'L' && !cross) return;   // lights with no crossing road are pedestrian crossings
+          hit = { c:c, d:along, name:cross ? cross.name : '' };
+        });
+      }
+      if (hit) { best = hit; return true; }
+      return false;
+    });
+    return best;
+  }
   function updateAhead(lat, lon, hd) {
     var cur = rkey(lastRoad), best = null, bestD = 1e9;
     for (var pass = 0; pass < 2 && !best; pass++) {
@@ -1625,11 +1727,11 @@
         best = { j:j, name:target, d:d }; bestD = d;
       });
     }
-    var ctl = nextControl(lat, lon, hd);
-    if (ctl && (!best || best.d > 450 || ctl.d + 30 < best.d)) { showControl(ctl, lat, lon, hd); return; }
+    // Lights and roundabouts come first, up to 1.5 km ahead along your road; other junctions only when there are none.
+    var ctl = controlAhead(lat, lon, hd, 1500) || nextControl(lat, lon, hd, 450);
+    if (ctl) { showControl(ctl, lat, lon, hd); return; }
     if (!best || best.d > 450) {
-      // Main road with no lights or roundabout within 1 km: show the next road that crosses instead.
-      if (!nextControl(lat, lon, hd, 1000) && streetAhead(lat, lon, hd)) return;
+      if (streetAhead(lat, lon, hd)) return;
       clearAhead(); return;
     }
     var at = best.d < 50;
@@ -1652,7 +1754,7 @@
   var vm = null;
   function vkey(pt) { return Math.round(pt.lat * 1e5) + ',' + Math.round(pt.lon * 1e5); }
   function buildVm(lat, lon) {
-    var m = {}, len = {}, la = 0.0065, lo = 0.0085;
+    var m = {}, len = {}, la = 0.015, lo = 0.02;
     snapWays.forEach(function (w) {
       if (w.name === '~' || w.b[1] < lat - la || w.b[0] > lat + la || w.b[3] < lon - lo || w.b[2] > lon + lo) return;
       var rk_ = rkey(w.name);
@@ -1786,7 +1888,7 @@
   function drawFarCams() {
     if (!map || !farLayer) return;
     farLayer.clearLayers();
-    if (!S.cams || zoom > 13 || zoom < 11) return;   // zoomed right out: hidden. From about suburb-level zoom they appear   // close up, the detailed cameras take over
+    if (!S.cams || zoom !== 13) return;   // zoomed out: no cameras. Suburb level (13): grouped. Street level (14+): one each   // zoomed right out: hidden. From about suburb-level zoom they appear   // close up, the detailed cameras take over
     if (!farCams) {
       if (!farBusy && LOCAL) {
         farBusy = true;
@@ -1796,11 +1898,10 @@
       return;
     }
     var b = map.getBounds().pad(0.15), hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
-    var cellDeg = (zoom >= 12 ? 150 : zoom >= 10 ? 600 : 2500) / 111320, grid = {};
+    var cellDeg = 400 / 111320, grid = {};
     farCams.forEach(function (q) {
       if (!b.contains([q[0], q[1]])) return;
       if (hid.some(function (h) { return dist(q[0], q[1], h[0], h[1]) < 60; })) return;
-      if (camList.some(function (c) { return dist(q[0], q[1], c.lat, c.lon) < 60; })) return;   // already drawn in detail
       var k = Math.floor(q[0] / cellDeg) + ',' + Math.floor(q[1] / cellDeg), g = grid[k];
       if (!g) grid[k] = { la:q[0], lo:q[1], n:1 }; else { g.la = (g.la * g.n + q[0]) / (g.n + 1); g.lo = (g.lo * g.n + q[1]) / (g.n + 1); g.n++; }
     });
@@ -1812,7 +1913,11 @@
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
   var panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
   function startPanTimer() { clearTimeout(panTimer); panTimer = setTimeout(resumeFollow, 4000); }
-  function restorePanZoom() { if (panPrevZoom != null) { zoomGoal = panPrevZoom; zvTau = 0.35; panPrevZoom = null; } }
+  function panNames(on) {   // while you look around, side-street names show from further out (Street directory map)
+    on = !!(on && S.panStreets);
+    try { if (map && map.gl.getLayer('rname-minor')) map.gl.setLayerZoomRange('rname-minor', on ? 11.5 : 13.5, 24); } catch (e) {}
+  }
+  function restorePanZoom() { panNames(false); }
   function resumeFollow() {
     clearTimeout(panTimer); restorePanZoom();
     if (!map || following || !disp) { $('recentre').style.display = 'none'; return; }
@@ -1827,7 +1932,7 @@
   if (map) {
     map.on('dragstart', function () {
       if (pinchOn) return; resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block';
-      if (S.panStreets && panPrevZoom == null && zoomGoal < 16.5) { panPrevZoom = zoomGoal; zoomGoal = 16.5; zvTau = 0.35; }   // street level, glides in as you let go
+      panNames(true);   // side-street names at the zoom you're at; the zoom itself never changes
     });
     map.on('dragend', startPanTimer);
     // Press and hold on the map to add a camera there (saved on this phone only).
@@ -2102,7 +2207,7 @@
           var jobs = [], z, x, y;
           for (z = 0; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)); }
           var gl = st.glyphs || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-          for (var a = 0; a < 65536; a += 256) jobs.push(gl.replace('{fontstack}', encodeURIComponent('Noto Sans Bold')).replace('{range}', a + '-' + (a + 255)));
+          ['Noto Sans Bold', 'Noto Sans Italic'].forEach(function (fnt) { for (var a = 0; a < 65536; a += 256) jobs.push(gl.replace('{fontstack}', encodeURIComponent(fnt)).replace('{range}', a + '-' + (a + 255))); });
           var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
           return new Promise(function (ok) {
             function next() {
@@ -2220,12 +2325,13 @@
   window.addEventListener('resize', function () { setTimeout(applyDash, 100); });
   applyDash();
   // ---- Version and update check (looks only at this app's own page) ----
-  var VER = (document.title.match(/v\d+/) || ['v?'])[0];
+  var VER = (document.title.match(/·\s*(v\d+|\d+\.\d+)/) || [0, '?'])[1];
+  function verNum(v) { var m = /^v(\d+)$/.exec(v); return m ? +m[1] / 1000 : parseFloat(v) || 0; }   // v85 < 1.0 < 1.1
   function checkVer() {
     var el = $('verLine'); el.textContent = 'Version ' + VER;
     fetch('index.html?cb=' + Date.now(), { cache:'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
-      var m = t.match(/<title>Heading · (v\d+)/);
-      if (m && parseInt(m[1].slice(1), 10) > parseInt(VER.slice(1), 10)) {
+      var m = t.match(/<title>Heading · (v\d+|\d+\.\d+)/);
+      if (m && verNum(m[1]) > verNum(VER)) {
         el.innerHTML = 'Version ' + VER + ' · newer ' + m[1] + ' is ready <button id="verGo" style="margin-left:8px;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;background:#fff;color:#0d1b2e">Update now</button>';
         $('verGo').addEventListener('click', function () {
           var done = function () { location.reload(); };
@@ -2975,7 +3081,8 @@
     var now = Date.now();
     if (now - stepT < 8) return;   // every frame (the phone is on charge)
     stepT = now;
-    if (Math.abs(zoomView - zoomGoal) > 0.002) {   // the glide is a GPU scale of the map layer, so it costs almost nothing per frame
+    if (map && map.touching && !pinchOn) zvT = now;
+    else if (Math.abs(zoomView - zoomGoal) > 0.002) {   // the glide is a GPU scale of the map layer, so it costs almost nothing per frame
       var zdt = Math.min(0.25, (now - (zvT || now - 30)) / 1000); zvT = now;
       zoomView += (zoomGoal - zoomView) * (1 - Math.exp(-zdt / zvTau));
       if (Math.abs(zoomView - zoomGoal) < 0.003) zoomView = zoomGoal;
@@ -2983,6 +3090,7 @@
     if (Math.abs(zoomView - zoom) > 0.55) {   // the whole-number level used for data detail follows the drawn zoom
       zoom = Math.max(7, Math.min(20, Math.round(zoomView))); refreshForZoom();
     }
+    if (!started) { zoomView = zoomGoal; return; }   // start screen showing: leave the map alone so the backdrop stays smooth
     var t = predicted(now);
     if (!t) return;
     if (!disp || dist(disp.lat, disp.lon, t.lat, t.lon) > 80) disp = { lat:t.lat, lon:t.lon };
