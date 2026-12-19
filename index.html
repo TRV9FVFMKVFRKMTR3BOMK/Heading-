@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · v84</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<title>Heading · 1.0</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
   * { box-sizing:border-box; margin:0; }
@@ -51,7 +51,10 @@
   #stage { flex:1; min-height:0; display:flex; flex-direction:column; }
   #mapwrap { isolation:isolate; flex:1; min-height:0; position:relative; overflow:hidden; margin:6px 12px 0;
     border-radius:10px; border:3px solid var(--frame); background:#f2f2f2; }
-  #map { position:absolute; z-index:0; width:180%; height:180%; left:-40%; top:-40%; background:#f2f2f2; transform-origin:50% 50%; transform:rotate(0deg); will-change:transform; }
+  #map { position:absolute; z-index:0; inset:0; background:#f2f2f2; }
+  #map .maplibregl-canvas { outline:none; }
+  #map.dir .hd-roadlabel { display:none !important; }
+  .hd-roadlabel { position:absolute; left:0; top:0; transform:translate(-50%, -50%); white-space:nowrap; }
   #meArrow { width:46px; height:46px; transform-origin:50% 50%; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
   #meArrow svg { width:100%; height:100%; display:block; }
   #recentre { display:none; position:absolute; right:8px; bottom:30px; z-index:5; height:40px; min-width:0; font-size:16px; padding:0 14px; }
@@ -324,6 +327,15 @@
   body.lefty #mapwrap #gpsStatus { left:auto; right:0; }
   body.lefty #mapwrap #meta { direction:rtl; }
   body.lefty #mapwrap #meta > * { direction:ltr; }
+  /* ---- Exploring: crosshair and tap-a-street label ---- */
+  #xhair { display:none; position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; z-index:4; pointer-events:none; }
+  #xhair::before, #xhair::after { content:''; position:absolute; background:#d62839; box-shadow:0 0 0 1.5px #fff; border-radius:2px; }
+  #xhair::before { left:14px; top:0; width:2px; height:30px; }
+  #xhair::after { top:14px; left:0; height:2px; width:30px; }
+  #xhairLbl, #tapTip { display:none; position:absolute; z-index:6; pointer-events:none; background:rgba(8,17,31,.88); color:#fff; font-weight:800; font-size:15px;
+    padding:6px 11px; border-radius:10px; white-space:nowrap; max-width:88%; overflow:hidden; text-overflow:ellipsis; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+  #xhairLbl { left:50%; top:calc(50% + 22px); transform:translateX(-50%); }
+  #tapTip { transform:translate(-50%, calc(-100% - 12px)); }
 </style>
 </head>
 <body>
@@ -334,6 +346,7 @@
     <div id="map"></div>
     <span id="gpsStatus" class="waiting" role="status" aria-label="GPS and map loading" title="Waiting for GPS and map data"><span>GPS</span><span id="gpsLight"></span></span>
     <button class="mb" id="recentre">Re-centre</button>
+    <div id="xhair"></div><div id="xhairLbl"></div><div id="tapTip"></div>
     <div id="mapbtns">
       <button class="mb" id="orient">Map: North up</button>
     </div>
@@ -389,7 +402,6 @@
       <div id="offBar" style="height:6px;background:#2a3344;border-radius:3px;margin-top:8px;display:none"><div id="offFill" style="height:6px;width:0;background:#2b9de6;border-radius:3px"></div></div></div>
     <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
     <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
-    <label class="row"><span>Street names above icons<small>Street directory look only</small></span><input type="checkbox" data-k="labelsTop"></label>
   </div>
   <h3>YOUR AVATAR</h3>
   <div class="card"><div id="avs"><div class="avh">PRACTICAL</div><div class="avs" id="avsP"></div><div class="avh">FUN BUT USABLE</div><div class="avs" id="avsF"></div></div></div>
@@ -399,6 +411,9 @@
     <label class="row"><span>Traffic lights</span><input type="checkbox" data-k="lights"></label>
     <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
     <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
+    <label class="row"><span>Show side streets when panning<small>When you drag the map, it zooms in to street level so side streets and their names show, then goes back to your zoom when it re-centres</small></span><input type="checkbox" data-k="panStreets"></label>
+    <label class="row"><span>Street under the crosshair<small>While you pan, a crosshair in the middle of the map names the street and suburb under it</small></span><input type="checkbox" data-k="crosshair"></label>
+    <label class="row"><span>Tap a street to name it<small>Tap any road on the map to see its name, and how far and which way it is from you</small></span><input type="checkbox" data-k="tapName"></label>
     <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close. Needs the data rebuild</small></span><input type="checkbox" data-k="stops"></label>
     <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label. Needs the data rebuild</small></span><input type="checkbox" data-k="landmarks"></label>
   </div>
@@ -445,7 +460,176 @@
   <button id="setDone">Done</button>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>
+// ---- Map engine (v85): MapLibre draws the whole map (base map, your roads and every icon), so turning,
+// zooming and panning are native and smooth, and street names stay upright in Heading up. This small adapter
+// keeps the few Leaflet-style calls the rest of the app was written with.
+(function () {
+  if (!window.maplibregl) return;
+  var OVL = [{ id:'hd-ov', type:'line', source:'hd-ov', layout:{ 'line-cap':'round', 'line-join':'round' },
+    paint:{ 'line-color':['get', 'c'], 'line-width':['get', 'w'], 'line-opacity':['get', 'o'] } }];
+  var ovData = { type:'FeatureCollection', features:[] };
+  window.HL_IMAGES = {};
+  function ll(p) { return Array.isArray(p) ? { lat:+p[0], lng:+p[1] } : { lat:+p.lat, lng:+(p.lng != null ? p.lng : p.lon) }; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+  function withOverlay(style) {
+    var s = Object.assign({}, style);
+    s.sources = Object.assign({}, style.sources, { 'hd-ov':{ type:'geojson', data:ovData } });
+    s.layers = style.layers.filter(function (l) { return l.id !== 'hd-ov'; }).concat(OVL);
+    return s;
+  }
+  function rasterPaint(el) {
+    var n = el.classList.contains('night'), b = el.classList.contains('big');
+    return n ? { 'raster-saturation':-1, 'raster-brightness-min':0.78, 'raster-brightness-max':0.06, 'raster-contrast':0.1 }
+             : { 'raster-saturation':-1, 'raster-brightness-min':0, 'raster-brightness-max':(b ? 0.95 : 0.96), 'raster-contrast':(b ? 0.4 : 0.3) };
+  }
+  function Bounds(s, w, n, e) { this.s = s; this.w = w; this.n = n; this.e = e; }
+  Bounds.prototype.pad = function (r) { var h = (this.n - this.s) * r, x = (this.e - this.w) * r; return new Bounds(this.s - h, this.w - x, this.n + h, this.e + x); };
+  Bounds.prototype.contains = function (p) { var q = ll(p); return q.lat >= this.s && q.lat <= this.n && q.lng >= this.w && q.lng <= this.e; };
+
+  function HMap(id) {
+    var el = document.getElementById(id), self = this;
+    this._el = el; this._base = null; this._tile = null; this._lines = []; this._fl = 0;
+    var gm = this.gl = new maplibregl.Map({ container:el,
+      style:withOverlay({ version:8, sources:{}, layers:[{ id:'bg0', type:'background', paint:{ 'background-color':'#f2f2f2' } }] }),
+      center:[144.9631, -37.8136], zoom:14, attributionControl:false, dragRotate:false, touchZoomRotate:false, touchPitch:false,
+      pitchWithRotate:false, doubleClickZoom:false, scrollZoom:false, boxZoom:false, keyboard:false, fadeDuration:0,
+      maxZoom:20.5, maxPitch:0, renderWorldCopies:false });
+    gm.on('styleimagemissing', function (e) { var f = window.HL_IMAGES[e.id]; if (f) try { f(gm, e.id); } catch (x) {} });
+    gm.on('style.load', function () { try { if (!gm.getSource('hd-ov')) { gm.addSource('hd-ov', { type:'geojson', data:ovData }); gm.addLayer(OVL[0]); } } catch (x) {} self._paint(); });
+    this.dragging = { enable:function () { gm.dragPan.enable(); }, disable:function () { gm.dragPan.disable(); } };
+    // A finger (or mouse) on the map: the app holds off moving the camera so the drag isn't cancelled.
+    this.touching = false;
+    var down = function () { self.touching = true; }, up = function (e) { self.touching = !!(e.touches && e.touches.length); };
+    ['pointerdown', 'touchstart', 'mousedown'].forEach(function (t) { el.addEventListener(t, down, { capture:true, passive:true }); });
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(function (t) { window.addEventListener(t, up, { capture:true, passive:true }); });
+    new MutationObserver(function () { self._paint(); self._dirty(); }).observe(el, { attributes:true, attributeFilter:['class'] });
+  }
+  // The app counts zoom the Leaflet way (256 px tiles); MapLibre's levels are one step wider, so it is drawn at z - 1.
+  HMap.prototype.setView = function (p, z) { var q = ll(p); this.gl.jumpTo({ center:[q.lng, q.lat], zoom:z - 1 }); return this; };
+  HMap.prototype.getCenter = function () { var c = this.gl.getCenter(); return { lat:c.lat, lng:c.lng }; };
+  HMap.prototype.getBounds = function () { var b = this.gl.getBounds(); return new Bounds(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()); };
+  HMap.prototype.on = function (evs, fn) { var gm = this.gl; evs.split(' ').forEach(function (e) { gm.on(e, fn); }); return this; };
+  HMap.prototype.invalidateSize = function () { this.gl.resize(); return this; };
+  HMap.prototype.createPane = function () { return { style:{} }; };
+  HMap.prototype.getPane = function () { return { style:{} }; };
+  HMap.prototype.getContainer = function () { return this._el; };
+  HMap.prototype.containerPointToLatLng = function (pt) { var u = this.gl.unproject(pt); return { lat:u.lat, lng:u.lng }; };
+  HMap.prototype.panTo = function (p, o) { var q = ll(p); this.gl.easeTo({ center:[q.lng, q.lat], duration:((o && o.duration) || 0.25) * 1000 }); return this; };
+  HMap.prototype.panBy = function (d) { this.gl.panBy(d, { animate:false }); return this; };
+  HMap.prototype.addLayer = function (l) { l._attach(this); return this; };
+  HMap.prototype.removeLayer = function (l) { if (l && l._detach) l._detach(this); return this; };
+  HMap.prototype.hasLayer = function (l) { return !!(l && l._map === this); };
+  HMap.prototype.setBase = function (style, kind) {   // swap the base map; your roads ride along on top
+    this._base = kind;
+    if (kind !== 'std' && this._tile) this._tile._map = null;
+    this.gl.setStyle(style, { transformStyle:function (prev, next) { return withOverlay(next); } });
+  };
+  HMap.prototype._paint = function () {
+    var gm = this.gl;
+    if (this._base !== 'std' || !gm.getLayer('osm')) return;
+    var p = rasterPaint(this._el); Object.keys(p).forEach(function (k) { try { gm.setPaintProperty('osm', k, p[k]); } catch (x) {} });
+  };
+  HMap.prototype._dirty = function () { var self = this; if (this._fl) return; this._fl = requestAnimationFrame(function () { self._fl = 0; self._flush(); }); };
+  HMap.prototype._flush = function () {
+    var dir = this._el.classList.contains('dir');
+    ovData = { type:'FeatureCollection', features:this._lines.filter(function (l) { return !(dir && l.o.pane === 'roadPane'); }).map(function (l) {
+      return { type:'Feature', properties:{ c:l.o.color || '#3388ff', w:l.o.weight || 3, o:(l.o.opacity != null ? l.o.opacity : 1) },
+        geometry:{ type:'LineString', coordinates:l._pts.map(function (q) { return [q.lng, q.lat]; }) } };
+    }) };
+    var s = this.gl.getSource('hd-ov'); if (s) s.setData(ovData);
+  };
+
+  function Tile(url, o) { this.url = url; this.o = o || {}; this._ev = {}; this._map = null; }
+  Tile.prototype.on = function (e, f) { (this._ev[e] = this._ev[e] || []).push(f); return this; };
+  Tile.prototype._fire = function (e) { (this._ev[e] || []).forEach(function (f) { try { f(); } catch (x) {} }); };
+  Tile.prototype.addTo = function (m) { m.addLayer(this); return this; };
+  Tile.prototype._attach = function (m) {
+    var big = this.o.tileSize === 512;
+    m._tile = this;
+    m.setBase({ version:8, sources:{ osm:{ type:'raster', tiles:[this.url], tileSize:(big ? 512 : 256), maxzoom:19 } },
+      layers:[{ id:'osm-bg', type:'background', paint:{ 'background-color':'#f2f2f2' } }, { id:'osm', type:'raster', source:'osm', paint:rasterPaint(m._el) }] }, 'std');
+    this._map = m;
+    if (!m._hooked) {
+      m._hooked = true;
+      m.gl.on('idle', function () { if (m._tile && m._tile._map === m) m._tile._fire('load'); });
+      m.gl.on('error', function (e) { if (e && e.sourceId === 'osm' && m._tile) m._tile._fire('tileerror'); });
+    }
+  };
+  Tile.prototype._detach = function (m) { if (this._map === m) this._map = null; };
+
+  function Group() { this._ls = []; this._map = null; }
+  Group.prototype.addTo = function (t) { t.addLayer(this); return this; };
+  Group.prototype._attach = function (m) { this._map = m; this._ls.forEach(function (l) { l._attach(m); }); };
+  Group.prototype._detach = function () { var m = this._map; this._ls.forEach(function (l) { l._detach(m); }); this._map = null; };
+  Group.prototype.addLayer = function (l) { this._ls.push(l); if (this._map) l._attach(this._map); return this; };
+  Group.prototype.removeLayer = function (l) { var i = this._ls.indexOf(l); if (i >= 0) this._ls.splice(i, 1); l._detach(this._map); return this; };
+  Group.prototype.hasLayer = function (l) { return this._ls.indexOf(l) >= 0; };
+  Group.prototype.clearLayers = function () { var m = this._map; this._ls.forEach(function (l) { l._detach(m); }); this._ls = []; return this; };
+  Group.prototype.eachLayer = function (f) { this._ls.slice().forEach(f); return this; };
+
+  function Icon(o) { this.o = o || {}; }
+  function Marker(p, o) { this._p = ll(p); this.o = o || {}; this._ev = {}; this._map = null; this._mk = null; this._el = null; }
+  Marker.prototype.addTo = function (t) { t.addLayer(this); return this; };
+  Marker.prototype.on = function (e, f) { (this._ev[e] = this._ev[e] || []).push(f); return this; };
+  Marker.prototype._build = function () {
+    var ic = this.o.icon ? this.o.icon.o : {}, sz = ic.iconSize || [12, 12], an = ic.iconAnchor || [sz[0] / 2, sz[1] / 2];
+    if (!this._el) { this._el = document.createElement('div'); this._el.className = 'hd-mk'; }
+    var el = this._el; el.style.width = sz[0] + 'px'; el.style.height = sz[1] + 'px'; el.innerHTML = ic.html || '';
+    this._off = [sz[0] / 2 - an[0], sz[1] / 2 - an[1]];
+    return el;
+  };
+  Marker.prototype._attach = function (m) {
+    if (this._mk) return;
+    var self = this, el = this._build(); this._map = m;
+    if (this.o.interactive === false) el.style.pointerEvents = 'none';
+    if (this.o.zIndexOffset) el.style.zIndex = String(this.o.zIndexOffset);
+    if (!this._bound) { this._bound = true; el.addEventListener('click', function (e) { (self._ev.click || []).forEach(function (f) { f(e); }); }); }
+    this._mk = new maplibregl.Marker({ element:el, anchor:'center', offset:this._off }).setLngLat([this._p.lng, this._p.lat]).addTo(m.gl);
+  };
+  Marker.prototype._detach = function () { if (this._mk) { this._mk.remove(); this._mk = null; } this._map = null; };
+  Marker.prototype.setLatLng = function (p) { this._p = ll(p); if (this._mk) this._mk.setLngLat([this._p.lng, this._p.lat]); return this; };
+  Marker.prototype.getLatLng = function () { return this._p; };
+  Marker.prototype.setIcon = function (ic) { this.o.icon = ic; if (this._mk) { this._build(); this._mk.setOffset(this._off); } return this; };
+
+  function Line(pts, o) { this._pts = pts.map(ll); this.o = o || {}; this._map = null; this._tip = null; this._tipMk = null; }
+  Line.prototype.addTo = function (t) { t.addLayer(this); return this; };
+  Line.prototype._attach = function (m) {
+    if (this._map) return;
+    this._map = m; m._lines.push(this); m._dirty();
+    if (this._tip != null) this._showTip();
+  };
+  Line.prototype._detach = function () {
+    var m = this._map; if (!m) return;
+    var i = m._lines.indexOf(this); if (i >= 0) m._lines.splice(i, 1);
+    m._dirty(); this._map = null;
+    if (this._tipMk) { this._tipMk._detach(); this._tipMk = null; }
+  };
+  Line.prototype._showTip = function () {
+    if (this._tipMk || !this._map) return;
+    var p = this._pts[Math.floor(this._pts.length / 2)];
+    this._tipMk = new Marker(p, { interactive:false, icon:new Icon({ iconSize:[0, 0], iconAnchor:[0, 0],
+      html:'<div class="road-label hd-roadlabel">' + esc(this._tip) + '</div>' }) });
+    this._tipMk._attach(this._map);
+  };
+  Line.prototype.bindTooltip = function (t) { this._tip = t; if (this._map) this._showTip(); return this; };
+
+  window.L = {
+    map:function (id) { return new HMap(id); },
+    layerGroup:function () { return new Group(); },
+    marker:function (p, o) { return new Marker(p, o); },
+    divIcon:function (o) { return new Icon(o); },
+    polyline:function (p, o) { return new Line(p, o); },
+    tileLayer:function (u, o) { return new Tile(u, o); },
+    circleMarker:function (p, o) {
+      o = o || {}; var r = o.radius || 6, w = o.weight || 1, s = 2 * (r + w);
+      return new Marker(p, { interactive:false, icon:new Icon({ iconSize:[s, s], iconAnchor:[s / 2, s / 2],
+        html:'<div style="box-sizing:border-box;width:' + s + 'px;height:' + s + 'px;border-radius:50%;border:' + w + 'px solid ' + (o.color || '#000') + ';background:' + (o.fillColor || '#fff') + ';opacity:' + (o.fillOpacity != null ? o.fillOpacity : 1) + '"></div>' }) });
+    }
+  };
+})();
+</script>
 <script>
 (function () {
   // Heading v8: pre-built Victoria road data (data/ folder) with live-server fallback.
@@ -488,7 +672,7 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
+  var DEF = { panStreets:true, crosshair:false, tapName:false, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
@@ -511,42 +695,70 @@
     el.setAttribute('aria-label', el.title);
   }
   // ---- Street-directory look: vector tiles (OpenFreeMap) drawn by MapLibre, restyled here. Loaded only when chosen. ----
-  function loadScript(src) { if (document.querySelector('script[src="' + src + '"]') && window.maplibregl && window.L && L.maplibreGL) return Promise.resolve(); return new Promise(function (ok, no) { var e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); }); }
-  var PAL_DAY = { bg:'#fffdf5', grass:'#dfeccb', park:'#cfe6b8', luse:'#f7f1bf', luse2:'#d8ebc0', retail:'#efe7d8', indus:'#e9e5ef', water:'#a8d8f5',
-    rail:'#111111', railDash:'#ffffff', cyc:'#d6444f', foot:'#b8911f',
-    locF:'#ffffff', locC:'#b8911f', terF:'#fffdf0', terC:'#c28d12', secF:'#ffa133', secC:'#d9780a', priF:'#ffffff', priC:'#111111', mwF:'#33a852', mwC:'#0d5a25',
-    hn:'#8d7a3a', tMinor:'#2a2108', hMinor:'#ffffff', tMain:'#000000', hMain:'#ffffff', tFwy:'#0d5a25', tPlace:'#2b9de6', hPlace:'#fffdf5', tPark:'#2f7a22', tRef:'#1a5fb4' };
+  var PAL_DAY = { bg:'#ffffff', grass:'#dcedc8', park:'#cfe7b5', luse:'#fbf3c4', luse2:'#d9ecc4', retail:'#f6ead9', indus:'#ecebf2', water:'#a9d7f6',
+    rail:'#1a1a1a', railDash:'#ffffff', cyc:'#d6303f', foot:'#b8962e',
+    loc:'#b8962e', ter:'#8c8c8c', sec:'#f08a1c', pri:'#141414', mwF:'#2f9e4f', mwC:'#0d5a25',
+    hn:'#7a6a33', tMinor:'#1a1a1a', hMinor:'#ffffff', tMain:'#000000', hMain:'#ffffff', tFwy:'#0d5a25', tPlace:'#2b9de6', hPlace:'#ffffff', tPark:'#2f7a22', tRef:'#1a6fd1' };
   var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#1c2336', luse2:'#10291f', retail:'#17243a', indus:'#1b1f33', water:'#0c3556',
-    rail:'#9aa7bd', railDash:'#0b1626', cyc:'#e2606a', foot:'#8a6d2f',
-    locF:'#1b2a42', locC:'#4b678f', terF:'#27395a', terC:'#6c89b8', secF:'#e0912a', secC:'#7a4a10', priF:'#1a2740', priC:'#dfe6f2', mwF:'#2fbf5a', mwC:'#06361a',
-    hn:'#6f7e96', tMinor:'#b5c4de', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
+    rail:'#9aa7bd', railDash:'#0b1626', cyc:'#e2606a', foot:'#8a7434',
+    loc:'#8f7a3a', ter:'#7d8798', sec:'#d98426', pri:'#e6ebf2', mwF:'#2fbf5a', mwC:'#06361a',
+    hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
+  // Melway-style short street types: Frank Street -> FRANK ST, Ridgeview Court -> RIDGEVIEW CT
+  function melwayName() {
+    var T = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
+      [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
+      [' Freeway', ' Fwy'], [' Parkway', ' Pkwy'], [' Esplanade', ' Esp'], [' Rise', ' Rise']];
+    var n = ['var', 'n'], len = ['length', n], c = ['case'];
+    T.forEach(function (t) {
+      var k = t[0].length;
+      c.push(['==', ['slice', n, ['max', 0, ['-', len, k]]], t[0]], ['concat', ['slice', n, 0, ['max', 0, ['-', len, k]]], t[1]]);
+    });
+    c.push(n);
+    return ['let', 'n', ['to-string', ['coalesce', ['get', 'name'], '']], c];
+  }
   var dirBase = null, dirGl = null, lastNight = false, lastBig = !!S.bigText, dirLoading = false, dirAbort = null, liveBig = function () {};
-  var dirGl2 = null, lastTop = S.labelsTop !== false;
-  function restyleDir() {
-    if (dirOn && dirGl) {
-      var top = S.labelsTop !== false, part = top ? 'base' : null;
-      try { dirGl.getMaplibreMap().setStyle(directoryStyle(dirBase, lastNight, !!S.bigText, part)); } catch (e) {}
-      try {
-        if (top) {
-          if (dirGl2) dirGl2.getMaplibreMap().setStyle(directoryStyle(dirBase, lastNight, !!S.bigText, 'labels'));
-          else dirGl2 = L.maplibreGL({ style:directoryStyle(dirBase, lastNight, !!S.bigText, 'labels'), pane:'dirLabelPane' }).addTo(map);
-        } else if (dirGl2) { map.removeLayer(dirGl2); dirGl2 = null; }
-      } catch (e) {}
-    }
-    lastBig = !!S.bigText; lastTop = S.labelsTop !== false;
+    function restyleDir() {   // night/day colours or bigger text: the street directory restyles in place (no reload)
+    if (dirOn && map) map.setBase(directoryStyle(dirBase, lastNight, !!S.bigText, null), 'dir');
+    lastBig = !!S.bigText;
   }
   function applyStyleLive() {   // switch between Standard and Street directory without restarting
     if (!map) return;
     if (S.style === 'dir' && !dirOn && !dirLoading) { styleNote = ''; startDirectory(); }
     else if (S.style !== 'dir' && (dirOn || dirLoading)) {
       if (dirAbort) dirAbort();
-      try { if (dirGl2) map.removeLayer(dirGl2); } catch (e) {} dirGl2 = null;
-      dirGl = null; dirOn = false; dirLoading = false; styleNote = ''; $('map').classList.remove('dir');
-      if (!map.hasLayer(baseTiles)) baseTiles.addTo(map);
+      dirOn = false; dirLoading = false; styleNote = ''; $('map').classList.remove('dir');
+      baseTiles.addTo(map);
       setRoadStatus('saved road data loaded'); updateGpsStatus();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
     }
   }
+  // Street-directory drawings made on the phone: route shields (green for M freeways, blue for other route numbers)
+  // and one-way arrows. MapLibre asks for them by name the first time a map needs them.
+  (function () {
+    function canvas(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); draw(x); return x.getImageData(0, 0, w, h); }
+    function shield(fill) {
+      return function (gm, id) {
+        gm.addImage(id, canvas(40, 40, function (x) {
+          x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(1, 1, 38, 38, 8); x.fill();
+          x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 32, 32, 6); x.fill();
+        }), { pixelRatio:2, stretchX:[[10, 30]], stretchY:[[10, 30]], content:[8, 7, 32, 33] });
+      };
+    }
+    HL_IMAGES['sh-g'] = shield('#1d7a3a');
+    HL_IMAGES['sh-b'] = function (gm, id) {
+      gm.addImage(id, canvas(40, 40, function (x) {
+        x.fillStyle = '#1a6fd1'; x.beginPath(); x.roundRect(1, 1, 38, 38, 9); x.fill();
+        x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(5, 5, 30, 30, 6); x.fill();
+      }), { pixelRatio:2, stretchX:[[11, 29]], stretchY:[[11, 29]], content:[8, 7, 32, 33] });
+    };
+    HL_IMAGES['ow'] = function (gm, id) {
+      gm.addImage(id, canvas(36, 18, function (x) {
+        x.strokeStyle = '#3d3a30'; x.fillStyle = '#3d3a30'; x.lineWidth = 3; x.lineCap = 'round';
+        x.beginPath(); x.moveTo(4, 9); x.lineTo(24, 9); x.stroke();
+        x.beginPath(); x.moveTo(33, 9); x.lineTo(22, 2); x.lineTo(22, 16); x.closePath(); x.fill();
+      }), { pixelRatio:2 });
+    };
+  })();
   function directoryStyle(base, night, big, part) {
     var P = night ? PAL_NIGHT : PAL_DAY, k = big ? 1.35 : 1;
     var src = { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
@@ -577,77 +789,76 @@
       { id:'cyc', type:'line', source:sid, 'source-layer':'transportation', minzoom:13.5, filter:['all', cls(['path']), ['==', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.cyc, 'line-width':W(0.8, 1.6, 2.4), 'line-dasharray':[3, 2] } },
       { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14.5, filter:['all', cls(['path', 'track']), ['!=', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.foot, 'line-width':1, 'line-dasharray':[2, 2] } }
     ];
-    layers = layers.concat(road('minor', ['minor', 'service'], P.locF, [0.4, 3.4, 8], P.locC, [1.0, 1.4, 1.8]));
-    layers = layers.concat(road('tert', ['tertiary'], P.terF, [0.8, 4.6, 10], P.terC, [1.2, 1.6, 2]));
-    layers = layers.concat(road('sec', ['secondary'], P.secF, [1.4, 6, 12], P.secC, [1.2, 1.6, 2]));
-    layers = layers.concat(road('pri', ['primary', 'trunk'], P.priF, [2, 7.5, 15], P.priC, [1.5, 2, 2.6]));
+    // Melway draws streets as single solid lines: gold local streets, grey collectors, orange and black main roads.
+    layers = layers.concat(road('minor', ['minor', 'service'], P.loc, [0.6, 2.4, 5.5], null));
+    layers = layers.concat(road('tert', ['tertiary'], P.ter, [0.9, 3.2, 7], null));
+    layers = layers.concat(road('sec', ['secondary'], P.sec, [1.2, 3.8, 8.5], null));
+    layers = layers.concat(road('pri', ['primary', 'trunk'], P.pri, [1.7, 4.8, 11], null));
     layers.push(
       { id:'tram', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['transit']), paint:{ 'line-color':P.rail, 'line-width':1, 'line-dasharray':[3, 2] } },
       { id:'rail-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.rail, 'line-width':W(1.6, 2.6, 3.6) } },
       { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.railDash, 'line-width':W(0.7, 1.2, 1.8), 'line-dasharray':[3, 3] } }
     );
-    layers = layers.concat(road('mway', ['motorway'], P.mwF, [3, 9, 18], P.mwC, [1.5, 2, 2.6]));
+    layers = layers.concat(road('mway', ['motorway'], P.mwF, [2.6, 7, 15], P.mwC, [1.4, 1.8, 2.4]));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
-      { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:14.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
-        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 14 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.08, 'text-max-angle':30 },
-        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.6 } },
+      { id:'rname-minor', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:13.5, filter:['!', cls(['motorway', 'trunk', 'primary', 'secondary'])],
+        layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 13.5, 9.5 * k, 18, 15 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.04, 'text-max-angle':35, 'text-padding':1 },
+        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
         layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 9 * k, 18, 13 * k], 'text-max-width':6 },
         paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.5 } },
-      { id:'rref', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:11, filter:['all', cls(['motorway', 'trunk', 'primary']), ['has', 'ref']],
-        layout:{ 'symbol-placement':'line', 'symbol-spacing':420, 'text-field':['get', 'ref'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 10 * k, 17, 13 * k], 'text-max-angle':30 },
-        paint:{ 'text-color':P.tRef, 'text-halo-color':P.hMinor, 'text-halo-width':2.2 } },
+      { id:'oneway', type:'symbol', source:sid, 'source-layer':'transportation', minzoom:16, filter:['all', ['has', 'oneway'], ['!=', ['get', 'oneway'], 0], cls(['minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk'])],
+        layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':'ow', 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
+        paint:{ 'icon-opacity':night ? 0.55 : 0.8 } },
+      { id:'rref', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:11, filter:['all', cls(['motorway', 'trunk', 'primary', 'secondary']), ['has', 'ref']],
+        layout:{ 'symbol-placement':'line', 'symbol-spacing':480, 'text-field':['get', 'ref'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 10 * k, 17, 12.5 * k],
+          'icon-image':['case', ['==', ['slice', ['get', 'ref'], 0, 1], 'M'], 'sh-g', 'sh-b'], 'icon-text-fit':'both', 'icon-text-fit-padding':[1, 3, 1, 3],
+          'icon-rotation-alignment':'viewport', 'text-rotation-alignment':'viewport', 'text-max-angle':30 },
+        paint:{ 'text-color':['case', ['==', ['slice', ['get', 'ref'], 0, 1], 'M'], '#ffffff', '#1a6fd1'] } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
-        layout:{ 'symbol-placement':'line', 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 10 * k, 18, 16 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.1, 'text-max-angle':30 },
+        layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
         paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
-        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 12 * k, 16, 20 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.18, 'text-max-width':8 },
-        paint:{ 'text-color':P.tPlace, 'text-opacity':0.85, 'text-halo-color':P.hPlace, 'text-halo-width':2 } }
+        layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 13 * k, 16, 24 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-width':8 },
+        paint:{ 'text-color':P.tPlace, 'text-opacity':0.95, 'text-halo-color':P.hPlace, 'text-halo-width':1.5 } }
     );
     if (part === 'labels') layers = layers.filter(function (l) { return l.type === 'symbol'; });          // street names only, drawn above your icons
     else if (part === 'base') layers = layers.filter(function (l) { return l.type !== 'symbol'; });
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
   }
   function startDirectory() {
-    var done = false, gl = null, stage = 'starting', lastErr = '';
+    var done = false, stage = 'style', lastErr = '';
     dirLoading = true; $('map').classList.add('dir');
-    dirAbort = function () { done = true; clearTimeout(timer); try { if (gl) map.removeLayer(gl); } catch (e) {} };
+    dirAbort = function () { done = true; clearTimeout(timer); };
     function fallback(why) {
       if (done) return; done = true; dirLoading = false;
-      try { if (gl) map.removeLayer(gl); } catch (e) {}
       dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map);
       styleNote = 'street directory map failed, using Standard' + (why ? ' (' + why + ')' : '');
       setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : '')); updateGpsStatus();
     }
     var timer = setTimeout(function () { fallback('timed out at ' + stage + (lastErr ? ': ' + lastErr : '')); }, 20000);
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'; document.head.appendChild(css);
-    stage = 'map library';
-    loadScript('https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js')
-      .then(function () { stage = 'plugin'; return loadScript('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js'); })
-      .then(function () {
-        stage = 'style';
-        var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 5000);
-        return fetch('https://tiles.openfreemap.org/styles/liberty', ac ? { signal:ac.signal } : {}).then(function (r) { return r.json(); }).catch(function () { return null; });
-      })
+    var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 5000);
+    fetch('https://tiles.openfreemap.org/styles/liberty', ac ? { signal:ac.signal } : {}).then(function (r) { return r.json(); }).catch(function () { return null; })
       .then(function (base) {
         if (done) return;
-        stage = 'map';
-        dirBase = base; lastNight = nightNow(); lastBig = !!S.bigText;
-        lastTop = S.labelsTop !== false;
-        gl = L.maplibreGL({ style:directoryStyle(base, lastNight, lastBig, lastTop ? 'base' : null) }).addTo(map); dirGl = gl;
-        var m = gl.getMaplibreMap();
-        function ok() { if (done) return; done = true; dirLoading = false; clearTimeout(timer); try { if (map.hasLayer(baseTiles)) map.removeLayer(baseTiles); } catch (e) {} dirOn = true; baseTilesReady = true; if (lastTop && !dirGl2) restyleDir(); setRoadStatus('saved road data loaded'); updateGpsStatus(); }
-        m.on('load', ok);
-        m.on('idle', ok);
-        m.on('styledata', function () { stage = 'tiles'; });
-        m.on('error', function (e) {
+        stage = 'map'; dirBase = base; lastNight = nightNow(); lastBig = !!S.bigText;
+        var gm = map.gl;
+        function ok() {
+          if (done) return; done = true; dirLoading = false; clearTimeout(timer);
+          try { if (map.hasLayer(baseTiles)) map.removeLayer(baseTiles); } catch (e) {}
+          dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus();
+        }
+        gm.once('idle', ok);
+        gm.on('styledata', function () { stage = 'tiles'; });
+        gm.on('error', function (e) {
           var msg = String((e && e.error && e.error.message) || e || '').slice(0, 80);
           if (msg) lastErr = msg;
-          if (!done && e && e.sourceId) { clearTimeout(timer); fallback('tiles failed: ' + lastErr); }
+          if (!done && e && e.sourceId && e.sourceId !== 'osm') { clearTimeout(timer); fallback('tiles failed: ' + lastErr); }
         });
+        map.setBase(directoryStyle(base, lastNight, lastBig, null), 'dir');
       })
-      .catch(function () { clearTimeout(timer); fallback('library failed'); });
+      .catch(function () { clearTimeout(timer); fallback('map failed'); });
   }
   if (window.L) {
     map = L.map('map', { zoomControl:false, attributionControl:false, dragging:true, touchZoom:false,
@@ -668,7 +879,7 @@
     liveBig = function () {   // Standard map: swap to the larger-label tiles straight away
       if (bigLabels === !!S.bigText) return;
       bigLabels = !!S.bigText; var old = baseTiles, was = map.hasLayer(old); baseTiles = makeTiles();
-      if (was) { map.removeLayer(old); baseTiles.addTo(map); }
+      if (was) baseTiles.addTo(map);
     };
     if (S.style !== 'dir') baseTiles.addTo(map);
     else startDirectory();
@@ -857,8 +1068,38 @@
   //  - nearest road running your way, clearly closer than the current one: switch;
   //  - mid-turn (phone compass has swung but GPS direction hasn't caught up): switch to the
   //    road you're on even though the GPS direction still points the old way.
+  // ---- Road matching (v85). Instead of trusting one GPS fix, every nearby road keeps a running score built from
+  // recent fixes: how close you are to it, whether it runs your way, and whether you could actually have got onto it
+  // from the road you're on (a junction nearby). Jumping to a parallel road with no junction between costs a lot,
+  // so drift towards a service road or the other carriageway doesn't flip the sign, while a real turn switches in
+  // about a second.
+  var mmScore = {}, connCache = {};
+  function segD(lat, lon, a, b, kx) {
+    var ax = (a.lon - lon) * kx, ay = (a.lat - lat) * 111320, dx = (b.lon - lon) * kx - ax, dy = (b.lat - lat) * 111320 - ay, l2 = dx * dx + dy * dy;
+    var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, px = ax + t * dx, py = ay + t * dy;
+    return Math.sqrt(px * px + py * py);
+  }
+  function connected(a, b, lat, lon) {   // do roads a and b meet within ~200 m of here?
+    var ck = a + '|' + b + '|' + Math.round(lat * 500) + ',' + Math.round(lon * 500), now = Date.now(), c = connCache[ck];
+    if (c && now - c.t < 30000) return c.v;
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), pad = 0.0025, A = [], B = [], v = false, i, j, k, q;
+    for (i = 0; i < snapWays.length; i++) {
+      var w = snapWays[i];
+      if (lat < w.b[0] - pad || lat > w.b[1] + pad || lon < w.b[2] - pad * 1.3 || lon > w.b[3] + pad * 1.3) continue;
+      var n = rkey(w.name); if (n === a) A.push(w); else if (n === b) B.push(w);
+    }
+    outer:
+    for (i = 0; i < B.length; i++) for (j = 0; j < B[i].g.length; j++) {
+      q = B[i].g[j];
+      if (Math.abs(q.lat - lat) > 0.002 || Math.abs(q.lon - lon) > 0.0026) continue;
+      for (k = 0; k < A.length; k++) for (var m = 1; m < A[k].g.length; m++) if (segD(q.lat, q.lon, A[k].g[m - 1], A[k].g[m], kx) < 12) { v = true; break outer; }
+    }
+    connCache[ck] = { t:now, v:v };
+    if (Object.keys(connCache).length > 400) connCache = {};
+    return v;
+  }
   function roadFromFix(lat, lon, hd, turning) {
-    var all = roadsNear(lat, lon, hd, 25), cur = rkey(lastRoad), curE = null, i;
+    var all = roadsNear(lat, lon, hd, 30), cur = rkey(lastRoad), i;
     var list = all.filter(function (r) { return r.name !== '~'; });
     // On a major road that has no proper name (only a route number): keep the last real name.
     var unn = null;
@@ -868,18 +1109,24 @@
       for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { nm = list[i]; break; }
       if (!nm || nm.d > unn.d + 2) { snapUnnamedAt = Date.now(); return; }
     }
-    if (!list.length) return;
-    for (i = 0; i < list.length; i++) if (rkey(list[i].name) === cur) { curE = list[i]; break; }
-    var compat = null;
-    for (i = 0; i < list.length; i++) if (list[i].ok && list[i].d < 18) { compat = list[i]; break; }
+    if (!list.length) { mmScore = {}; return; }
+    var acc = fix && fix.acc ? fix.acc : 10, sig = Math.max(5, Math.min(14, acc * 0.6));
+    var curE = null, byKey = {}, next = {};
+    list.forEach(function (r) { var k = rkey(r.name); if (!byKey[k]) byKey[k] = r; });
+    curE = cur ? byKey[cur] || null : null;
+    var lost = !curE || curE.d > 20;
+    Object.keys(byKey).forEach(function (k) {
+      var r = byKey[k], e = -0.5 * (r.d / sig) * (r.d / sig);           // closer is likelier
+      if (hd != null && !r.ok) e -= turning ? 1 : 3;                        // runs across your direction of travel
+      if (cur && k !== cur && !lost && !connected(cur, k, lat, lon)) e -= 4;   // no junction to it from your road
+      next[k] = 0.6 * (k in mmScore ? mmScore[k] : -1.5) + e;              // remembers the last few fixes
+    });
+    mmScore = next;
+    var best = null;
+    Object.keys(next).forEach(function (k) { if (byKey[k].d < 18 && (best == null || next[k] > next[best])) best = k; });
     var pick = null;
-    if (!curE || curE.d > 18) pick = compat;
-    else if (compat && rkey(compat.name) !== cur && compat.d + 3 < curE.d) pick = compat;
-    else if (turning && rkey(list[0].name) !== cur && list[0].d < 8 && list[0].d + 5 < curE.d) pick = list[0];
-    // Just left the old road (it is now >9 m away) and another road is clearly nearer: switch now,
-    // even if GPS direction hasn't caught up with the turn yet.
-    else if (curE.d > 9 && rkey(list[0].name) !== cur && list[0].d < 14 && list[0].d + 4 < curE.d) pick = list[0];
-    if (pick) { snapName = pick.name; snapAt = Date.now(); if (rkey(pick.name) !== cur) setRoadNow(pick.name); }
+    if (best != null && best !== cur && (lost || next[best] > next[cur] + 1)) pick = byKey[best];
+    if (pick) { snapName = pick.name; snapAt = Date.now(); setRoadNow(pick.name); }
     else if (curE && curE.d < 18) { snapName = lastRoad; snapAt = Date.now(); }
   }
   // Short history of the phone compass, to tell when you are turning right now.
@@ -1531,8 +1778,6 @@
   }
   function setZoom(z) {
     zoom = Math.max(7, Math.min(20, z)); zoomGoal = zoom; zvTau = 0.35;
-    if (map) map.setView(map.getCenter(), zoom, { animate:false });   // the map jumps to the new level, the scale below glides the picture across
-    if (Math.abs(zoomView - zoom) > 0.8) zoomView = zoom + (zoomView > zoom ? 0.8 : -0.8);
     lastView = '';
     refreshForZoom();
   }
@@ -1565,10 +1810,11 @@
   }
   if (map) map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); });
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
-  var meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
+  var panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
   function startPanTimer() { clearTimeout(panTimer); panTimer = setTimeout(resumeFollow, 4000); }
+  function restorePanZoom() { if (panPrevZoom != null) { zoomGoal = panPrevZoom; zvTau = 0.35; panPrevZoom = null; } }
   function resumeFollow() {
-    clearTimeout(panTimer);
+    clearTimeout(panTimer); restorePanZoom();
     if (!map || following || !disp) { $('recentre').style.display = 'none'; return; }
     var tok = ++resumeTok;
     returning = true;
@@ -1579,7 +1825,10 @@
     }, 700);
   }
   if (map) {
-    map.on('dragstart', function () { resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block'; });
+    map.on('dragstart', function () {
+      if (pinchOn) return; resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block';
+      if (S.panStreets && panPrevZoom == null && zoomGoal < 16.5) { panPrevZoom = zoomGoal; zoomGoal = 16.5; zvTau = 0.35; }   // street level, glides in as you let go
+    });
     map.on('dragend', startPanTimer);
     // Press and hold on the map to add a camera there (saved on this phone only).
     (function () {
@@ -1614,48 +1863,95 @@
       el.addEventListener('touchcancel', stop, { passive:true });
     })();
   }
+  // ---- Exploring the map (offline data only, nothing is sent anywhere) ----
+  // Name the street nearest a point, and the suburb, straight from the saved road data.
+  function identifyAt(lat, lon, maxD) {
+    if (!LOCAL || !LOCAL.set) return Promise.resolve(null);
+    var keys = {};
+    [[0, 0], [0.0015, 0], [-0.0015, 0], [0, 0.0018], [0, -0.0018]].forEach(function (o) { keys[cellKey(lat + o[0], lon + o[1])] = 1; });
+    return Promise.all(Object.keys(keys).map(loadCell)).then(function (cells) {
+      var kx = 111320 * Math.cos(lat * Math.PI / 180), best = null, bd = maxD, sub = '', sd = 1e15;
+      function scan(name, f) {
+        if (!name || isRouteCode(name) || hidden(name)) return;
+        for (var i = 2; i < f.length; i += 2) {
+          var a0 = f[i - 2], a1 = f[i - 1], b0 = f[i], b1 = f[i + 1];
+          if ((a0 - lat > 0.003 && b0 - lat > 0.003) || (lat - a0 > 0.003 && lat - b0 > 0.003)) continue;
+          if ((a1 - lon > 0.004 && b1 - lon > 0.004) || (lon - a1 > 0.004 && lon - b1 > 0.004)) continue;
+          var d = segD(lat, lon, { lat:a0, lon:a1 }, { lat:b0, lon:b1 }, kx);
+          if (d < bd) { bd = d; best = name; }
+        }
+      }
+      cells.forEach(function (c) {
+        if (!c) return;
+        (c.m || []).forEach(function (w) { scan(w[1], w[2]); });
+        (c.s || []).forEach(function (w) { scan(w[0], w[1]); });
+        (c.p || []).forEach(function (q) { var dx = (q[1] - lon) * kx, dy = (q[0] - lat) * 111320, d = dx * dx + dy * dy; if (d < sd) { sd = d; sub = q[2]; } });
+      });
+      return { name:best, d:bd, suburb:sub };
+    });
+  }
+  function fromYou(lat, lon) {   // "450 m NE" from your position
+    if (!fix) return '';
+    var d = dist(fix.lat, fix.lon, lat, lon), r = Math.PI / 180;
+    var b = norm(Math.atan2((lon - fix.lon) * Math.cos(fix.lat * r), lat - fix.lat) / r);
+    var c = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(b / 45) % 8];
+    return (d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m ' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km ') + c;
+  }
+  // Crosshair: names the street under the middle of the map while you pan.
+  var xhTm = 0, xhSeq = 0, xhVis = false;
+  function crosshairShow() {
+    var on = !!(S.crosshair && !following && !returning);
+    if (on !== xhVis) { xhVis = on; $('xhair').style.display = on ? 'block' : 'none'; if (!on) $('xhairLbl').style.display = 'none'; }
+    if (!on) return;
+    if (xhTm) return;
+    xhTm = setTimeout(function () {
+      xhTm = 0;
+      var c = map.gl.getCenter(), seq = ++xhSeq;
+      identifyAt(c.lat, c.lng, 60).then(function (r) {
+        if (seq !== xhSeq || !xhVis) return;
+        var t = r && r.name ? shortRoad(r.name) : '';
+        if (r && r.suburb) t = t ? t + ', ' + r.suburb : r.suburb;
+        var el = $('xhairLbl'); el.textContent = t || 'No saved street here'; el.style.display = 'block';
+      });
+    }, 150);
+  }
+  if (map) { map.on('move', crosshairShow); map.on('moveend', crosshairShow); }
+  // Tap a street: name, distance and direction from you, for 4 seconds.
+  var tapTm = 0;
+  if (map) map.gl.on('click', function (e) {
+    if (!S.tapName || !$('addSheet').hidden) return;
+    var tg = e.originalEvent && e.originalEvent.target;
+    if (tg && tg.closest && tg.closest('.hd-mk')) return;
+    var la = e.lngLat.lat, lo = e.lngLat.lng, mpp = 156543.03 * Math.cos(la * Math.PI / 180) / Math.pow(2, zoomView);
+    identifyAt(la, lo, Math.max(12, 24 * mpp)).then(function (r) {
+      var tip = $('tapTip'), y = Math.max(40, e.point.y);
+      tip.textContent = r && r.name ? shortRoad(r.name) + (fix ? ' \u00b7 ' + fromYou(la, lo) : '') : 'No street here';
+      tip.style.left = Math.min(Math.max(e.point.x, 90), (map.getContainer().clientWidth || 300) - 90) + 'px'; tip.style.top = y + 'px';
+      tip.style.display = 'block';
+      clearTimeout(tapTm); tapTm = setTimeout(function () { tip.style.display = 'none'; }, 4000);
+    });
+  });
   $('recentre').addEventListener('click', resumeFollow);
   // Pinch to zoom the map only (the page itself is locked). Zoom steps as the fingers move.
   (function () {
     var wrap = $('mapwrap'), d0 = 0, z0 = 0;
+    function pz(z) { panPrevZoom = null; z = Math.max(7, Math.min(20, z)); zoomGoal = zoomView = z; var zi = Math.round(z); if (zi !== zoom) { zoom = zi; refreshForZoom(); } }
     function dd(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
     wrap.style.touchAction = 'none';
-    wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { d0 = dd(e.touches); z0 = zoom; } }, { passive:true });
+    wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { d0 = dd(e.touches); z0 = zoomView; pinchOn = true; } }, { passive:true });
     wrap.addEventListener('touchmove', function (e) {
       if (e.touches.length !== 2 || !d0) return;
       e.preventDefault();
-      var z = Math.max(7, Math.min(20, Math.round(z0 + Math.log(dd(e.touches) / d0) / Math.log(1.6))));
-      if (z !== zoom) { manualZoomAt = Date.now(); setZoom(z); }
+      manualZoomAt = Date.now(); pz(z0 + Math.log(dd(e.touches) / d0) / Math.LN2);
     }, { passive:false });
-    wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) d0 = 0; }, { passive:true });
+    wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) { d0 = 0; setTimeout(function () { pinchOn = false; }, 300); } }, { passive:true });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
-  })();
-  // Panning when the map is turned to your heading: Leaflet's own drag is off then (it would move the wrong way),
-  // so one finger drags it here, with the finger movement turned back through the map's rotation and zoom scale.
-  (function () {
-    var wrap = $('mapwrap'), lx = 0, ly = 0, on = false, started = false;
-    wrap.addEventListener('touchstart', function (e) {
-      on = headingUp && e.touches.length === 1 && !(e.target.closest && e.target.closest('button, a, input, #spider, #sign'));
-      started = false; if (on) { lx = e.touches[0].clientX; ly = e.touches[0].clientY; }
-    }, { passive:true });
-    wrap.addEventListener('touchmove', function (e) {
-      if (!on || !map || e.touches.length !== 1) { on = false; return; }
-      var t = e.touches[0], dx = t.clientX - lx, dy = t.clientY - ly;
-      if (!started) { if (Math.abs(dx) + Math.abs(dy) < 8) return; started = true; resumeTok++; following = false; returning = false; clearTimeout(panTimer); $('recentre').style.display = 'block'; }
-      lx = t.clientX; ly = t.clientY;
-      var th = mapRot * Math.PI / 180, k = Math.pow(2, zoomView - zoom);
-      var mx = (Math.cos(th) * dx + Math.sin(th) * dy) / k, my = (-Math.sin(th) * dx + Math.cos(th) * dy) / k;
-      map.panBy([-mx, -my], { animate:false });
-      e.preventDefault();
-    }, { passive:false });
-    wrap.addEventListener('touchend', function () { if (on && started) startPanTimer(); on = false; started = false; }, { passive:true });
   })();
   $('orient').addEventListener('click', function () {
     headingUp = !headingUp; this.textContent = headingUp ? 'Map: Heading up' : 'Map: North up';
     try { localStorage.setItem('hdgUp', headingUp ? '1' : '0'); } catch (e) {}
     if (map) {
-      if (headingUp) { map.dragging.disable(); resumeTok++; following = true; returning = false; lastView = ''; $('recentre').style.display = 'none'; }
-      else map.dragging.enable();
+      resumeTok++; following = true; returning = false; lastView = ''; $('recentre').style.display = 'none'; restorePanZoom();
     }
   });
 
@@ -1734,7 +2030,7 @@
       if (!S.nextRoad) clearAhead();
       updateLimit(0); applyNight(); drawFarCams(); applyDash(); applyOverlays();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
-      if (S.bigText !== lastBig || (S.labelsTop !== false) !== lastTop) { liveBig(); restyleDir(); }
+      if (S.bigText !== lastBig) { liveBig(); restyleDir(); }
       if (S.style !== styleAtLoad) { styleAtLoad = S.style; applyStyleLive(); }
     });
     if (!S.suburb) $('suburb').style.display = 'none';
@@ -2677,16 +2973,15 @@
   }
   function stepMap() {
     var now = Date.now();
-    if (now - stepT < 30) return;
+    if (now - stepT < 8) return;   // every frame (the phone is on charge)
     stepT = now;
     if (Math.abs(zoomView - zoomGoal) > 0.002) {   // the glide is a GPU scale of the map layer, so it costs almost nothing per frame
       var zdt = Math.min(0.25, (now - (zvT || now - 30)) / 1000); zvT = now;
       zoomView += (zoomGoal - zoomView) * (1 - Math.exp(-zdt / zvTau));
       if (Math.abs(zoomView - zoomGoal) < 0.003) zoomView = zoomGoal;
     } else zvT = now;
-    if (map && azSpeed != null && Math.abs(zoomView - zoom) > 0.55) {   // keep the real map level within half a step of what's drawn
-      zoom = Math.max(7, Math.min(20, Math.round(zoomView))); lastView = '';
-      map.setView(map.getCenter(), zoom, { animate:false }); refreshForZoom();
+    if (Math.abs(zoomView - zoom) > 0.55) {   // the whole-number level used for data detail follows the drawn zoom
+      zoom = Math.max(7, Math.min(20, Math.round(zoomView))); refreshForZoom();
     }
     var t = predicted(now);
     if (!t) return;
@@ -2709,14 +3004,18 @@
       if (mv) {
         var H = $('map').clientHeight || 400, W = $('map').clientWidth || 300;
         var ext = headingUp ? H : Math.abs(Math.cos(hh)) * H + Math.abs(Math.sin(hh)) * W;
-        tgt = 0.11 * ext * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoomView));
+        tgt = 0.2 * ext * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoomView));
       }
       lookS += (tgt - lookS) * 0.04;
       off.la = lookS * Math.cos(hh) / 111320;
       off.lo = lookS * Math.sin(hh) / (111320 * Math.cos(disp.lat * Math.PI / 180));
-      if (following) {
-        var key = (disp.lat + off.la).toFixed(6) + ',' + (disp.lon + off.lo).toFixed(6) + ',' + zoom;
-        if (key !== lastView) { lastView = key; map.setView([disp.lat + off.la, disp.lon + off.lo], zoom, { animate:false }); }
+      // One camera move per frame: centre (when following), smooth zoom and, in Heading up, the turn.
+      var brg = headingUp ? (shown != null ? shown : 0) : 0, gm = map.gl;
+      if (pinchOn || (!map.touching && (following || !(returning || gm.isMoving())))) {
+        var cam = { zoom:zoomView - 1, bearing:brg };
+        if (following && !pinchOn) cam.center = [disp.lon + off.lo, disp.lat + off.la];
+        var key = (cam.center ? cam.center[0].toFixed(7) + ',' + cam.center[1].toFixed(7) : '-') + ',' + zoomView.toFixed(4) + ',' + brg.toFixed(2);
+        if (key !== lastView) { lastView = key; gm.jumpTo(cam); }
       }
     }
     if (now - aheadT > 250) {
@@ -2774,12 +3073,8 @@
     var t = headingUp ? hd.toFixed(1) : 'n' + hd.toFixed(1);
     if (t !== lastT) {
       lastT = t;
-      mapRot = headingUp ? -hd : 0; lastTS = '';
-      $('map').style.setProperty('--rot', (headingUp ? hd : 0) + 'deg');
-      var ma = $('meArrow'); if (ma) ma.style.transform = 'rotate(' + hd + 'deg)';
+      var ma = $('meArrow'); if (ma) ma.style.transform = 'rotate(' + (headingUp ? 0 : hd) + 'deg)';
     }
-    var ts = 'rotate(' + mapRot + 'deg) scale(' + Math.pow(2, zoomView - zoom).toFixed(4) + ')';
-    if (ts !== lastTS) { lastTS = ts; $('map').style.transform = ts; }
     requestAnimationFrame(draw);
   }
   updateGpsStatus();
