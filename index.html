@@ -729,6 +729,13 @@
   var SHORT = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
     [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
     [' Freeway', ' Fwy'], [' Parkway', ' Pkwy'], [' Esplanade', ' Esp']];
+  // Which label a street gets at each zoom: along it once the name fits (zoom >= zf), across it before that.
+  function nameFilter(line) {
+    var f = ['step', ['zoom']], z;
+    f.push(['all', ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], 11] : ['>', ['get', 'zf'], 11]]);
+    for (z = 12; z <= 19; z++) f.push(z, ['all', ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], z] : ['>', ['get', 'zf'], z]]);
+    return f;
+  }
   function NAME_SIZE(k) { return ['interpolate', ['linear'], ['zoom'], 13.5, 8.5 * k, 15, 10.5 * k, 16.5, 12.5 * k, 18, 15 * k]; }
   function nameSizeAt(zm) { var P = [[13.5, 8.5], [15, 10.5], [16.5, 12.5], [18, 15]]; if (zm <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (zm <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (zm - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 15; }
   function melShort(n) { for (var i = 0; i < SHORT.length; i++) { var t = SHORT[i][0]; if (n.length > t.length && n.slice(-t.length) === t) return n.slice(0, -t.length) + SHORT[i][1]; } return n; }
@@ -851,11 +858,11 @@
     layers = layers.concat(road('mway', ['motorway'], P.mwF, [2.6, 7, 15], P.mwC, [1.4, 1.8, 2.4]));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
-      { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:13.5, filter:['==', ['geometry-type'], 'LineString'],
+      { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:13.5, filter:nameFilter(true),
         layout:{ 'symbol-placement':'line', 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':200 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       // Streets too short for the name along them: written across the street on up to two lines, turned to its angle (as Melway does)
-      { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:13.5, filter:['==', ['geometry-type'], 'Point'],
+      { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:13.5, filter:nameFilter(false),
         layout:{ 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
@@ -1944,7 +1951,7 @@
   }
   if (map) map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); });
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
-  var panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
+  var pinchDirty = false, panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
   function startPanTimer() { clearTimeout(panTimer); if (searchHold) return; panTimer = setTimeout(resumeFollow, 4000); }
   function panNames(on) {   // while you look around, side-street names show from further out (Street directory map)
     on = !!(on && S.panStreets);
@@ -2003,46 +2010,48 @@
   }
   // ---- Side-street names from the saved road data (every named street, Victoria-wide, offline) ----
   var nmTm = 0, nmKey = '', nmSeq = 0;
+  function streetLabel(name, f) {   // both label forms for one street, with the zoom from which the name fits along it
+    var co = [], len = 0, i;
+    for (i = 0; i < f.length; i += 2) { co.push([f[i + 1], f[i]]); if (i) len += dist(f[i - 2], f[i - 1], f[i], f[i + 1]); }
+    var n = melShort(name), cos = Math.cos(f[0] * Math.PI / 180), zf = 99, z;
+    for (z = 11; z <= 19; z += 0.25) { if (len / (78271.5 * cos / Math.pow(2, z)) > n.length * 0.68 * nameSizeAt(z) * (S.bigText ? 1.35 : 1) * 1.15) { zf = z; break; } }
+    var out = [{ type:'Feature', properties:{ n:n, zf:zf }, geometry:{ type:'LineString', coordinates:co } }];
+    if (zf > 13) {   // short street: label at its middle, turned to the street's angle (never upside down)
+      var half = len / 2, run = 0, j = 1;
+      for (; j < co.length; j++) { var sl = dist(co[j - 1][1], co[j - 1][0], co[j][1], co[j][0]); if (run + sl >= half) break; run += sl; }
+      j = Math.min(j, co.length - 1);
+      var A = co[j - 1], B = co[j], ang = -Math.atan2(B[1] - A[1], (B[0] - A[0]) * cos) * 180 / Math.PI;
+      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      out.push({ type:'Feature', properties:{ n:n, zf:zf, r:Math.round(ang) }, geometry:{ type:'Point', coordinates:[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] } });
+    }
+    return out;
+  }
   function refreshNames() {
-    if (nmTm || !map || !LOCAL || !LOCAL.set) return;
+    if (nmTm || !map || !LOCAL || !LOCAL.set || pinchOn) return;
     nmTm = setTimeout(function () {
       nmTm = 0;
-      if (!dirOn || zoom < 13) { if (ownNames.features.length) { ownNames = { type:'FeatureCollection', features:[] }; var s0 = map.gl.getSource('hd-names'); if (s0) s0.setData(ownNames); nmKey = ''; } return; }
-      var b = map.getBounds().pad(0.3), c = map.gl.getCenter();
-      var key = Math.round(c.lat * 400) + ',' + Math.round(c.lng * 400) + ',' + zoomView.toFixed(1);
-      if (key === nmKey) return;
-      var seq = ++nmSeq, keys = {}, i;
+      if (!dirOn) return;
+      var b = map.getBounds().pad(0.5), c = map.gl.getCenter(), keys = {};
       [[b.s, b.w], [b.s, b.e], [b.n, b.w], [b.n, b.e], [c.lat, c.lng]].forEach(function (q) { keys[cellKey(q[0], q[1])] = 1; });
-      Promise.all(Object.keys(keys).map(loadCell)).then(function (cells) {
+      var kl = Object.keys(keys).sort(), key = kl.join(' ') + (S.bigText ? 'B' : '');
+      if (key === nmKey) return;   // same area: labels stay exactly as they are
+      var seq = ++nmSeq;
+      Promise.all(kl.map(loadCell)).then(function (cells) {
         if (seq !== nmSeq) return;
         var feats = [], seen = {};
         cells.forEach(function (cl) {
           if (!cl) return;
           (cl.s || []).forEach(function (w) {
             var name = w[0], f = w[1];
-            if (!name || isRouteCode(name) || hidden(name)) return;
-            var inV = false;
-            for (i = 0; i < f.length; i += 2) if (f[i] > b.s && f[i] < b.n && f[i + 1] > b.w && f[i + 1] < b.e) { inV = true; break; }
-            if (!inV) return;
-            var id = name + '|' + f[0] + '|' + f[1]; if (seen[id]) return; seen[id] = 1;
-            var co = [], len = 0; for (i = 0; i < f.length; i += 2) { co.push([f[i + 1], f[i]]); if (i) len += dist(f[i - 2], f[i - 1], f[i], f[i + 1]); }
-            var n = melShort(name), mpp = 156543.03 * Math.cos(f[0] * Math.PI / 180) / Math.pow(2, zoomView);
-            var textPx = n.length * 0.68 * nameSizeAt(zoomView - 1) * (S.bigText ? 1.35 : 1);
-            if (len / mpp > textPx * 1.15) { feats.push({ type:'Feature', properties:{ n:n }, geometry:{ type:'LineString', coordinates:co } }); return; }
-            // short street: label at its middle, turned to the street's angle (kept readable, never upside down)
-            var half = len / 2, run = 0, j = 1;
-            for (; j < co.length; j++) { var sl = dist(co[j - 1][1], co[j - 1][0], co[j][1], co[j][0]); if (run + sl >= half) break; run += sl; }
-            j = Math.min(j, co.length - 1);
-            var A = co[j - 1], B = co[j], t = 0.5, kx = Math.cos(A[1] * Math.PI / 180);
-            var ang = -Math.atan2(B[1] - A[1], (B[0] - A[0]) * kx) * 180 / Math.PI;
-            if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-            feats.push({ type:'Feature', properties:{ n:n, r:Math.round(ang) }, geometry:{ type:'Point', coordinates:[A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t] } });
+            if (!name || isRouteCode(name) || hidden(name) || f.length < 4) return;
+            var id = name + '|' + f[0] + '|' + f[1] + '|' + f.length; if (seen[id]) return; seen[id] = 1;
+            Array.prototype.push.apply(feats, streetLabel(name, f));
           });
         });
         ownNames = { type:'FeatureCollection', features:feats }; nmKey = key;
         var src = map.gl.getSource('hd-names'); if (src) src.setData(ownNames);
       });
-    }, 400);
+    }, 300);
   }
   if (map) { map.on('moveend', refreshNames); map.gl.on('styledata', refreshNames); }
   // ---- Exploring the map (offline data only, nothing is sent anywhere) ----
@@ -2277,7 +2286,7 @@
   // Pinch to zoom the map only (the page itself is locked). Zoom steps as the fingers move.
   (function () {
     var wrap = $('mapwrap'), d0 = 0, z0 = 0;
-    function pz(z) { panPrevZoom = null; z = Math.max(7, Math.min(20, z)); zoomGoal = zoomView = z; var zi = Math.round(z); if (zi !== zoom) { zoom = zi; refreshForZoom(); } }
+    function pz(z) { panPrevZoom = null; z = Math.max(7, Math.min(20, z)); zoomGoal = zoomView = z; var zi = Math.round(z); if (zi !== zoom) { zoom = zi; pinchDirty = true; } }
     function dd(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy); }
     wrap.style.touchAction = 'none';
     wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { d0 = dd(e.touches); z0 = zoomView; pinchOn = true; } }, { passive:true });
@@ -2286,7 +2295,7 @@
       e.preventDefault();
       manualZoomAt = Date.now(); pz(z0 + Math.log(dd(e.touches) / d0) / Math.LN2);
     }, { passive:false });
-    wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) { d0 = 0; setTimeout(function () { pinchOn = false; }, 300); } }, { passive:true });
+    wrap.addEventListener('touchend', function (e) { if (e.touches.length < 2) { d0 = 0; setTimeout(function () { pinchOn = false; if (pinchDirty) { pinchDirty = false; refreshForZoom(); } refreshNames(); }, 250); } }, { passive:true });
     ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
   })();
   $('orient').addEventListener('click', function () {
@@ -3324,7 +3333,7 @@
       zoomView += (zoomGoal - zoomView) * (1 - Math.exp(-zdt / zvTau));
       if (Math.abs(zoomView - zoomGoal) < 0.003) zoomView = zoomGoal;
     } else zvT = now;
-    if (Math.abs(zoomView - zoom) > 0.55) {   // the whole-number level used for data detail follows the drawn zoom
+    if (!pinchOn && Math.abs(zoomView - zoom) > 0.55) {   // the whole-number level used for data detail follows the drawn zoom
       zoom = Math.max(7, Math.min(20, Math.round(zoomView))); refreshForZoom();
     }
     if (!started) { zoomView = zoomGoal; return; }   // start screen showing: leave the map alone so the backdrop stays smooth
