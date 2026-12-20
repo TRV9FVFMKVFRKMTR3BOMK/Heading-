@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.01</title>
+<title>Heading · 1.02</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -386,6 +386,7 @@
   #settings details.sub > summary::after { width:7px !important; height:7px !important; border-width:2px !important; }
   #settings details.sub[open] > summary { color:var(--acc); filter:brightness(1.35); }
   #settings details.sub .card { margin:0 6px 4px 0; }
+  #settings details.grp[open] { padding-bottom:8px; }
 </style>
 </head>
 <body>
@@ -771,9 +772,10 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { panStreets:true, crosshair:false, tapName:false, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:true, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:false, ar:false, radar:false, spider:true }, S = {}, sv = {};
+  var DEF = { panStreets:true, crosshair:false, tapName:true, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:false, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:true, ar:false, radar:false, spider:false }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
+  try { if (!localStorage.getItem('hdgMig102')) { delete sv.bumps; delete sv.landmarks; delete sv.tapName; delete sv.spider; localStorage.setItem('hdgMig102', '1'); } } catch (e) {}   // 1.02: new defaults applied once
   Object.keys(DEF).forEach(function (k) { S[k] = (k in sv) ? sv[k] : DEF[k]; });
   var S0 = JSON.stringify(S);
   function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
@@ -2509,6 +2511,35 @@
     applySkin(); setInterval(applySkin, 60000);
   })();
   $('setX').addEventListener('click', function () { $('setDone').click(); });
+  // ---- Settings sections slide open and shut; opening a main section closes the others ----
+  (function () {
+    var box = $('settings');
+    function slide(d, open, done) {
+      if (d._anim) d._anim.cancel();
+      var sum = d.querySelector('summary'), start = d.offsetHeight;
+      if (open) d.open = true;
+      var end = open ? d.scrollHeight : sum.offsetHeight + (parseFloat(getComputedStyle(d).borderTopWidth) || 0) * 2;
+      d.style.overflow = 'hidden';
+      var a = d._anim = d.animate([{ height:start + 'px' }, { height:end + 'px' }], { duration:260, easing:'cubic-bezier(.2,.7,.2,1)' });
+      a.onfinish = function () { d._anim = null; if (!open) d.open = false; d.style.overflow = ''; if (done) done(); };
+      a.oncancel = function () { d._anim = null; d.style.overflow = ''; };
+    }
+    Array.prototype.forEach.call(box.querySelectorAll('details'), function (d) {
+      d.querySelector('summary').addEventListener('click', function (e) {
+        e.preventDefault();
+        var opening = !d.open || (d._anim && d._closing);
+        d._closing = !opening;
+        if (opening && d.classList.contains('grp')) {
+          Array.prototype.forEach.call(box.querySelectorAll('details.grp[open]'), function (o) { if (o !== d) { o._closing = true; slide(o, false); } });
+        }
+        slide(d, opening, function () {
+          d._closing = false;
+          if (opening && d.classList.contains('grp')) { var r = d.getBoundingClientRect(); if (r.top < 70 || r.top > window.innerHeight * 0.6) box.scrollBy({ top:r.top - 76, behavior:'smooth' }); }
+        });
+      });
+    });
+  })();
+
   // ---- Offline Melbourne map (street directory tiles saved on the phone) ----
   (function () {
     var info = $('offInfo'), go = $('offGo'), del = $('offDel'), bar = $('offBar'), fill = $('offFill'), busy = false, stop = false;
