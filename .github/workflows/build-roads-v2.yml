@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -64,6 +65,30 @@ jobs:
           cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
           du -sh data
 
+      # ---- Melbourne map (about 115 km across), made from the same download as the road data ----
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build the Melbourne map file
+        id: map
+        continue-on-error: true   # if this fails, the road data still saves and last month's map stays
+        run: |
+          osmium extract -b 144.3,-38.45,145.8,-37.25 australia.osm.pbf -o melb.osm.pbf
+          curl -L --fail --retry 3 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          java -Xmx5g -jar planetiler.jar --download --force --osm-path=melb.osm.pbf \
+            --bounds=144.40,-38.35,145.70,-37.35 --maxzoom=14 --output=melb.pmtiles
+          ls -lh melb.pmtiles
+
+      - name: Publish the map file
+        if: steps.map.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view map-latest >/dev/null 2>&1 || gh release create map-latest --title "Melbourne map (latest)" --notes "Made by the monthly build and used by the site. Replaced each month."
+          gh release upload map-latest melb.pmtiles --clobber
+
       - name: Save data to the repo
         run: |
           git config user.name "github-actions"
@@ -72,3 +97,8 @@ jobs:
           git commit -m "Update Victoria road data" || echo "No changes"
           git pull --rebase origin main
           git push
+
+      - name: Publish the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-site.yml --ref main
