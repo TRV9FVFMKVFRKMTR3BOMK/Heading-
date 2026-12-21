@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.07</title>
+<title>Heading · 1.08</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -391,6 +391,9 @@
   #nextRoad.ped #nextRoadDistance { font-size:clamp(20px,5.6vw,28px); }
   #nextRoad.ped.pedat { background:#f0b429; color:#3a2800; border-color:#fff; }
   #nextRoad.ped.pedat #nextRoadDistance { font-size:15px; }
+  /* 1.08: the panel keeps one height: each line stays on one line (long names shrink to fit) */
+  body:not(.dash) #nextRoadLabel, body:not(.dash) #nextRoadName, body:not(.dash) #nextRoadState { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
+  body:not(.dash) #nextRoadName:empty::before { content:'\00a0'; }
   /* 1.06: traffic lights and roundabouts get their own symbol in the panel, like pedestrian lights */
   #nextRoad.ctlL::before, #nextRoad.ctlR::before { content:''; flex:none; align-self:center; margin-right:10px; background:center/contain no-repeat; }
   #nextRoad.ctlL::before { width:17px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40'%3E%3Crect x='1.5' y='1.5' width='17' height='37' rx='8.5' fill='%23111' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.2' fill='%23ff3b30'/%3E%3Ccircle cx='10' cy='20' r='4.2' fill='%23ffc400'/%3E%3Ccircle cx='10' cy='30' r='4.2' fill='%2334c759'/%3E%3C/svg%3E"); }
@@ -1509,7 +1512,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var localZ = 0, reloadWanted = false;
   function maybeLoadLocal(lat, lon) {
     if (localBusy) return;
-    var R = viewR(lat);
+    var R = Math.max(viewR(lat), 2200);   // 1.08: at least 2.2 km around, so lights and roundabouts 1.5 km ahead can be named
     if (localLast && localZ === zoom && dist(localLast[0], localLast[1], lat, lon) < Math.max(250, R / 8)) return;
     localBusy = true; setRoadStatus('loading saved road data');
     var cx = Math.floor((lon + 180) * 10), cy = Math.floor((lat + 90) * 10), keys = [];
@@ -1537,7 +1540,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         (c.s || []).forEach(function (w) {   // snap-only side streets: used to name the road you're on, never drawn
           var f = w[1], i, near = false;
           for (i = 0; i < f.length; i += 2) {
-            if (Math.abs(f[i] - lat) < 0.012 && Math.abs(f[i + 1] - lon) < 0.015) { near = true; break; }
+            if (Math.abs(f[i] - lat) < 0.02 && Math.abs(f[i + 1] - lon) < 0.025) { near = true; break; }
           }
           if (!near) return;
           var id = 's|' + w[0] + '|' + f[0] + '|' + f[1] + '|' + f.length;
@@ -1753,6 +1756,20 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     });
     return out;
   }
+  // 1.08: shrink a long name so it stays on one line and the panel never changes height.
+  function fitNextName() {
+    var el = $('nextRoadName');
+    el.style.fontSize = ''; el.style.lineHeight = '';
+    if (document.body.classList.contains('dash') || !el.clientWidth) return;
+    var f = parseFloat(getComputedStyle(el).fontSize) || 28;
+    el.style.lineHeight = Math.round(f * 1.12) + 'px';   // same line height whatever the text size, so the panel never moves
+    if (!el.textContent) return;
+    var r = document.createRange(); r.selectNodeContents(el);
+    var room = el.getBoundingClientRect().width - 2;   // a couple of px spare so text is never clipped by rounding
+    while (r.getBoundingClientRect().width > room && f > 15) { f -= 1; el.style.fontSize = f + 'px'; }
+  }
+  try { new MutationObserver(function () { fitNextName(); }).observe($('nextRoadName'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
+  window.addEventListener('resize', fitNextName);
   function clearAhead() {
     $('ahead').style.display = 'none';
     $('nextRoad').className = '';
@@ -1819,7 +1836,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     panel.className = 'visible ' + (isR ? 'ctlR' : 'ctlL') + (at ? ' at' : near ? ' near' : '');
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = isR ? 'NEXT ROUNDABOUT' : 'NEXT TRAFFIC LIGHTS';
-    $('nextRoadName').textContent = ctl.name ? shortRoad(ctl.name) : 'Roundabout';
+    $('nextRoadName').textContent = ctl.name ? shortRoad(ctl.name) : '';   // 1.08: blank rather than a placeholder
     $('nextRoadDistance').textContent = at ? (isR ? 'AT ROUNDABOUT' : 'AT LIGHTS') : ctl.d >= 1000 ? (ctl.d / 1000).toFixed(1) + ' km' : m + ' m';
     $('nextRoadState').textContent = at ? (isR ? 'Roundabout reached' : 'Lights reached') : near ? '↑ Approaching' : '↑ Ahead';
     var sn = sideNames(ctl.c, lat, lon, hd);
