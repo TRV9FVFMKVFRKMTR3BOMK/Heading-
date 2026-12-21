@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.04</title>
+<title>Heading · 1.05</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -459,7 +459,7 @@
     <details class="sub"><summary>Map style<small>Street directory or Standard, night map, text size</small></summary>
       <div class="card">
     <div class="seg"><button data-style="std">Standard</button><button data-style="dir">Street directory</button></div>
-    <div class="row" style="border:0"><small>Street directory loads a map library and tiles from OpenFreeMap. It falls back to Standard if it can't load. To use it without signal, save Melbourne under Offline and backup.</small></div>
+    <div class="row" style="border:0"><small>Street directory uses your own Melbourne map file, and OpenFreeMap outside Melbourne. It falls back to Standard if it can't load. To use it without signal, save Melbourne under Offline and backup.</small></div>
     <label class="row"><span>Night map after dark<small>Dark map from sunset to sunrise, both map looks</small></span><input type="checkbox" data-k="night"></label>
     <label class="row"><span>Larger map text<small>Bigger street names on both map looks</small></span><input type="checkbox" data-k="bigText"></label>
       </div>
@@ -562,8 +562,10 @@
 </div>
 
 <script src="lib/maplibre-gl.js"></script>
+<script src="lib/pmtiles.js"></script>
 <script>   // map engine from your own site (lib/); the public copy is only a fallback if those files are missing
 if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');
+if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"><\/script>');
 </script>
 <script>
 // ---- Map engine (v85): MapLibre draws the whole map (base map, your roads and every icon), so turning,
@@ -577,7 +579,7 @@ if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/np
   window.HL_IMAGES = {};
   // Map text comes from fonts/ on your own site. Only the common character ranges are stored there;
   // a rare character outside them is fetched from OpenFreeMap instead.
-  var LOCAL_RANGES = { '0-255':1, '256-511':1, '512-767':1, '768-1023':1, '8192-8447':1, '8448-8703':1 };
+  var LOCAL_RANGES = window.LOCAL_FONT_RANGES = { '0-255':1, '256-511':1, '512-767':1, '768-1023':1, '8192-8447':1, '8448-8703':1 };
   window.HL_FONTS = { local:false, base:new URL('fonts/', location.href).href };
   try { fetch(HL_FONTS.base + 'Noto%20Sans%20Bold/0-255.pbf').then(function (r) { HL_FONTS.local = r.ok; }).catch(function () {}); } catch (e) {}
   function glyphFix(url) {
@@ -892,13 +894,52 @@ if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/np
       }), { pixelRatio:2 });
     };
   })();
+  // ---- Map tiles (1.05): your own Melbourne map file (melb.pmtiles on your site) first, OpenFreeMap only outside it
+  // or if the file isn't there yet. Every tile shown is kept on the phone, so anywhere you've looked works offline.
+  var PM = null, ofmTpl = null, MAPCACHE = 'heading-map-v1', pmReady;
+  pmReady = new Promise(function (done) {
+    if (!window.pmtiles || !window.caches) return done();
+    var url = new URL('melb.pmtiles', location.href).href, t = setTimeout(done, 5000);
+    fetch(url, { method:'HEAD', cache:'no-store' }).then(function (r) {
+      if (!r.ok) throw 0;
+      // a new monthly map file: clear tiles kept from the old one
+      var stamp = r.headers.get('etag') || r.headers.get('last-modified') || '';
+      var old = ''; try { old = localStorage.getItem('hdMapStamp') || ''; } catch (e) {}
+      var clear = stamp && old && stamp !== old ? caches.delete(MAPCACHE) : Promise.resolve();
+      try { if (stamp) localStorage.setItem('hdMapStamp', stamp); } catch (e) {}
+      var p = new pmtiles.PMTiles(url);
+      return clear.then(function () { return p.getHeader(); }).then(function () { PM = p; });
+    }).catch(function () {}).then(function () { clearTimeout(t); done(); });
+  });
+  function ofmTemplate() {
+    if (!ofmTpl) ofmTpl = fetch('https://tiles.openfreemap.org/planet').then(function (r) { return r.json(); }).then(function (tj) { return tj.tiles[0]; })
+      .catch(function (e) { ofmTpl = null; throw e; });
+    return ofmTpl;
+  }
+  function hdTile(z, x, y) {
+    var key = 'https://heading.local/t/' + z + '/' + x + '/' + y + '.pbf';
+    return pmReady.then(function () { return window.caches ? caches.open(MAPCACHE) : null; }).then(function (c) {
+      return (c ? c.match(key) : Promise.resolve(null)).then(function (hit) {
+        if (hit) return hit.arrayBuffer();
+        var own = PM ? PM.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }).catch(function () { return null; }) : Promise.resolve(null);
+        return own.then(function (d) {
+          if (d) return d;
+          return ofmTemplate().then(function (t) { return fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)); })
+            .then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+        }).then(function (d) {
+          if (d && d.byteLength && c) c.put(key, new Response(d.slice(0))).catch(function () {});
+          return d || new ArrayBuffer(0);
+        });
+      });
+    }).catch(function () { return new ArrayBuffer(0); });
+  }
+  if (window.maplibregl) maplibregl.addProtocol('hd', function (params) {
+    var m = /hd:\/\/t\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+    return hdTile(+m[1], +m[2], +m[3]).then(function (d) { return { data:d }; });
+  });
   function directoryStyle(base, night, big, part) {
     var P = night ? PAL_NIGHT : PAL_DAY, k = big ? 1.35 : 1;
-    var src = { openmaptiles:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } };
-    if (base && base.sources) {   // use the style's own vector source (it also lists raster sources we don't want)
-      Object.keys(base.sources).forEach(function (k) { if (base.sources[k] && base.sources[k].type === 'vector' && src.openmaptiles && !src.fromBase) { src = { openmaptiles:base.sources[k] }; src.fromBase = 1; } });
-      delete src.fromBase;
-    }
+    var src = { openmaptiles:{ type:'vector', tiles:['hd://t/{z}/{x}/{y}'], minzoom:0, maxzoom:14, attribution:'\u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors' } };
     var sid = 'openmaptiles', glyphs = HL_FONTS.base + '{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';   // fonts from your own site
     var ital = 'Noto Sans Italic';
     if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; if (f && f.length && /italic/i.test(f[0]) && !/bold/i.test(f[0])) ital = f[0]; });
@@ -996,7 +1037,7 @@ if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/np
     }
     var timer = setTimeout(function () { fallback('timed out at ' + stage + (lastErr ? ': ' + lastErr : '')); }, 20000);
     var ac = window.AbortController ? new AbortController() : null; if (ac) setTimeout(function () { ac.abort(); }, 5000);
-    fetch('https://tiles.openfreemap.org/styles/liberty', ac ? { signal:ac.signal } : {}).then(function (r) { return r.json(); }).catch(function () { return null; })
+    Promise.resolve(null)   // the style is built in; nothing to download
       .then(function (base) {
         if (done) return;
         stage = 'map'; dirBase = base; lastNight = nightNow(); lastBig = !!S.bigText;
@@ -2556,31 +2597,26 @@ if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/np
     function total() { var t = 0; for (var z = 0; z <= 14; z++) { var p = plan(z); t += (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1); } return t; }
     function show() {
       var m = null; try { m = JSON.parse(localStorage.getItem('hdgOff') || 'null'); } catch (e) {}
-      info.textContent = m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' tiles. Tap Save again to refresh it.' : 'Not saved yet. About ' + total() + ' tiles, roughly 40 to 100 MB. Use Wi-Fi.';
+      info.textContent = m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' tiles. Tap Save again to refresh it.' : 'Not saved yet. About ' + total() + ' tiles, roughly 40 to 70 MB. Use Wi-Fi.';
       go.textContent = m ? 'Refresh saved map' : 'Save Melbourne for offline';
     }
-    function ctl() { return navigator.serviceWorker && navigator.serviceWorker.controller; }
     go.addEventListener('click', function () {
       if (busy) { stop = true; return; }
-      if (!ctl()) { info.textContent = 'Not ready yet. Close the app fully, reopen it, then try again.'; return; }
       busy = true; stop = false; go.textContent = 'Stop'; bar.style.display = 'block'; fill.style.width = '0';
-      fetch('https://tiles.openfreemap.org/planet').then(function (r) { return r.json(); }).then(function (tj) {
-        var tpl = tj.tiles && tj.tiles[0]; if (!tpl) throw new Error('no tiles');
-        return fetch('https://tiles.openfreemap.org/styles/liberty').then(function (r) { return r.json(); }).then(function (st) {
-          var jobs = [], z, x, y;
-          for (z = 0; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)); }
-          var gl = st.glyphs || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-          ['Noto Sans Bold', 'Noto Sans Italic'].forEach(function (fnt) { for (var a = 0; a < 65536; a += 256) jobs.push(gl.replace('{fontstack}', encodeURIComponent(fnt)).replace('{range}', a + '-' + (a + 255))); });
-          var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
-          return new Promise(function (ok) {
-            function next() {
-              if (stop || i >= n) { if (--live === 0) ok({ done:done, fail:fail, bytes:bytes, n:n }); return; }
-              var u = jobs[i++];
-              fetch(u).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { bytes += b.byteLength; done++; })
-                .catch(function () { fail++; }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
-            }
-            var live = 6; for (var w = 0; w < 6; w++) next();
-          });
+      Promise.resolve().then(function () {
+        var jobs = [], z, x, y;
+        for (z = 0; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push([z, x, y]); }
+        ['Noto Sans Bold', 'Noto Sans Italic', 'Noto Sans Regular'].forEach(function (fnt) { Object.keys(LOCAL_FONT_RANGES).forEach(function (rg) { jobs.push(HL_FONTS.base + encodeURIComponent(fnt) + '/' + rg + '.pbf'); }); });
+        var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
+        return new Promise(function (ok) {
+          function next() {
+            if (stop || i >= n) { if (--live === 0) ok({ done:done, fail:fail, bytes:bytes, n:n }); return; }
+            var j = jobs[i++];
+            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }) : hdTile(j[0], j[1], j[2]))
+              .then(function (b) { bytes += b.byteLength; done++; })
+              .catch(function () { fail++; }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
+          }
+          var live = 8; for (var w = 0; w < 8; w++) next();
         });
       }).then(function (r) {
         busy = false; bar.style.display = 'none';
@@ -2591,7 +2627,7 @@ if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/np
     });
     del.addEventListener('click', function () {
       if (busy) return;
-      if (window.caches) caches.delete('heading-offline-v1');
+      if (window.caches) { caches.delete('heading-offline-v1'); caches.delete('heading-map-v1'); }
       try { localStorage.removeItem('hdgOff'); } catch (e) {} show();
     });
     show();

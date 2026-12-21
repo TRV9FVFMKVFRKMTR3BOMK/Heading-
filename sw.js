@@ -55,6 +55,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.pathname.endsWith('.pmtiles')) return;   // the map file is read in small pieces straight from your site
   if (url.hostname === 'tile.openstreetmap.org') {
     // Re-request with CORS so the cached copy is a normal (small) response, not an opaque one.
     e.respondWith(cacheFirst(TILES, new Request(req.url, { mode: 'cors', credentials: 'omit' }), MAX_TILES));
