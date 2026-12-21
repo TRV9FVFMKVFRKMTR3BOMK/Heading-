@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.08</title>
+<title>Heading · 1.09</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -559,7 +559,9 @@
     <details class="sub"><summary>Demo drive</summary>
       <div class="card">
     <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
-      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div></div>
+      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div>
+      <small style="display:block;margin-top:10px">Feature tour: a made-up two-kilometre drive on a main road near you that shows every alert in turn: landmark, speed camera, speed limit, traffic lights (with a stop), pedestrian lights, tunnel, roundabout and speed bump. The made-up items are only in the tour and only on this phone; your settings come back as they were when it ends.</small>
+      <div class="bk"><button id="tourBtn">Start the feature tour</button></div></div>
       </div>
     </details>
     <details class="sub"><summary>About</summary>
@@ -1512,12 +1514,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var localZ = 0, reloadWanted = false;
   function maybeLoadLocal(lat, lon) {
     if (localBusy) return;
-    var R = Math.max(viewR(lat), 2200);   // 1.08: at least 2.2 km around, so lights and roundabouts 1.5 km ahead can be named
+    var R = Math.max(viewR(lat), demo && demo.tour ? 2800 : 2200);   // 1.08: at least 2.2 km around, so lights and roundabouts 1.5 km ahead can be named
     if (localLast && localZ === zoom && dist(localLast[0], localLast[1], lat, lon) < Math.max(250, R / 8)) return;
     localBusy = true; setRoadStatus('loading saved road data');
     var cx = Math.floor((lon + 180) * 10), cy = Math.floor((lat + 90) * 10), keys = [];
     for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) keys.push((cx + dx) + '_' + (cy + dy));
     Promise.all(keys.map(loadCell)).then(function (cells) {
+      if (demo && demo.tour) cells = tourCells(cells);   // 1.09: feature tour swaps in its made-up items
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
       var lms = [], sgs = [], strs = [], els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
@@ -2546,8 +2549,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     Array.prototype.forEach.call(box.querySelectorAll('.seg button'), function (b) {
       b.addEventListener('click', function () { S.style = b.getAttribute('data-style'); saveS(); paint(); });
     });
-    $('gear').addEventListener('click', function () { paint(); box.hidden = false; });
-    $('gear2').addEventListener('click', function () { paint(); box.hidden = false; });
+    $('gear').addEventListener('click', function () { tourOff(); paint(); box.hidden = false; });
+    $('gear2').addEventListener('click', function () { tourOff(); paint(); box.hidden = false; });
     $('setDone').addEventListener('click', function () {
       box.hidden = true;
       if (JSON.stringify(S) === S0) return;
@@ -3180,6 +3183,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var demo = null, demoPending = false, demoTimer = 0;
   function demoSay(t) { var b = $('demoBar'); $('demoTxt').textContent = t; b.style.display = 'flex'; }
   function polyLen(g) { var n = 0; for (var i = 1; i < g.length; i++) n += dist(g[i - 1].lat, g[i - 1].lon, g[i].lat, g[i].lon); return n; }
+  var wantTour = false;
   function startDemo() {
     $('settings').hidden = true;
     if (demo) return;
@@ -3203,7 +3207,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       });
       if (!pick) { $('demoBar').style.display = 'none'; alert('No saved main road found near here for a demo. Try it somewhere inside Victoria.'); return; }
       demo = { lat:pick.g[0].lat, lon:pick.g[0].lon, h:brg(pick.g[0], pick.g[1]), v:0, target:16.7, name:pick.name, t0:Date.now() };
-      shownRoad = ''; setRoadNow(pick.name);
+      if (wantTour) { wantTour = false; if (!tourSetup(pick)) { demo = null; $('demoBar').style.display = 'none'; alert('No main road near here is long enough for the tour. Try it somewhere else in Victoria.'); return; } }
+      shownRoad = ''; setRoadNow(demo.name);
       demoTimer = setInterval(demoTick, 500);
       demoTick();
     }, 400);
@@ -3211,23 +3216,116 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function demoTick() {
     if (!demo) return;
     if (Date.now() - demo.t0 > 15 * 60000) { stopDemo(); return; }
+    if (demo.tour) tourStep();
     demo.v += Math.max(-3, Math.min(2, demo.target - demo.v)) * .5;
     if (demo.v < 0) demo.v = 0;
     if (demo.v > .3) {
       var keep = lastRoad; lastRoad = demo.name;   // stay on the demo road even if the app briefly names a crossing street
       var q = drWalk(demo.lat, demo.lon, demo.h, demo.v * .5);
       lastRoad = keep;
-      demo.lat = q.lat; demo.lon = q.lon; demo.h = q.h;
+      demo.lat = q.lat; demo.lon = q.lon; demo.h = q.h; demo.s = (demo.s || 0) + demo.v * .5;
     }
     realAt = Date.now(); lastReal = { lat:demo.lat, lon:demo.lon, v:demo.v, h:demo.h }; drActive = false;
-    demoSay('DEMO DRIVE · ' + Math.round(demo.target * 3.6) + ' km/h');
+    demoSay(demo.tour ? 'TOUR · ' + demo.tour.say : 'DEMO DRIVE · ' + Math.round(demo.target * 3.6) + ' km/h');
     onPos({ timestamp:Date.now(), coords:{ latitude:demo.lat, longitude:demo.lon, speed:demo.v, heading:demo.h, accuracy:5 } });
   }
-  function stopDemo() { demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none'; }
+  function stopDemo() { tourOff(); demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none'; }
   $('demoBtn').addEventListener('click', startDemo);
+  $('tourBtn').addEventListener('click', function () { if (demo) return; wantTour = true; startDemo(); });
   $('demoStop').addEventListener('click', stopDemo);
-  $('demoSlow').addEventListener('click', function () { if (demo) demo.target = Math.max(5.6, demo.target - 2.8); });
-  $('demoFast').addEventListener('click', function () { if (demo) demo.target = Math.min(30.5, demo.target + 2.8); });
+  $('demoSlow').addEventListener('click', function () { if (demo) { demo.target = Math.max(5.6, demo.target - 2.8); if (demo.tour) demo.tour.cruise = demo.target; } });
+  $('demoFast').addEventListener('click', function () { if (demo) { demo.target = Math.min(30.5, demo.target + 2.8); if (demo.tour) demo.tour.cruise = demo.target; } });
+
+  // ---- 1.09: Feature tour ----
+  // A made-up 2 km drive on a real main road near you. Real lights, cameras etc. on that stretch are hidden and
+  // made-up ones are placed along the road, so every alert appears in turn. Display settings are switched on for
+  // the tour only and put back exactly as they were when it ends (Stop, the end of the tour, or opening Settings).
+  var TOUR_LEN = 2500;
+  var TOUR_KEYS = ['cams', 'lights', 'landmarks', 'struct', 'limit', 'bumps', 'nextRoad'];
+  function tourPath(name, start, h, want) {
+    var keep = lastRoad, pts = [{ lat:start.lat, lon:start.lon, h:h, s:0 }], p = pts[0], s = 0;
+    lastRoad = name;
+    while (s < want) {
+      var q = drWalk(p.lat, p.lon, p.h, 25);
+      var on = roadsNear(q.lat, q.lon, null, 12).some(function (r) { return rkey(r.name) === rkey(name); });
+      if (!on) break;
+      s += 25; p = { lat:q.lat, lon:q.lon, h:q.h, s:s }; pts.push(p);
+    }
+    lastRoad = keep;
+    return pts;
+  }
+  function tourSetup(pick) {
+    // try the chosen road, then other main roads near you, until one runs on for long enough
+    var cands = [pick].concat(snapWays.filter(function (w) { return w !== pick && !w.minor && w.name !== '~' && w.g.length > 1; })
+      .sort(function (a, b) { return dist(demo.lat, demo.lon, a.g[0].lat, a.g[0].lon) - dist(demo.lat, demo.lon, b.g[0].lat, b.g[0].lon); }).slice(0, 25));
+    var best = null;
+    for (var i = 0; i < cands.length; i++) {
+      var w = cands[i], pts = tourPath(w.name, w.g[0], brg(w.g[0], w.g[1]), TOUR_LEN);
+      if (!best || pts.length > best.pts.length) best = { w:w, pts:pts };
+      if (pts.length * 25 >= TOUR_LEN) break;
+      pts = tourPath(w.name, w.g[w.g.length - 1], brg(w.g[w.g.length - 1], w.g[w.g.length - 2]), TOUR_LEN);   // the other way along it
+      if (pts.length > best.pts.length) best = { w:w, pts:pts };
+      if (pts.length * 25 >= TOUR_LEN) break;
+    }
+    if (!best || best.pts.length * 25 < 1200) return false;
+    var pts = best.pts, len = (pts.length - 1) * 25, k = Math.min(1, len / TOUR_LEN);
+    function at(s) { return pts[Math.max(0, Math.min(pts.length - 1, Math.round(s * k / 25)))]; }
+    function cross(p, nm) {   // a short made-up side street across the road, so the lights/roundabout have a name
+      var a = drStraight(p.lat, p.lon, p.h + 90, 70), b = drStraight(p.lat, p.lon, p.h - 90, 70);
+      return [nm, [a.lat, a.lon, p.lat, p.lon, b.lat, b.lon], 0, 50];
+    }
+    var lm = at(150), lt = at(700), ped = at(950), cam = at(1760), t0 = at(2000), t1 = at(2120), rb = at(2330), bp = at(2410);
+    var tun = []; pts.forEach(function (p) { if (p.s >= t0.s && p.s <= t1.s) tun.push(p.lat, p.lon); });
+    var save = {}; TOUR_KEYS.forEach(function (key) { save[key] = S[key]; S[key] = true; });
+    demo.name = best.w.name; demo.lat = pts[0].lat; demo.lon = pts[0].lon; demo.h = pts[0].h; demo.s = 0; demo.target = 15.3;
+    demo.tour = {
+      save:save, say:'Current road, compass and suburb', cruise:15.3, stopUntil:0, stopped:false,
+      lightS:lt.s, endS:Math.min(len, TOUR_LEN * k),
+      steps:[[0, 'Current road, compass and suburb'], [Math.max(25, lm.s - 120), 'Passing a landmark'], [lm.s + 120, 'Next traffic lights'],
+             [lt.s - 60, 'Stopped at the lights'], [lt.s + 30, 'Pedestrian lights'], [ped.s + 30, 'Speed camera alert'],
+             [cam.s + 20, 'Speed limit: over it shows red'], [t0.s - 30, 'Tunnel'], [t1.s + 30, 'Next roundabout'], [rb.s + 20, 'Speed bump (zoom in to see it)'],
+             [bp.s + 30, 'Tour finished · free drive']],
+      cell:{ t:[[lt.lat, lt.lon], [ped.lat, ped.lon]], r:[[rb.lat, rb.lon]], c:[[cam.lat, cam.lon, 0, '']], v:[[lm.lat, lm.lon, 'Demo Lookout']],
+             b:[[bp.lat, bp.lon]], u:(tun.length >= 4 ? [['Demo Tunnel', 't', tun]] : []), s:[cross(lt, 'Demo Street'), cross(rb, 'Sample Avenue')] }
+    };
+    localLast = null;
+    return true;
+  }
+  function tourCells(cells) {
+    var T = demo.tour, cur = rkey(demo.name), first = true;
+    return cells.map(function (c) {
+      if (!c) return c;
+      var o = {}; for (var key in c) o[key] = c[key];
+      ['t', 'r', 'c', 'v', 'b', 'l', 'k', 'x', 'u'].forEach(function (key) { o[key] = []; });   // hide the real ones on the tour
+      o.m = c.m.map(function (w) { return rkey(w[1]) === cur ? [w[0], w[1], w[2], 60] : w; });   // tour road is signed 60
+      if (first) {
+        first = false;
+        o.t = T.cell.t; o.r = T.cell.r; o.c = T.cell.c; o.v = T.cell.v; o.b = T.cell.b; o.u = T.cell.u; o.s = (c.s || []).concat(T.cell.s);
+      }
+      return o;
+    });
+  }
+  function tourStep() {
+    var T = demo.tour, s = demo.s || 0, say = T.steps[0][1];
+    T.steps.forEach(function (x) { if (s >= x[0]) say = x[1]; });
+    T.say = say;
+    var limitZone = say === 'Speed limit: over it shows red';
+    demo.target = limitZone ? 21 : T.cruise;   // 75 km/h in a 60 zone
+    if (!T.stopped) {   // brake smoothly to a stop just before the lights, wait 6 s, then go
+      var left = T.lightS - 24 - s;   // stop about 24 m short, where the panel reads AT LIGHTS
+      if (left < 120) demo.target = Math.min(demo.target, Math.max(0.4, Math.sqrt(2 * 2.2 * Math.max(0, left))));
+      if (left < 4) { T.stopped = true; T.stopUntil = Date.now() + 6000; demo.v = 0; }
+    }
+    if (T.stopUntil) { if (Date.now() < T.stopUntil) demo.target = 0; else T.stopUntil = 0; }
+    if (s >= T.endS) tourOff();
+  }
+  function tourOff() {
+    if (!demo || !demo.tour) return;
+    var T = demo.tour;
+    TOUR_KEYS.forEach(function (key) { S[key] = T.save[key]; });
+    demo.tour = null; localLast = null;
+    if (fix) maybeFetchGaps(fix.lat, fix.lon);
+  }
   function onReal(p) {
     if (demo) return;   // a demo drive is running: ignore the real GPS
     var c = p.coords;
