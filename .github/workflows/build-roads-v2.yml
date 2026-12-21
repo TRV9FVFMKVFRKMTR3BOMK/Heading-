@@ -29,7 +29,7 @@ jobs:
           # Victoria only (a few hundred MB, a few minutes). If that file can't be had, the whole of Australia
           # is the backup; the steps below cut Victoria out of either. Geofabrik sometimes refuses GitHub,
           # so it waits between rounds instead of failing straight away.
-          URLS="https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/src.osm.pbf"
+          URLS="https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia.osm.pbf"
           for round in 1 2 3 4 5 6 7; do
             for u in $URLS; do
               echo "Round $round: $u"
@@ -49,7 +49,7 @@ jobs:
         run: |
           osmium tags-filter src.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
-          osmium tags-filter victoria.osm.pbf n/highway=traffic_signals n/crossing=traffic_signals -o signals.osm.pbf
+          osmium tags-filter victoria.osm.pbf n/highway=traffic_signals n/crossing=traffic_signals n/crossing:signals=yes n/traffic_signals=pedestrian_crossing,pedestrian,crossing -o signals.osm.pbf
           osmium tags-filter src.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 cams_all.osm.pbf -o cameras.osm.pbf
           osmium tags-filter src.osm.pbf n/place=city,town,suburb,village,hamlet -o places_all.pbf
