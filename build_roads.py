@@ -570,7 +570,7 @@ class Sig(osmium.SimpleHandler):
         super().__init__()
         self.pts = []
     def node(self, n):
-        if n.tags.get('highway') == 'traffic_signals' and n.location.valid():
+        if (n.tags.get('highway') == 'traffic_signals' or n.tags.get('crossing') == 'traffic_signals') and n.location.valid():
             self.pts.append((n.location.lat, n.location.lon))
 nsig = 0
 if SIGNALS:
