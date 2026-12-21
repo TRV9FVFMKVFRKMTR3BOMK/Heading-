@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.06</title>
+<title>Heading · 1.07</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -394,7 +394,7 @@
   /* 1.06: traffic lights and roundabouts get their own symbol in the panel, like pedestrian lights */
   #nextRoad.ctlL::before, #nextRoad.ctlR::before { content:''; flex:none; align-self:center; margin-right:10px; background:center/contain no-repeat; }
   #nextRoad.ctlL::before { width:17px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40'%3E%3Crect x='1.5' y='1.5' width='17' height='37' rx='8.5' fill='%23111' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.2' fill='%23ff3b30'/%3E%3Ccircle cx='10' cy='20' r='4.2' fill='%23ffc400'/%3E%3Ccircle cx='10' cy='30' r='4.2' fill='%2334c759'/%3E%3C/svg%3E"); }
-  #nextRoad.ctlR::before { width:34px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18.5' fill='%231a5fb4' stroke='%23fff' stroke-width='2'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M12.5 14A9 9 0 0 1 25 11.2'/%3E%3Cpath d='M29 19.5A9 9 0 0 1 23.5 28.4'/%3E%3Cpath d='M15.6 28.2A9 9 0 0 1 11 18.5'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M23 7.2L29.5 12.4L22.3 14.8Z'/%3E%3Cpath d='M28 28.6L19.8 30.6L22.4 23.6Z'/%3E%3Cpath d='M7.8 22.6L9.6 14.4L14.6 19.8Z'/%3E%3C/g%3E%3C/svg%3E"); }
+  #nextRoad.ctlR::before { width:36px; height:36px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-26 -26 52 52'%3E%3Ccircle r='22' fill='%23fff' stroke='%23d62839' stroke-width='5'/%3E%3Cg fill='none' stroke='%23111' stroke-width='4.2' stroke-linecap='round'%3E%3Cpath d='M4.0 -12.4A13 13 0 0 1 13.0 -0.5'/%3E%3Cpath d='M8.7 9.7A13 13 0 0 1 -6.1 11.5'/%3E%3Cpath d='M-12.7 2.7A13 13 0 0 1 -6.9 -11.0'/%3E%3C/g%3E%3Cg fill='%23111'%3E%3Cpath d='M12.7 2.7L19.2 -4.1L9.5 -6.2Z'/%3E%3Cpath d='M-8.7 9.7L-6.1 18.7L0.6 11.3Z'/%3E%3Cpath d='M-4.0 -12.4L-13.2 -14.6L-10.1 -5.2Z'/%3E%3C/g%3E%3C/svg%3E"); }
   body.dash #nextRoad.ctlL::before, body.dash #nextRoad.ctlR::before { align-self:flex-start; }
 </style>
 </head>
