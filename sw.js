@@ -65,8 +65,6 @@ self.addEventListener('fetch', e => {
     else e.respondWith(networkFirst(OFF, req));   // style and tile index: fresh when online, saved copy when not
   } else if (url.hostname === 'cdn.jsdelivr.net') {
     e.respondWith(offFirst(req));
-  } else if (url.hostname === 'cdnjs.cloudflare.com') {
-    e.respondWith(cacheFirst(APP, req));
   } else if (url.origin === self.location.origin) {
     if (url.pathname.indexOf('/data/c/') >= 0) e.respondWith(cacheFirst(APP, req));
     else e.respondWith(networkFirst(APP, req));

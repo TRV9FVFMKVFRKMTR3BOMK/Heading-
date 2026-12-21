@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.03</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<title>Heading · 1.04</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
   * { box-sizing:border-box; margin:0; }
@@ -63,10 +63,6 @@
     border-radius:10px; border:2px solid #000; background:#fff; color:#000; }
   #orient { font-size:16px; }
   #map.night { background:#161b24; }
-  #map .leaflet-tile-pane { filter:grayscale(1) contrast(1.3) brightness(.96); }
-  #map.big .leaflet-tile-pane { filter:grayscale(1) contrast(1.4) brightness(.95); }
-  #map.dir .leaflet-tile-pane, #map.dir.big .leaflet-tile-pane { filter:none; }
-  #map.dir .leaflet-road-pane, #map.dir .leaflet-roadLabel-pane { display:none !important; }   /* street directory draws its own roads and names */   /* street-directory style keeps its own colours */
   /* Road names sit above the coloured road strokes with a light halo for legibility. */
   #map .road-label { background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.9);
     border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.55); color:#fff;
@@ -239,8 +235,6 @@
   #settings .bk { display:flex; gap:10px; flex-wrap:wrap; padding:10px 0 0; }
   #settings .bk button { background:rgba(255,255,255,.12); border:0; border-radius:12px; padding:12px 16px; color:#fff; font:inherit; font-size:16px; font-weight:600; }
   /* night map: inverted so the same layout reads dark; coloured main-road lines, markers and signs stay as they are */
-  #map.night .leaflet-tile-pane, #map.night.big .leaflet-tile-pane { filter:grayscale(1) invert(1) brightness(.8) contrast(1.15) sepia(.7) hue-rotate(185deg) saturate(1.5); }
-  #map.dir.night .leaflet-tile-pane, #map.dir.night.big .leaflet-tile-pane { filter:none; }
   #map.night .bump { opacity:.8; }
   #bgfx { position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }
   #start > *:not(#bgfx) { z-index:1; transition:opacity .25s ease; }
@@ -303,7 +297,7 @@
   body[data-skin]:not([data-skin="classic"]) #spider .lb i { background:var(--ink); color:var(--bg); }
   body :is([data-skin="lcd"], [data-skin="amber"], [data-skin="cockpit"], [data-skin="synth"], [data-skin="stealth"]) {}
   :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="cockpit"], body[data-skin="synth"], body[data-skin="stealth"]) #map { background:var(--mapbg); }
-  :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="cockpit"], body[data-skin="synth"], body[data-skin="stealth"]) #map :is(canvas.maplibregl-canvas, .leaflet-tile-pane) { filter:var(--fx) !important; }
+  :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="cockpit"], body[data-skin="synth"], body[data-skin="stealth"]) #map canvas.maplibregl-canvas { filter:var(--fx) !important; }
   :is(body[data-skin="lcd"], body[data-skin="amber"], body[data-skin="synth"]) :is(#dir, #street, .side) { text-shadow:0 0 8px currentColor; }
   :is(body[data-skin="lcd"], body[data-skin="amber"]) { text-transform:none; }
   :is(body[data-skin="lcd"], body[data-skin="amber"])::after { content:''; position:fixed; inset:0; z-index:99998; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
@@ -567,7 +561,10 @@
   <button id="setDone" hidden>Done</button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script>   // map engine from your own site (lib/); the public copy is only a fallback if those files are missing
+if (!window.maplibregl) document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"><\/script>');
+</script>
 <script>
 // ---- Map engine (v85): MapLibre draws the whole map (base map, your roads and every icon), so turning,
 // zooming and panning are native and smooth, and street names stay upright in Heading up. This small adapter
@@ -578,6 +575,17 @@
     paint:{ 'line-color':['get', 'c'], 'line-width':['get', 'w'], 'line-opacity':['get', 'o'] } }];
   var ovData = { type:'FeatureCollection', features:[] };
   window.HL_IMAGES = {};
+  // Map text comes from fonts/ on your own site. Only the common character ranges are stored there;
+  // a rare character outside them is fetched from OpenFreeMap instead.
+  var LOCAL_RANGES = { '0-255':1, '256-511':1, '512-767':1, '768-1023':1, '8192-8447':1, '8448-8703':1 };
+  window.HL_FONTS = { local:false, base:new URL('fonts/', location.href).href };
+  try { fetch(HL_FONTS.base + 'Noto%20Sans%20Bold/0-255.pbf').then(function (r) { HL_FONTS.local = r.ok; }).catch(function () {}); } catch (e) {}
+  function glyphFix(url) {
+    if (url.indexOf(HL_FONTS.base) !== 0) return url;
+    var m = /\/([^\/]+)\/(\d+-\d+)\.pbf/.exec(url);
+    if (HL_FONTS.local && m && LOCAL_RANGES[m[2]]) return url;
+    return m ? 'https://tiles.openfreemap.org/fonts/' + m[1] + '/' + m[2] + '.pbf' : url;
+  }
   function ll(p) { return Array.isArray(p) ? { lat:+p[0], lng:+p[1] } : { lat:+p.lat, lng:+(p.lng != null ? p.lng : p.lon) }; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
   function withOverlay(style) {
@@ -602,7 +610,8 @@
       style:withOverlay({ version:8, sources:{}, layers:[{ id:'bg0', type:'background', paint:{ 'background-color':'#f2f2f2' } }] }),
       center:[144.9631, -37.8136], zoom:14, attributionControl:false, dragRotate:false, touchZoomRotate:false, touchPitch:false,
       pitchWithRotate:false, doubleClickZoom:false, scrollZoom:false, boxZoom:false, keyboard:false, fadeDuration:220,
-      maxZoom:20.5, maxPitch:0, renderWorldCopies:false });
+      maxZoom:20.5, maxPitch:0, renderWorldCopies:false,
+      transformRequest:function (url, type) { return type === 'Glyphs' ? { url:glyphFix(url) } : undefined; } });
     gm.on('styleimagemissing', function (e) { var f = window.HL_IMAGES[e.id]; if (f) try { f(gm, e.id); } catch (x) {} });
     gm.on('style.load', function () { try { if (!gm.getSource('hd-ov')) { gm.addSource('hd-ov', { type:'geojson', data:ovData }); gm.addLayer(OVL[0]); } } catch (x) {} self._paint(); });
     this.dragging = { enable:function () { gm.dragPan.enable(); }, disable:function () { gm.dragPan.disable(); } };
@@ -779,7 +788,7 @@
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { panStreets:true, crosshair:false, tapName:true, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:false, suburb:true, nextRoad:true, flash:true, labelsTop:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:true, ar:false, radar:false, spider:false }, S = {}, sv = {};
+  var DEF = { panStreets:true, crosshair:false, tapName:true, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:false, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false, dash:true, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:true, ar:false, radar:false, spider:false }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
   try { if (!localStorage.getItem('hdgMig102')) { delete sv.bumps; delete sv.landmarks; delete sv.tapName; delete sv.spider; localStorage.setItem('hdgMig102', '1'); } } catch (e) {}   // 1.02: new defaults applied once
@@ -787,7 +796,6 @@
   var S0 = JSON.stringify(S);
   function saveS() { try { localStorage.setItem('hdgSet', JSON.stringify(S)); } catch (e) {} }
   var dirOn = false, styleNote = '', started = false, styleAtLoad = S.style;
-  function bigLabelsChanged() { return false; }
   var drActive = false, gpsFix = false, baseTilesReady = false, roadDataReady = false, junctionDataReady = false;
   function updateGpsStatus(error) {
     var el = $('gpsStatus');
@@ -838,7 +846,7 @@
     c.push(n);
     return ['let', 'n', ['to-string', ['coalesce', ['get', 'name'], '']], c];
   }
-  var dirBase = null, dirGl = null, lastNight = false, lastBig = !!S.bigText, dirLoading = false, dirAbort = null, liveBig = function () {};
+  var dirBase = null, lastNight = false, lastBig = !!S.bigText, dirLoading = false, dirAbort = null, liveBig = function () {};
     function restyleDir() {   // night/day colours or bigger text: the street directory restyles in place (no reload)
     if (dirOn && map) map.setBase(directoryStyle(dirBase, lastNight, !!S.bigText, null), 'dir');
     lastBig = !!S.bigText;
@@ -854,25 +862,9 @@
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
     }
   }
-  // Street-directory drawings made on the phone: route shields (green for M freeways, blue for other route numbers)
-  // and one-way arrows. MapLibre asks for them by name the first time a map needs them.
+  // Street-directory drawings made on the phone: one-way arrows and map symbols (petrol, police, hospital, Play). MapLibre asks for them by name the first time a map needs them.
   (function () {
     function canvas(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); draw(x); return x.getImageData(0, 0, w, h); }
-    function shield(fill) {
-      return function (gm, id) {
-        gm.addImage(id, canvas(40, 40, function (x) {
-          x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(1, 1, 38, 38, 8); x.fill();
-          x.fillStyle = fill; x.beginPath(); x.roundRect(4, 4, 32, 32, 6); x.fill();
-        }), { pixelRatio:2, stretchX:[[10, 30]], stretchY:[[10, 30]], content:[8, 7, 32, 33] });
-      };
-    }
-    HL_IMAGES['sh-g'] = shield('#1d7a3a');
-    HL_IMAGES['sh-b'] = function (gm, id) {
-      gm.addImage(id, canvas(40, 40, function (x) {
-        x.fillStyle = '#1a6fd1'; x.beginPath(); x.roundRect(1, 1, 38, 38, 9); x.fill();
-        x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(5, 5, 30, 30, 6); x.fill();
-      }), { pixelRatio:2, stretchX:[[11, 29]], stretchY:[[11, 29]], content:[8, 7, 32, 33] });
-    };
     function badge(bg, txt) {
       return function (gm, id) {
         gm.addImage(id, canvas(36, 36, function (x) {
@@ -907,7 +899,7 @@
       Object.keys(base.sources).forEach(function (k) { if (base.sources[k] && base.sources[k].type === 'vector' && src.openmaptiles && !src.fromBase) { src = { openmaptiles:base.sources[k] }; src.fromBase = 1; } });
       delete src.fromBase;
     }
-    var sid = 'openmaptiles', glyphs = (base && base.glyphs) || 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';
+    var sid = 'openmaptiles', glyphs = HL_FONTS.base + '{fontstack}/{range}.pbf', bold = 'Noto Sans Bold';   // fonts from your own site
     var ital = 'Noto Sans Italic';
     if (base && base.layers) base.layers.forEach(function (l) { var f = l.layout && l.layout['text-font']; if (f && f.length && /bold/i.test(f[0]) && bold === 'Noto Sans Bold') bold = f[0]; if (f && f.length && /italic/i.test(f[0]) && !/bold/i.test(f[0])) ital = f[0]; });
     var fc = function (cl) { return ['coalesce', ['get', cl], '']; };
@@ -1062,8 +1054,6 @@
     map.createPane('roadLabelPane');
     map.getPane('roadLabelPane').style.zIndex = 590;   // below markers (600) so your arrow, lights and cameras sit on top
     map.getPane('roadLabelPane').style.pointerEvents = 'none';
-    map.createPane('dirLabelPane');   // street-directory street names: above lights, bumps and cameras
-    map.getPane('dirLabelPane').style.zIndex = 640; map.getPane('dirLabelPane').style.pointerEvents = 'none';
     map.createPane('mePane');         // your position stays above everything, names included
     map.getPane('mePane').style.zIndex = 660; map.getPane('mePane').style.pointerEvents = 'none';
   }
@@ -1579,6 +1569,7 @@
       });
       gapLayer.clearLayers();
       if (S.gaps) gs.forEach(function (p) {
+        if (atControl(p[0], p[1])) return;   // a break in the median at lights or a roundabout is just the intersection
         L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
       });
       // Keep memory modest on long drives: drop cells that are no longer nearby.
@@ -1627,6 +1618,10 @@
       }).then(function () { junctionBusy = false; });
     }
   }
+  function atControl(lat, lon) {   // within 45 m of traffic lights or a roundabout
+    for (var i = 0; i < ctlList.length; i++) if (Math.abs(ctlList[i].lat - lat) < 0.0006 && dist(lat, lon, ctlList[i].lat, ctlList[i].lon) < 45) return true;
+    return false;
+  }
   function drawGaps(els) {
     junctions = buildJunctions(els);
     var main = {}, pts = [];
@@ -1655,6 +1650,7 @@
     });
     gapLayer.clearLayers();
     pts.forEach(function (p) {
+      if (atControl(p[0], p[1])) return;
       L.circleMarker(p, { radius:7, color:'#000', weight:2, fillColor:'#ffd400', fillOpacity:1 }).addTo(gapLayer);
     });
   }
@@ -1759,39 +1755,17 @@
   }
   // Walks along the main road you're on, in your direction of travel, and reports the next roads that cross it.
   function streetAhead(lat, lon, hd) {
-    var cur = rkey(lastRoad);
-    if (!cur || offRoad || !snapWays.length || !isMajorRoad(cur)) return false;
-    if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
-    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 111320, bw = null, bi = 0, bd = 25, bdir = 1;
-    snapWays.forEach(function (w) {
-      if (rkey(w.name) !== cur || lat < w.b[0] || lat > w.b[1] || lon < w.b[2] || lon > w.b[3]) return;
-      var g = w.g;
-      for (var i = 1; i < g.length; i++) {
-        var ax = (g[i - 1].lon - lon) * kx, ay = (g[i - 1].lat - lat) * ky;
-        var dx = (g[i].lon - lon) * kx - ax, dy = (g[i].lat - lat) * ky - ay, l2 = dx * dx + dy * dy;
-        var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-        var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
-        if (d < bd) { bd = d; bw = w; bi = i; bdir = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)) <= 90 ? 1 : -1; }
-      }
+    var cur = rkey(lastRoad), f = null;
+    if (!cur || !isMajorRoad(cur)) return false;
+    walkAlong(lat, lon, hd, 1500, function (a, pt, acc) {
+      var d = acc + dist(a.lat, a.lon, pt.lat, pt.lon), nm = null;
+      // main roads, collector roads and long through streets only
+      (vm.m[vkey(pt)] || []).forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && rkey(n) !== cur && (!e.w.minor || e.w.tert || (vm.len[rkey(n)] || 0) >= 700)) nm = n; });
+      if (nm && d >= 20) { f = { n:nm, d:d }; return true; }
+      return false;
     });
-    if (!bw) return false;
-    var w = bw, dir = bdir, idx = dir > 0 ? bi : bi - 1, acc = dist(lat, lon, w.g[idx].lat, w.g[idx].lon), found = [], steps = 0;
-    while (acc < 1500 && !found.length && steps++ < 1200) {
-      var pt = w.g[idx], ent = vm.m[vkey(pt)] || [], nm = null;
-      ent.forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && rkey(n) !== cur && (!e.w.minor || e.w.tert || (vm.len[rkey(n)] || 0) >= 700)) nm = n; });   // main roads, collector roads and long through streets only; never short side streets
-      if (nm && acc >= 20) found.push({ n:nm, d:acc });
-      var ni = idx + dir;
-      if (ni < 0 || ni >= w.g.length) {   // end of this piece: carry on along the same road if it continues
-        var nx = null;
-        ent.forEach(function (e) { if (!nx && e.w !== w && rkey(e.w.name) === cur && (e.i === 0 || e.i === e.w.g.length - 1)) nx = e; });
-        if (!nx) break;
-        w = nx.w; dir = nx.i === 0 ? 1 : -1; idx = nx.i; ni = idx + dir;
-        if (ni < 0 || ni >= w.g.length) break;
-      }
-      acc += dist(pt.lat, pt.lon, w.g[ni].lat, w.g[ni].lon); idx = ni;
-    }
-    if (!found.length) return false;
-    var f = found[0], m = f.d >= 100 ? Math.round(f.d / 10) * 10 : Math.round(f.d / 5) * 5, panel = $('nextRoad');
+    if (!f) return false;
+    var m = f.d >= 100 ? Math.round(f.d / 10) * 10 : Math.round(f.d / 5) * 5, panel = $('nextRoad');
     panel.className = 'visible' + (f.d < 120 ? ' near' : '');
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = 'NEXT ROAD';
@@ -1945,7 +1919,7 @@
     return { l:L_[0], r:R_[0] };
   }
   // ---- Freeway exits ahead: shown in the road panel with on-ramp (re-entry) information ----
-  var exitList = [], exitActive = false;
+  var exitList = [];
   function fmtDist(d) { return d >= 1000 ? (d / 1000).toFixed(1) + ' km' : (d >= 500 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10) + ' m'; }
   function exitAhead(lat, lon, hd) {
     var best = null, bestD = 2000, near = null;
@@ -1978,7 +1952,7 @@
     if (camHot) tog(camHot, false);
     camHot = id; if (id) tog(id, true);
   }
-  var camList = [], camSaid = {}, CAMNAME = { C:'Traffic camera' };
+  var camList = [], camSaid = {};
   function camAhead(lat, lon, hd) {
     var best = null, bestD = 760;
     for (var i = 0; i < camList.length; i++) {
@@ -2006,7 +1980,7 @@
       else if (st < 2 && bestD < 300) { camSaid[id] = 2; chime(1); }  // second warning at 300 m
     }
   }
-  var manualZoomAt = 0, azTarget = 0, azSince = 0, jzBase = null;
+  var manualZoomAt = 0, jzBase = null;
   // Zoom in one step when lights or a roundabout are within 140 m ahead on a main road; back out once you're through.
   function junctionZoom(lat, lon, hd) {
     if (!S.jzoom || !following || Date.now() - manualZoomAt < 20000) { jzBase = null; return; }
@@ -2016,7 +1990,7 @@
   }
   // Zoom is eased: `zoom` is the whole-number level the data and labels use, `zoomGoal` is where the view is heading,
   // and `zoomView` is the (fractional) zoom actually drawn, so changes glide instead of jumping.
-  var mapRot = 0, lastTS = '', zoomGoal = zoom, zoomView = zoom, zvT = 0, zvTau = 0.35, zvDirty = false, azSpeed = null, azLast = 0;
+  var zoomGoal = zoom, zoomView = zoom, zvT = 0, zvTau = 0.35, azSpeed = null;
   function azCurve(k) {   // speed (km/h) to zoom level, joined up smoothly
     var P = [[0, 18.2], [8, 18], [35, 17], [60, 16], [85, 15], [110, 14.3]], i;
     if (k <= P[0][0]) return P[0][1];
@@ -2200,13 +2174,7 @@
       return { name:best, d:bd, suburb:sub };
     });
   }
-  function fromYou(lat, lon) {   // "450 m NE" from your position
-    if (!fix) return '';
-    var d = dist(fix.lat, fix.lon, lat, lon), r = Math.PI / 180;
-    var b = norm(Math.atan2((lon - fix.lon) * Math.cos(fix.lat * r), lat - fix.lat) / r);
-    var c = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(b / 45) % 8];
-    return (d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + ' m ' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km ') + c;
-  }
+
   // Crosshair: names the street under the middle of the map while you pan.
   var xhTm = 0, xhSeq = 0, xhVis = false;
   function crosshairShow() {
@@ -2739,7 +2707,7 @@
   $('gear').addEventListener('click', checkVer); $('gear2').addEventListener('click', checkVer); setTimeout(checkVer, 4000);
   // ---- Start screen backdrop: a night road running to the horizon, with lane lines, street lights and car lights ----
   var fx = (function () {
-    var cv = $('bgfx'), c = cv.getContext && cv.getContext('2d'), W = 0, H = 0, vy = 0, run = !!c, warp = 0, last = performance.now(), t = 0, ph = 0, cars = [], lamps = [], city = [];
+    var cv = $('bgfx'), c = cv.getContext && cv.getContext('2d'), W = 0, H = 0, vy = 0, run = !!c, warp = 0, last = performance.now(), t = 0, ph = 0, cars = [], city = [];
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!c) return { warp:function () {}, stop:function () {} };
     var BASE = 2.2, SPAN = 16;
@@ -3272,21 +3240,14 @@
     }
   }
 
-  var voiceOn = false, carMode = false, lastSpoken = '', lastRoad = '', voiceObj = null, hasTTS = 'speechSynthesis' in window;
-  function pickVoice() {
-    if (!hasTTS) return;
-    var v = speechSynthesis.getVoices();
-    voiceObj = v.filter(function (x) { return x.lang === 'en-AU' || x.lang === 'en_AU'; })[0] ||
-               v.filter(function (x) { return /^en/.test(x.lang); })[0] || null;
-  }
-  if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  var voiceOn = false, lastRoad = '';
   // 'transient' = a short announcement: other audio (Spotify) pauses briefly, then resumes; also ignores the silent switch.
   function setAudio(t) { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) {} }
   // ---- Camera chime: a short two-tone ding that mixes over your music (no pausing). Needs the Silent switch off. ----
   var chimeCtx = null;
   function initChime() {
     try {
-      if (navigator.audioSession) navigator.audioSession.type = carMode ? 'playback' : 'ambient';
+      if (navigator.audioSession) navigator.audioSession.type = 'ambient';
       if (!chimeCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) chimeCtx = new AC(); }
       if (chimeCtx && chimeCtx.state !== 'running') chimeCtx.resume();
     } catch (e) {}
@@ -3311,7 +3272,6 @@
       }
     }
     // Hand the audio back afterwards so music can carry on.
-    if (carMode) setTimeout(function () { setAudio('auto'); }, times * 1300 + 700);
   }
   // The buzz is built as a small WAV file and played through an <audio> element: iPhones let that
   // take over from Spotify far more reliably than WebAudio does.
@@ -3367,19 +3327,15 @@
     if (!soundUrls[d.id]) soundUrls[d.id] = wavUrl(22050, d.n, d.f);
     return soundUrls[d.id];
   }
-  var buzzAudio = null, buzzUrl = '';
+  var buzzAudio = null;
   // Fully let go of the audio hardware so iOS can tell the paused music app it may carry on.
-  function releaseAudio() {
-    try { if (buzzAudio) { buzzAudio.onended = null; buzzAudio.pause(); buzzAudio.removeAttribute('src'); buzzAudio.load(); } } catch (e) {}
-    try { if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } } catch (e) {}
-    setAudio('auto');
-  }
+
   function chime(times) {
-    setAudio(carMode ? 'playback' : 'ambient');
+    setAudio('ambient');
     try {
       if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; }
       // Mix mode: leave the audio session exactly as it was while playing (changing it afterwards is what stopped Spotify).
-      buzzAudio.onended = carMode ? function () { releaseAudio(); } : null;
+      buzzAudio.onended = null;
       buzzAudio.src = soundUrl();
       var pr = buzzAudio.play();
       if (pr && pr.catch) pr.catch(function () { webChime(times); });
@@ -3401,16 +3357,7 @@
   function applyLefty() { document.body.classList.toggle('lefty', !!S.lefty); }
   applyLefty();
   (function () { var i = document.querySelector('input[data-k=lefty]'); if (i) i.addEventListener('change', applyLefty); })();
-  function say(text) {
-    if (!hasTTS) return;
-    setAudio('transient');
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-AU'; if (voiceObj) u.voice = voiceObj; u.volume = 1; u.rate = 1;
-    u.onend = function () { setTimeout(function () { setAudio('auto'); }, 250); };
-    u.onerror = function (e) { setAudio('auto'); if (e.error && e.error !== 'canceled' && e.error !== 'interrupted') $('voice').textContent = 'Voice error'; };
-    var go = function () { speechSynthesis.resume(); speechSynthesis.speak(u); };
-    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(go, 150); } else go();
-  }
+
   $('voice').addEventListener('click', function () {
     voiceOn = !voiceOn;
     this.setAttribute('aria-pressed', voiceOn);
