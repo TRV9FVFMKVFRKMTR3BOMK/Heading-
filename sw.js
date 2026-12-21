@@ -2,7 +2,68 @@
 const APP = 'heading-app-v1', TILES = 'heading-tiles-v1', MAX_TILES = 4000, OFF = 'heading-offline-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// The app page is kept under one key of its own, however it was opened.
+const PAGE = new URL('index.html', self.registration.scope).href, SHELL = PAGE + '?shell';
+
+// On update: keep a current copy of the app page, then clear out the copies older versions left behind.
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  try {
+    const cache = await caches.open(APP);
+    if (!(await cache.match(SHELL))) await fetchPage(cache);
+    for (const r of await cache.keys()) {
+      const u = new URL(r.url);
+      if (r.url !== SHELL && (u.href.split('?')[0] === PAGE || u.href.split('?')[0] === self.registration.scope)) await cache.delete(r);
+    }
+  } catch (x) {}
+  await self.clients.claim();
+})()));
+
+const wait = ms => new Promise(ok => setTimeout(() => ok(null), ms));
+
+async function fetchPage(cache) {
+  const res = await fetch(new Request(PAGE, { cache: 'no-cache' }));
+  if (!res.ok) throw new Error('page ' + res.status);
+  await cache.put(SHELL, res.clone());
+  return res;
+}
+
+// Opening the app: the saved copy straight away, with a fresh one fetched behind it for next time.
+async function openPage(e) {
+  const cache = await caches.open(APP), hit = await cache.match(SHELL);
+  if (hit) { e.waitUntil(fetchPage(cache).catch(() => {})); return hit; }
+  try { return await fetchPage(cache); }
+  catch (x) { return (await cache.match(e.request, { ignoreSearch: true })) || (await cache.match(PAGE, { ignoreSearch: true })) || Response.error(); }
+}
+
+// The app's own files (map engine, fonts, icons, list of road squares): same idea.
+async function savedFirst(e) {
+  const cache = await caches.open(APP), hit = await cache.match(e.request);
+  const net = fetch(e.request).then(res => { if (res && res.ok) cache.put(e.request, res.clone()); return res; });
+  if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+  return net;
+}
+
+// Road data: one copy of each square. A new monthly version replaces the old one once it has downloaded;
+// with weak or no signal, the older copy is used instead of waiting.
+async function roadCell(e) {
+  const req = e.request, cache = await caches.open(APP);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const old = await cache.match(req, { ignoreSearch: true });
+  const net = (async () => {
+    const res = await fetch(req);
+    if (res && res.ok) {
+      const copy = res.clone();
+      await cache.delete(req, { ignoreSearch: true });
+      await cache.put(req, copy);
+    }
+    return res;
+  })().catch(() => null);
+  if (!old) return (await net) || Response.error();
+  e.waitUntil(net);
+  const res = await Promise.race([net, wait(2500)]);
+  return res && res.ok ? res : old;
+}
 
 async function cacheFirst(name, request, trim) {
   const cache = await caches.open(name);
@@ -24,6 +85,7 @@ async function networkFirst(name, request) {
   try {
     const res = await Promise.race([fetch(request), new Promise((_, rej) => setTimeout(rej, 4000))]);
     if (res && res.ok) cache.put(request, res.clone());
+    else { const old = await cache.match(request); if (old) return old; }   // server hiccup: use the saved copy
     return res;
   } catch (e) {
     const hit = await cache.match(request, { ignoreSearch: true });
@@ -67,7 +129,9 @@ self.addEventListener('fetch', e => {
   } else if (url.hostname === 'cdn.jsdelivr.net') {
     e.respondWith(offFirst(req));
   } else if (url.origin === self.location.origin) {
-    if (url.pathname.indexOf('/data/c/') >= 0) e.respondWith(cacheFirst(APP, req));
-    else e.respondWith(networkFirst(APP, req));
+    if (url.searchParams.has('cb')) return;   // the update check: always live, never stored
+    if (req.mode === 'navigate' && (PAGE === url.origin + url.pathname || self.registration.scope === url.origin + url.pathname)) e.respondWith(openPage(e));
+    else if (url.pathname.indexOf('/data/c/') >= 0 || url.pathname.endsWith('/data/cams.json')) e.respondWith(roadCell(e));
+    else e.respondWith(savedFirst(e));
   }
 });

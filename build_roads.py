@@ -66,10 +66,24 @@ class PassB(osmium.SimpleHandler):
         self.bear = {}
         self.short = []
         self.rbs = []
+        self.ramps = []     # freeway ramps and slip lanes, geometry only
         self.structs = []   # named tunnels and bridges: (name, kind, flat)
     def way(self, w):
         t = w.tags
         hw = t.get('highway')
+        if hw and hw.endswith('_link'):   # so the app knows you're on a road (it said OFF ROAD on ramps)
+            try:
+                pl = [(n.lat, n.lon) for n in w.nodes]
+            except Exception:
+                return
+            if len(pl) >= 2:
+                keep = [pl[0]]
+                for q in pl[1:-1]:
+                    if hav(keep[-1][0], keep[-1][1], q[0], q[1]) >= 12:
+                        keep.append(q)
+                keep.append(pl[-1])
+                self.ramps.append([round(v, 5) for q in keep for v in q])
+            return
         if hw not in CARRD:
             return
         try:
@@ -213,6 +227,14 @@ for name, kind, flat in B.structs:
     for k in seen:
         bucket(k)['u'].append([name, kind, flat])
 print('tunnels and bridges', len(B.structs), flush=True)
+
+for flat in B.ramps:   # ramps and slip lanes: 'z' lists only exist in squares that have some
+    seen = set()
+    for i in range(0, len(flat), 2):
+        seen.add(cell(flat[i], flat[i + 1]))
+    for k in seen:
+        bucket(k).setdefault('z', []).append(flat)
+print('ramps', len(B.ramps), flush=True)
 
 # ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
 class Places(osmium.SimpleHandler):
@@ -564,31 +586,85 @@ except Exception as e:
     print('Exit step failed (road data is unaffected):', e, flush=True)
     exit_report.append('Exit step failed: %s' % e)
 
-# Traffic lights: OpenStreetMap often has one node per approach, so merge nodes within 25 m.
+# ---------------- Traffic lights: [lat, lon] at intersections, [lat, lon, 1] for pedestrian lights ----------------
+# OpenStreetMap has one point per approach or per crossing leg, so points are merged. Pedestrian lights are recognised
+# by their tags (highway=crossing or traffic_signals, with crossing=traffic_signals / crossing:signals=yes). The same
+# tags are also used on the crossing legs of ordinary signalled intersections, so those are folded into the intersection.
 class Sig(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.pts = []
     def node(self, n):
-        if (n.tags.get('highway') == 'traffic_signals' or n.tags.get('crossing') == 'traffic_signals') and n.location.valid():
-            self.pts.append((n.location.lat, n.location.lon))
-nsig = 0
+        t = n.tags
+        main = t.get('highway') == 'traffic_signals'
+        ped = (t.get('crossing') == 'traffic_signals' or t.get('crossing:signals') == 'yes'
+               or t.get('traffic_signals') in ('pedestrian_crossing', 'pedestrian', 'crossing'))
+        if (main or ped) and n.location.valid():
+            self.pts.append((n.id, n.location.lat, n.location.lon, ped))
+
+class SigRoads(osmium.SimpleHandler):
+    """Names of the roads through each signal point."""
+    def __init__(self, ids):
+        super().__init__()
+        self.names = {i: set() for i in ids}
+    def way(self, w):
+        if w.tags.get('highway') not in CARRD:
+            return
+        nm = w.tags.get('name')
+        if nm:
+            for n in w.nodes:
+                if n.ref in self.names:
+                    self.names[n.ref].add(norm_road(nm))
+
+class Near:
+    """Points on a coarse grid, to find the ones within r metres (r up to about 60)."""
+    def __init__(self):
+        self.g = {}
+    def add(self, la, lo, v):
+        self.g.setdefault((int(la / 0.0008), int(lo / 0.0008)), []).append((la, lo, v))
+    def find(self, la, lo, r):
+        a, b = int(la / 0.0008), int(lo / 0.0008)
+        return [q for i in (-1, 0, 1) for k in (-1, 0, 1) for q in self.g.get((a + i, b + k), ()) if hav(q[0], q[1], la, lo) < r]
+
+nsig = nped = 0
 if SIGNALS:
     S = Sig(); S.apply_file(SIGNALS)
-    sgrid = {}
-    for la, lo in S.pts:
-        gk = (int(la / 0.0005), int(lo / 0.0005))
-        dup = False
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for p in sgrid.get((gk[0] + dx, gk[1] + dy), ()):
-                    if hav(p[0], p[1], la, lo) < 25:
-                        dup = True
-        if dup:
+    R = SigRoads([p[0] for p in S.pts]); R.apply_file(SRC)
+    junction, legs = Near(), []
+    for nid, la, lo, ped in S.pts:
+        if ped and len(R.names[nid]) < 2:
+            legs.append((nid, la, lo))          # a crossing on one road: decided below
             continue
-        sgrid.setdefault(gk, []).append((la, lo))
+        if junction.find(la, lo, 25):
+            continue
+        junction.add(la, lo, None)
         bucket(cell(la, lo))['t'].append([round(la, 5), round(lo, 5)])
         nsig += 1
+    left, near = [q for q in legs if not junction.find(q[1], q[2], 45)], Near()   # the rest belong to those intersections
+    for nid, la, lo in left:
+        near.add(la, lo, nid)
+    used = set()
+    for nid, la, lo in left:
+        if nid in used:
+            continue
+        group, todo = [], [(la, lo, nid)]       # everything linked by steps of up to 45 m: all legs of one crossing point
+        used.add(nid)
+        while todo:
+            q = todo.pop()
+            group.append(q)
+            for x in near.find(q[0], q[1], 45):
+                if x[2] not in used:
+                    used.add(x[2])
+                    todo.append(x)
+        roads = set().union(*[R.names[q[2]] for q in group])
+        cla, clo = sum(q[0] for q in group) / len(group), sum(q[1] for q in group) / len(group)
+        if len(roads) >= 2:                     # crossings on two different roads: an intersection mapped only by its legs
+            bucket(cell(cla, clo))['t'].append([round(cla, 5), round(clo, 5)])
+            nsig += 1
+        else:
+            bucket(cell(cla, clo))['t'].append([round(cla, 5), round(clo, 5), 1])
+            nped += 1
+print('intersection lights', nsig, 'pedestrian lights', nped, flush=True)
 
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(os.path.join(OUT, 'c'))

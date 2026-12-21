@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.09</title>
+<title>Heading · 1.12</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -17,6 +17,11 @@
   html,body { height:100%; background:var(--bg); color:var(--ink);
     font-family:"Helvetica Neue",Arial,sans-serif; overflow:hidden; }
   html { background:var(--bg); }
+  /* 1.12: iOS 26 makes an installed app one status bar too short (WebKit bug 301108), which left the empty strip at the
+     bottom. A page at least as tall as the screen gets the whole screen. */
+  @media (display-mode: standalone) { html { min-height:min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+  /* just clear of the home bar once the layout really does reach the bottom (set by fitScreen) */
+  body.tall { padding-bottom:max(4px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }
   body { background:transparent; display:flex; flex-direction:column;
     padding:env(safe-area-inset-top,0px) 0 4px; }
   #compass { width:100%; height:46px; display:block; flex:none; }
@@ -231,7 +236,8 @@
   #start #gear { position:absolute; top:calc(env(safe-area-inset-top,0px) + 14px); right:16px; width:46px; height:46px; border-radius:50%;
     border:0; background:rgba(255,255,255,.14); color:#fff; font-size:26px; line-height:46px; padding:0; }
   #start #gear { font-weight:400; }
-  #start #bkDue { font-size:15px; font-weight:600; padding:10px 16px; background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.55); }
+  #start :is(#bkDue, #upGo)[hidden] { display:none; }
+  #start :is(#bkDue, #upGo) { font-size:15px; font-weight:600; padding:10px 16px; background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.55); }
   #limit { position:absolute; left:8px; top:104px; z-index:5; width:56px; height:56px; border-radius:50%; background:#fff; border:6px solid #d62828; color:#111;
     box-sizing:border-box; font:800 22px/44px -apple-system,system-ui,sans-serif; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.4); display:none; }
   #limit.over { background:#d62828; color:#fff; animation:camflash .7s ease-in-out infinite; }
@@ -394,6 +400,15 @@
   /* 1.08: the panel keeps one height: each line stays on one line (long names shrink to fit) */
   body:not(.dash) #nextRoadLabel, body:not(.dash) #nextRoadName, body:not(.dash) #nextRoadState { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
   body:not(.dash) #nextRoadName:empty::before { content:'\00a0'; }
+  /* 1.12: the panel keeps its place when there's nothing ahead, so the map never changes size */
+  body:not(.dash):not(.nonext) #nextRoad { display:flex !important; visibility:hidden; }
+  body:not(.dash):not(.nonext) #nextRoad.visible { visibility:visible; animation:nrin .25s ease-out; }
+  @keyframes nrin { from { opacity:0; } to { opacity:1; } }
+  body:not(.dash) #nextRoad #nextRoadLabel { height:14px; line-height:14px; }
+  body:not(.dash) #street { white-space:nowrap; overflow-wrap:normal; }
+  /* 1.10: fixed line heights, so every kind of panel (lights, pedestrian, exit, side names) is exactly the same height */
+  body:not(.dash) #nextRoad #nextRoadName { height:calc(clamp(21px,6vw,31px) * 1.12); line-height:calc(clamp(21px,6vw,31px) * 1.12); }
+  body:not(.dash) #nextRoad #nextRoadState { height:18px; line-height:18px; }
   /* 1.06: traffic lights and roundabouts get their own symbol in the panel, like pedestrian lights */
   #nextRoad.ctlL::before, #nextRoad.ctlR::before { content:''; flex:none; align-self:center; margin-right:10px; background:center/contain no-repeat; }
   #nextRoad.ctlL::before { width:17px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40'%3E%3Crect x='1.5' y='1.5' width='17' height='37' rx='8.5' fill='%23111' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.2' fill='%23ff3b30'/%3E%3Ccircle cx='10' cy='20' r='4.2' fill='%23ffc400'/%3E%3Ccircle cx='10' cy='30' r='4.2' fill='%2334c759'/%3E%3C/svg%3E"); }
@@ -441,6 +456,7 @@
   <p>Needs location and motion access to show your heading, map and street.</p>
   <p style="font-size:13px;opacity:.7">Map data © OpenStreetMap contributors. Traffic camera locations come from OpenStreetMap contributors.</p>
   <button id="go">Start</button>
+  <button id="upGo" hidden></button>
   <button id="bkDue" hidden>Monthly backup due · tap to save</button>
   <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
 </div>
@@ -835,15 +851,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     loc:'#8f7a3a', ter:'#7d8798', sec:'#d98426', pri:'#e6ebf2', mwF:'#2fbf5a', mwC:'#06361a',
     hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
   // Melway-style short street types: Frank Street -> FRANK ST, Ridgeview Court -> RIDGEVIEW CT
-  var ownNames = { type:'FeatureCollection', features:[] };   // side-street names from your saved road data
+  var ownMain = false, ownNames = { type:'FeatureCollection', features:[] };   // side-street names from your saved road data
   var SHORT = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
     [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
     [' Freeway', ' Fwy'], [' Parkway', ' Pkwy'], [' Esplanade', ' Esp']];
   // Which label a street gets at each zoom: along it once the name fits (zoom >= zf), across it before that.
   function nameFilter(line) {
     var f = ['step', ['zoom']], z;
-    f.push(['all', ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], 11] : ['>', ['get', 'zf'], 11]]);
-    for (z = 12; z <= 19; z++) f.push(z, ['all', ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], z] : ['>', ['get', 'zf'], z]]);
+    f.push(['all', ['!', ['has', 'm']], ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], 11] : ['>', ['get', 'zf'], 11]]);
+    for (z = 12; z <= 19; z++) f.push(z, ['all', ['!', ['has', 'm']], ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], z] : ['>', ['get', 'zf'], z]]);
     return f;
   }
   function NAME_SIZE(k) { return ['interpolate', ['linear'], ['zoom'], 12, 7 * k, 13.5, 8.5 * k, 15, 10.5 * k, 16.5, 12.5 * k, 18, 15 * k]; }
@@ -899,9 +915,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       }), { pixelRatio:2 });
     };
     HL_IMAGES['ic-dot'] = function (gm, id) { gm.addImage(id, canvas(14, 14, function (x) { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 14, 14); x.fillStyle = '#111111'; x.fillRect(2, 2, 10, 10); }), { pixelRatio:2 }); };
-    HL_IMAGES['ow'] = function (gm, id) {
+    HL_IMAGES['ow'] = HL_IMAGES['ow-w'] = function (gm, id) {   // ow-w: white, for roads drawn in black
       gm.addImage(id, canvas(36, 18, function (x) {
-        x.strokeStyle = '#3d3a30'; x.fillStyle = '#3d3a30'; x.lineWidth = 3; x.lineCap = 'round';
+        x.strokeStyle = x.fillStyle = id === 'ow-w' ? '#ffffff' : '#3d3a30'; x.lineWidth = 3; x.lineCap = 'round';
         x.beginPath(); x.moveTo(4, 9); x.lineTo(24, 9); x.stroke();
         x.beginPath(); x.moveTo(33, 9); x.lineTo(22, 2); x.lineTo(22, 16); x.closePath(); x.fill();
       }), { pixelRatio:2 });
@@ -915,13 +931,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var url = new URL('melb.pmtiles', location.href).href, t = setTimeout(done, 5000);
     fetch(url, { method:'HEAD', cache:'no-store' }).then(function (r) {
       if (!r.ok) throw 0;
-      // a new monthly map file: clear tiles kept from the old one
-      var stamp = r.headers.get('etag') || r.headers.get('last-modified') || '';
-      var old = ''; try { old = localStorage.getItem('hdMapStamp') || ''; } catch (e) {}
-      var clear = stamp && old && stamp !== old ? caches.delete(MAPCACHE) : Promise.resolve();
-      try { if (stamp) localStorage.setItem('hdMapStamp', stamp); } catch (e) {}
+      // 1.10: recognise a new monthly map by what's in the file, not by its web timestamp (that changes every time
+      // the site is published, which wiped the kept tiles after each app update). A map saved for offline is never
+      // wiped: Settings says a newer one is ready instead.
       var p = new pmtiles.PMTiles(url);
-      return clear.then(function () { return p.getHeader(); }).then(function () { PM = p; });
+      return p.getHeader().then(function (h) {
+        var id = [h.tileDataLength, h.numAddressedTiles, h.numTileContents, h.rootDirectoryLength, h.leafDirectoryLength, h.jsonMetadataLength].join('-'), old = '', saved = null;
+        try { old = localStorage.getItem('hdMapId') || ''; saved = localStorage.getItem('hdgOff'); localStorage.setItem('hdMapId', id); localStorage.removeItem('hdMapStamp'); } catch (e) {}
+        if (!old || old === id) return;
+        if (saved) { try { localStorage.setItem('hdMapNew', '1'); } catch (e) {} return; }
+        return caches.delete(MAPCACHE);
+      }).then(function () { PM = p; });
     }).catch(function () {}).then(function () { clearTimeout(t); done(); });
   });
   function ofmTemplate() {
@@ -929,27 +949,44 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       .catch(function (e) { ofmTpl = null; throw e; });
     return ofmTpl;
   }
-  function hdTile(z, x, y) {
-    var key = 'https://heading.local/t/' + z + '/' + x + '/' + y + '.pbf';
-    return pmReady.then(function () { return window.caches ? caches.open(MAPCACHE) : null; }).then(function (c) {
-      return (c ? c.match(key) : Promise.resolve(null)).then(function (hit) {
+  function hdTile(z, x, y, fresh) {   // fresh: skip the kept copy (used by Save/Refresh offline map)
+    var bad = false, key = 'https://heading.local/t/' + z + '/' + x + '/' + y + '.pbf';
+    return (window.caches ? caches.open(MAPCACHE) : Promise.resolve(null)).then(function (c) {
+      return (c && !fresh ? c.match(key) : Promise.resolve(null)).then(function (hit) {   // kept tiles show at once, without waiting for the map file
+        return hit || pmReady.then(function () { return null; });
+      }).then(function (hit) {
         if (hit) return hit.arrayBuffer();
         var own = PM ? PM.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }).catch(function () { return null; }) : Promise.resolve(null);
         return own.then(function (d) {
           if (d) return d;
           return ofmTemplate().then(function (t) { return fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)); })
-            .then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; });
+            .then(function (r) { if (!r.ok) bad = true; return r.ok ? r.arrayBuffer() : null; }).catch(function () { bad = true; return null; });
         }).then(function (d) {
+          if (fresh && bad && !PM) throw new Error('tile');   // saving for offline: count it as failed, don't pretend it was saved
           if (d && d.byteLength && c) c.put(key, new Response(d.slice(0))).catch(function () {});
           return d || new ArrayBuffer(0);
         });
       });
-    }).catch(function () { return new ArrayBuffer(0); });
+    }).catch(function (e) { if (fresh) throw e; return new ArrayBuffer(0); });
   }
   if (window.maplibregl) maplibregl.addProtocol('hd', function (params) {
     var m = /hd:\/\/t\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
     return hdTile(+m[1], +m[2], +m[3]).then(function (d) { return { data:d }; });
   });
+  // 1.12: as in a Melway, a street's name sits beside it (just above the line), so the road itself is never broken up.
+  // Offsets are in letter heights: half the road's drawn width, a small gap, and half a capital letter. The name goes on
+  // the left of the direction the line is drawn in, and stays on that side of the road whichever way the map is turned.
+  var BESIDE = {
+    main:['interpolate', ['linear'], ['zoom'],
+      12, ['match', ['get', 'class'], 'motorway', ['literal', [0, -0.84]], ['literal', [0, -0.72]]],
+      16, ['match', ['get', 'class'], 'motorway', ['literal', [0, -0.88]], ['literal', [0, -0.74]]],
+      19, ['match', ['get', 'class'], 'motorway', ['literal', [0, -1.08]], ['literal', [0, -0.88]]]],
+    own:['interpolate', ['linear'], ['zoom'],   // main roads from your own data (c: 3 = freeway)
+      12, ['match', ['get', 'c'], 3, ['literal', [0, -0.84]], ['literal', [0, -0.72]]],
+      16, ['match', ['get', 'c'], 3, ['literal', [0, -0.88]], ['literal', [0, -0.74]]],
+      19, ['match', ['get', 'c'], 3, ['literal', [0, -1.08]], ['literal', [0, -0.88]]]],
+    side:['case', ['==', ['get', 't'], 1], ['literal', [0, -0.8]], ['literal', [0, -0.74]]]
+  };
   function directoryStyle(base, night, big, part) {
     var P = night ? PAL_NIGHT : PAL_DAY, k = big ? 1.35 : 1;
     var src = { openmaptiles:{ type:'vector', tiles:['hd://t/{z}/{x}/{y}'], minzoom:0, maxzoom:14, attribution:'\u00a9 OpenMapTiles \u00a9 OpenStreetMap contributors' } };
@@ -992,11 +1029,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:12, filter:nameFilter(true),
-        layout:{ 'symbol-sort-key':['get', 'p'], 'symbol-placement':'line', 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':200 },
+        layout:{ 'symbol-sort-key':['get', 'p'], 'symbol-placement':'line', 'text-offset':BESIDE.side, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':70, 'text-padding':0, 'symbol-spacing':['interpolate', ['linear'], ['zoom'], 14, 100, 16, 165] },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       // Streets too short for the name along them: written across the street on up to two lines, turned to its angle (as Melway does)
       { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:12.5, filter:nameFilter(false),
-        layout:{ 'symbol-sort-key':['get', 'p'], 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
+        layout:{ 'symbol-sort-key':['get', 'p'], 'text-variable-anchor-offset':['bottom', [0, -0.25], 'top', [0, 0.25]], 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
         layout:{ 'text-field':melwayName([[' Reserve', ' Res'], [' Recreation Reserve', ' Rec Res'], [' Park', ' Pk'], [' Gardens', ' Gdns']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 10 * k, 18, 14 * k], 'text-max-width':7 },
@@ -1024,10 +1061,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 15, 10 * k, 18, 13 * k], 'text-max-width':7 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
       { id:'oneway', type:'symbol', source:sid, 'source-layer':'transportation', minzoom:16, filter:['all', ['has', 'oneway'], ['!=', ['get', 'oneway'], 0], cls(['minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk'])],
-        layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':'ow', 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
-        paint:{ 'icon-opacity':night ? 0.55 : 0.8 } },
+        layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':['match', ['get', 'class'], ['primary', 'trunk'], night ? 'ow' : 'ow-w', night ? 'ow-w' : 'ow'], 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
+        paint:{ 'icon-opacity':['match', ['get', 'class'], ['primary', 'trunk'], 0.95, night ? 0.55 : 0.8] } },
+      // Main-road names from your own road data where there is some (they know which side of a divided road is clear)
+      { id:'rname-own', type:'symbol', source:'hd-names', minzoom:12, filter:['has', 'm'],
+        layout:{ 'symbol-placement':'line', 'symbol-sort-key':['get', 'p'], 'text-offset':BESIDE.own, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
+        paint:{ 'text-color':['match', ['get', 'c'], 3, P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
-        layout:{ 'symbol-placement':'line', 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
+        layout:{ 'visibility':ownMain ? 'none' : 'visible', 'symbol-placement':'line', 'text-offset':BESIDE.main, 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
         paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
         layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 13 * k, 16, 24 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-width':8 },
@@ -1234,10 +1275,27 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // ---- Pre-built road data: read from data/ in this site, no slow live servers ----
   // LOCAL: null = still checking, false = no data built yet, object = data available.
   var LOCAL = null, localCells = {}, localLoading = {}, localLast = null, localBusy = false;
-  var metaReady = fetch('data/meta.json', { cache:'no-cache' })
-    .then(function (r) { if (!r.ok) throw new Error('no data'); return r.json(); })
-    .then(function (m) { m.set = {}; m.cells.forEach(function (c) { m.set[c] = 1; }); LOCAL = m; })
-    .catch(function () { LOCAL = false; });
+  var metaTryAt = 0;
+  function loadMeta() {
+    metaTryAt = Date.now();
+    return fetch('data/meta.json', { cache:'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error('no data'); return r.json(); })
+      .then(function (m) { m.set = {}; m.cells.forEach(function (c) { m.set[c] = 1; }); LOCAL = m; })
+      .catch(function () { LOCAL = false; });
+  }
+  var metaReady = loadMeta();
+  // 1.10: rough outline of Victoria (Murray River along the top). Inside it nothing about your position is ever sent
+  // online, even if the saved road data fails to load or a patch of bush has no saved roads.
+  var VIC = [[-33.9, 140.95], [-34.0, 141.6], [-34.05, 142.2], [-34.5, 142.6], [-34.6, 143.1], [-35.2, 143.45], [-35.7, 144.1], [-36.05, 144.7], [-35.8, 145.1], [-35.8, 145.6],
+    [-35.95, 146.1], [-36.0, 146.7], [-36.02, 147.1], [-35.95, 147.5], [-36.05, 147.95], [-36.4, 148.1], [-36.8, 148.2], [-37.5, 149.99], [-37.9, 150.2], [-39.4, 146.8], [-39.0, 143.2], [-38.5, 140.95]];
+  function inVic(lat, lon) {
+    var c = false;
+    for (var i = 0, j = VIC.length - 1; i < VIC.length; j = i++) {
+      var a = VIC[i], b = VIC[j];
+      if ((a[0] > lat) !== (b[0] > lat) && lon < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]) c = !c;
+    }
+    return c;
+  }
   function cellKey(lat, lon) { return Math.floor((lon + 180) * 10) + '_' + Math.floor((lat + 90) * 10); }
   function loadCell(k) {
     if (localCells[k]) return Promise.resolve(localCells[k]);
@@ -1465,10 +1523,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     shownRoad = n;
   }
   // Off-road state: good GPS fix but no road within snap range. Offline data only; nothing is sent online.
-  var offRoad = false, offCount = 0;
+  var offRoad = false, offCount = 0, rampList = [];
+  function onRamp(lat, lon) {
+    var kx = 111320 * Math.cos(lat * Math.PI / 180);
+    return rampList.some(function (f) {
+      for (var i = 2; i < f.length; i += 2) if (segD(lat, lon, { lat:f[i - 2], lon:f[i - 1] }, { lat:f[i], lon:f[i + 1] }, kx) < 18) return true;
+      return false;
+    });
+  }
   function offRoadCheck(lat, lon) {
     var near = roadsNear(lat, lon, null, 150).filter(function (r) { return r.name !== '~'; });
-    var onRd = roadsNear(lat, lon, null, 18).length > 0;
+    var onRd = roadsNear(lat, lon, null, 18).length > 0 || onRamp(lat, lon);
     var sg = $('sign');
     if (onRd) {
       offCount = 0;
@@ -1523,21 +1588,21 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (demo && demo.tour) cells = tourCells(cells);   // 1.09: feature tour swaps in its made-up items
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
-      var lms = [], sgs = [], strs = [], els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
+      var rmp = [], lms = [], sgs = [], strs = [], els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
       cells.forEach(function (c) {
         if (!c) return;
         c.m.forEach(function (w) {
-          if (zoom <= 12 && w[0] === 0) return;   // widest zoom: freeways and main roads only
-          var f = w[2], i, inView = false;
+          var wide = zoom <= 12 && w[0] === 0;   // widest zoom: smaller main roads aren't drawn, but those near you are kept to name your road
+          var f = w[2], i, inView = false, da = wide ? 0.02 : dLat, dn = wide ? 0.025 : dLon;
           for (i = 0; i < f.length; i += 2) {
-            if (Math.abs(f[i] - lat) < dLat && Math.abs(f[i + 1] - lon) < dLon) { inView = true; break; }
+            if (Math.abs(f[i] - lat) < da && Math.abs(f[i + 1] - lon) < dn) { inView = true; break; }
           }
           if (!inView) return;
           var id = w[0] + '|' + w[1] + '|' + f[0] + '|' + f[1] + '|' + f.length;
           if (seen[id]) return; seen[id] = 1;
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
-          els.push({ tags:{ highway:NAMES[w[0]], name:w[1], sp:w[3] || 0 }, geometry:g });
+          els.push({ tags:{ highway:NAMES[w[0]], name:w[1], sp:w[3] || 0 }, geometry:g, hide:wide });
           if (w[1]) rk[w[1]] = Math.max(rk[w[1]] || 0, w[0] + 1);
         });
         (c.s || []).forEach(function (w) {   // snap-only side streets: used to name the road you're on, never drawn
@@ -1559,13 +1624,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           for (i = 0; i < f.length; i += 2) { g.push({ lat:f[i], lon:f[i + 1] }); la.push(f[i]); lo.push(f[i + 1]); }
           strs.push({ name:u[0], kind:u[1], g:g, b:[Math.min.apply(null, la) - 0.0003, Math.max.apply(null, la) + 0.0003, Math.min.apply(null, lo) - 0.0004, Math.max.apply(null, lo) + 0.0004] });
         });
+        (c.z || []).forEach(function (f) {   // 1.10: freeway ramps and slip lanes: only used so they don't read as OFF ROAD
+          for (var i = 0; i < f.length; i += 2) if (Math.abs(f[i] - lat) < 0.02 && Math.abs(f[i + 1] - lon) < 0.025) { rmp.push(f); break; }
+        });
         (c.p || []).forEach(function (p) { pl.push(p); });   // suburb / town names (offline)
         c.j.forEach(function (j) {
           if (dist(lat, lon, j[0], j[1]) >= 1000) return;
           var nm = j[2].filter(function (n) { return !hidden(n); }), mj = j[3].filter(function (n) { return !hidden(n); });
           if (nm.length > 1 && mj.length) js.push({ lat:j[0], lon:j[1], names:nm, major:mj });
         });
-        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 2500) cl.push({ lat:t[0], lon:t[1], k:'L' }); });
+        (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 2500) cl.push({ lat:t[0], lon:t[1], k:'L', p:t[2] === 1 }); });   // p: tagged as pedestrian lights (1.11)
         (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 2500) cl.push({ lat:r[0], lon:r[1], k:'R' }); });
         if (zoom >= 14) (c.l || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1000) lvs.push(q); });
         if (S.landmarks) (c.v || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1500) lms.push(q); });
@@ -1576,7 +1644,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         (c.c || []).forEach(function (m) { if (dist(lat, lon, m[0], m[1]) < Math.max(1500, R)) cs.push({ lat:m[0], lon:m[1], kind:'C', label:m[3] || '' }); });
         (c.x || []).forEach(function (x) { if (dist(lat, lon, x[0], x[1]) < 3500) xs.push({ lat:x[0], lon:x[1], brg:x[2], cross:x[3] || '', re:x[4], fw:x[5] || '' }); });
       });
-      if (!drawMajor(els)) roadLayer.clearLayers();
+      if (!drawMajor(els.filter(function (e) { return !e.hide; }))) roadLayer.clearLayers();
       snapWays = els.filter(function (w) { return !(w.tags.name && hidden(w.tags.name)) && w.geometry.length > 1; }).map(function (w) {
         var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
         return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry, sp:w.tags.sp || 0,
@@ -1589,7 +1657,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         snapWays.push({ name:w.name, g:w.g, minor:true, tert:w.tert, sp:w.sp, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
-      landList = lms; structList = strs; ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
+      rampList = rmp; landList = lms; structList = strs; ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
       if (hid.length) cs = cs.filter(function (m) { return !hid.some(function (h) { return dist(m.lat, m.lon, h[0], h[1]) < 60; }); });
@@ -1667,7 +1735,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!map) return;
     if (LOCAL === null) { metaReady.then(function () { maybeFetchGaps(lat, lon); }); return; }
     // Inside Victoria: use the saved data. Elsewhere (or if none built): live servers as before.
-    if (LOCAL && LOCAL.set[cellKey(lat, lon)]) { maybeLoadLocal(lat, lon); return; }
+    if (LOCAL && (LOCAL.set[cellKey(lat, lon)] || inVic(lat, lon))) { maybeLoadLocal(lat, lon); return; }
+    if (!LOCAL && inVic(lat, lon)) {   // road data didn't load: try it again every 10 s, never the live servers
+      setRoadStatus('saved road data unavailable, retrying');
+      if (Date.now() - metaTryAt > 10000) metaReady = loadMeta();
+      return;
+    }
     var now = Date.now();
     var movedEnough = !gapCenter || dist(gapCenter[0], gapCenter[1], lat, lon) >= 350;
     // Keep two independent jobs: a slow junction query must never block coloured roads.
@@ -1759,20 +1832,38 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     });
     return out;
   }
-  // 1.08: shrink a long name so it stays on one line and the panel never changes height.
-  function fitNextName() {
-    var el = $('nextRoadName');
-    el.style.fontSize = ''; el.style.lineHeight = '';
+  // 1.08: shrink a long name so it stays on one line and the panel never changes height. 1.12: the road sign too.
+  function fitNextName() { fitLine($('nextRoadName'), 15); }
+  function fitSign() {
+    var el = $('street'), dash = document.body.classList.contains('dash');
+    el.style.fontSize = el.style.height = el.style.lineHeight = '';
+    if (dash) return;
+    var h = Math.round((parseFloat(getComputedStyle(el).fontSize) || 30) * 1.02);
+    el.style.height = el.style.lineHeight = h + 'px';   // the sign's height stays put; only the letters shrink
+    fitLine(el, 14);
+  }
+  function fitLine(el, min) {
+    el.style.fontSize = '';
     if (document.body.classList.contains('dash') || !el.clientWidth) return;
     var f = parseFloat(getComputedStyle(el).fontSize) || 28;
-    el.style.lineHeight = Math.round(f * 1.12) + 'px';   // same line height whatever the text size, so the panel never moves
     if (!el.textContent) return;
     var r = document.createRange(); r.selectNodeContents(el);
     var room = el.getBoundingClientRect().width - 2;   // a couple of px spare so text is never clipped by rounding
-    while (r.getBoundingClientRect().width > room && f > 15) { f -= 1; el.style.fontSize = f + 'px'; }
+    while (r.getBoundingClientRect().width > room && f > min) { f -= 1; el.style.fontSize = f + 'px'; }
   }
   try { new MutationObserver(function () { fitNextName(); }).observe($('nextRoadName'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
-  window.addEventListener('resize', fitNextName);
+  try { new MutationObserver(fitSign).observe($('street'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
+  try { new MutationObserver(fitSign).observe($('sign'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
+  window.addEventListener('resize', function () { fitNextName(); fitSign(); });
+  function applySlot() { document.body.classList.toggle('nonext', !S.nextRoad); }
+  // Does the page reach the bottom of the screen? (installed app, upright)
+  function fitScreen() {
+    var alone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    var up = window.innerHeight > window.innerWidth, full = Math.max(screen.width, screen.height);
+    document.body.classList.toggle('tall', !!(alone && up && document.documentElement.clientHeight > full - 8));
+  }
+  fitScreen(); applySlot(); fitSign();
+  window.addEventListener('resize', fitScreen); setTimeout(fitScreen, 400); setTimeout(fitScreen, 1500);
   function clearAhead() {
     $('ahead').style.display = 'none';
     $('nextRoad').className = '';
@@ -1812,12 +1903,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var best = null;
     for (var i = 0; i < ctlList.length; i++) {
       var c = ctlList[i], d = dist(lat, lon, c.lat, c.lon);
-      if (d < 15 || d > (maxD || 450) || (best && d >= best.d)) continue;
-      if (d > 25 && Math.abs(diff(brg({ lat:lat, lon:lon }, c), hd)) > 20) continue;
+      if (d < 8 || d > (maxD || 450) || (best && d >= best.d)) continue;
+      if (Math.abs(diff(brg({ lat:lat, lon:lon }, c), hd)) > (d > 25 ? 20 : 60)) continue;   // 1.10: also checked close up, or lights you've just passed flash back
       var onMe = roadsNear(c.lat, c.lon, null, 18).some(function (r) { return rkey(r.name) === cur; });
       if (!onMe) continue;
       var nm = crossAt(c, cur);
-      if (c.k === 'L' && !nm) continue;   // lights with no crossing road are pedestrian crossings
+      if (c.k === 'L' && (c.p || !nm)) continue;   // lights with no crossing road are pedestrian crossings
       best = { c:c, d:d, name:nm };
     }
     return best;
@@ -1921,9 +2012,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           var id = c.lat + ',' + c.lon; if (seen[id]) return; seen[id] = 1;
           if (segD(c.lat, c.lon, a, b, kx) > (c.k === 'R' ? 32 : 25)) return;
           var along = acc + dist(a.lat, a.lon, c.lat, c.lon);
-          if (along < 20 || (hit && along >= hit.d)) return;
+          if (hit && along >= hit.d) return;
+          if (along < 20) {   // 1.10: first in the queue, the lights are only 10 to 20 m ahead: keep showing them until you're through
+            if (along < 8 || acc > 0) return;
+            if (dist(a.lat, a.lon, b.lat, b.lon) < 1 || Math.abs(diff(brg(a, c), hd)) > 60) return;
+          }
           var nm = crossAt(c, cur);
-          if (c.k === 'L' && !nm) { if (!pedAhead && along < 250) pedAhead = { c:c, d:along }; return; }   // pedestrian lights: noted, lower priority
+          if (c.k === 'L' && (c.p || !nm)) { if (!pedAhead && along < 250) pedAhead = { c:c, d:along }; return; }   // pedestrian lights: noted, lower priority
           hit = { c:c, d:along, name:nm };
         });
       }
@@ -2047,13 +2142,53 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     camHot = id; if (id) tog(id, true);
   }
   var camList = [], camSaid = {};
+  // 1.11: the road in front of you as a line: along the road you're on, round its bends, and straight on when its
+  // name changes. Used to tell a camera on your road from one on a road nearby.
+  function roadPath(lat, lon, hd, maxD) {
+    var pts = [{ lat:lat, lon:lon, acc:0 }], guard = 0, name = rkey(lastRoad);
+    walkAlong(lat, lon, hd, maxD, function (a, q, acc) { pts.push({ lat:q.lat, lon:q.lon, acc:acc + dist(a.lat, a.lon, q.lat, q.lon) }); return false; });
+    if (pts.length < 2) return null;
+    while (pts[pts.length - 1].acc < maxD && guard++ < 600) {
+      var last = pts[pts.length - 1], k = pts.length - 2, best = null;
+      while (k > 0 && last.acc - pts[k].acc < 8) k--;   // direction from a few metres back, not from a tiny last step
+      var inB = brg(pts[k], last);
+      (vm.m[vkey(last)] || []).forEach(function (e) {
+        [-1, 1].forEach(function (s) {
+          var q = e.w.g[e.i + s]; if (!q) return;
+          var dv = Math.abs(diff(brg(last, q), inB)); if (dv > 40) return;
+          if (rkey(e.w.name) === name) dv -= 15;           // stay on the same road where it forks
+          if (!best || dv < best.dv) best = { q:q, dv:dv, n:rkey(e.w.name) };
+        });
+      });
+      if (!best) break;
+      name = best.n;
+      pts.push({ lat:best.q.lat, lon:best.q.lon, acc:last.acc + Math.max(0.1, dist(last.lat, last.lon, best.q.lat, best.q.lon)) });
+    }
+    return pts;
+  }
+  // Metres along that line to a camera beside it, or -1 if it isn't beside it.
+  function alongPath(path, m, wide) {
+    var kx = 111320 * Math.cos(m.lat * Math.PI / 180), bd = wide, out = -1;
+    for (var i = 1; i < path.length; i++) {
+      var a = path[i - 1], b = path[i], d = segD(m.lat, m.lon, a, b, kx);
+      if (d < bd) { bd = d; var s = dist(a.lat, a.lon, m.lat, m.lon); out = a.acc + Math.min(b.acc - a.acc, Math.sqrt(Math.max(0, s * s - d * d))); }
+    }
+    return out;
+  }
   function camAhead(lat, lon, hd) {
-    var best = null, bestD = 760;
+    var best = null, bestD = 760, path, wide = (roadRank[lastRoad] || 0) >= 3 ? 70 : 55;   // freeways are wider
     for (var i = 0; i < camList.length; i++) {
       var m = camList[i], d = dist(lat, lon, m.lat, m.lon);
       if (d > 900) delete camSaid[m.lat + ',' + m.lon];   // left it behind: alert again next time
       if (d >= bestD) continue;
       if (d > 40) {
+        if (path === undefined) path = roadPath(lat, lon, hd, 800);
+        if (path) {
+          var al = alongPath(path, m, wide);
+          if (al >= 0) { al = Math.max(al, d); if (al < bestD) { best = m; bestD = al; } continue; }   // on your road
+          if (path[path.length - 1].acc >= d) continue;   // your road was followed past there and the camera isn't on it
+        }
+        // your road isn't known, or its saved line stops short: fall back to anything roughly straight ahead
         var b = norm(Math.atan2((m.lon - lon) * Math.cos(lat * Math.PI / 180), m.lat - lat) * 180 / Math.PI);
         if (Math.abs(diff(b, hd)) > 30) continue;
       }
@@ -2195,13 +2330,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   // ---- Side-street names from the saved road data (every named street, Victoria-wide, offline) ----
   var nmTm = 0, nmKey = '', nmSeq = 0;
-  function streetLabel(name, f) {   // both label forms for one street, with the zoom from which the name fits along it
+  function streetLabel(name, f, tert) {   // both label forms for one street, with the zoom from which the name fits along it
     var co = [], len = 0, i;
     for (i = 0; i < f.length; i += 2) { co.push([f[i + 1], f[i]]); if (i) len += dist(f[i - 2], f[i - 1], f[i], f[i + 1]); }
+    if (co[co.length - 1][0] < co[0][0]) co.reverse();   // drawn west to east, so the name sits above it
     var n = melShort(name), cos = Math.cos(f[0] * Math.PI / 180), zf = 99, z;
-    for (z = 11; z <= 19; z += 0.25) { if (len / (78271.5 * cos / Math.pow(2, z)) > n.length * 0.68 * nameSizeAt(z) * (S.bigText ? 1.35 : 1) * 1.15) { zf = z; break; } }
+    for (z = 11; z <= 19; z += 0.25) { if (len / (78271.5 * cos / Math.pow(2, z)) > n.length * 0.68 * nameSizeAt(z) * (S.bigText ? 1.35 : 1) * 1.3) { zf = z; break; } }
     var pr = -Math.round(len);   // longer streets win when names compete for space
-    var out = [{ type:'Feature', properties:{ n:n, zf:zf, p:pr }, geometry:{ type:'LineString', coordinates:co } }];
+    var out = [{ type:'Feature', properties:{ n:n, zf:zf, p:pr, t:tert ? 1 : 0 }, geometry:{ type:'LineString', coordinates:co } }];
     if (zf > 13) {   // short street: label at its middle, turned to the street's angle (never upside down)
       var half = len / 2, run = 0, j = 1;
       for (; j < co.length; j++) { var sl = dist(co[j - 1][1], co[j - 1][0], co[j][1], co[j][0]); if (run + sl >= half) break; run += sl; }
@@ -2210,6 +2346,65 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
       out.push({ type:'Feature', properties:{ n:n, zf:zf, p:pr, r:Math.round(ang) }, geometry:{ type:'Point', coordinates:[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] } });
     }
+    return out;
+  }
+  // Main-road names for one square of road data: pieces of the same road joined into long lines, and for divided roads
+  // which side the other carriageway is on. Worked out once per square and kept with it.
+  function mainLabels(cell, key) {
+    if (cell._ml) return cell._ml;
+    var out = cell._ml = [], groups = {}, kx = 0, ky = 111320;
+    (cell.m || []).forEach(function (w) {
+      var f = w[2];
+      if (!w[1] || isRouteCode(w[1]) || hidden(w[1]) || f.length < 4 || cellKey(f[0], f[1]) !== key) return;   // each piece belongs to the square it starts in
+      if (!kx) kx = ky * Math.cos(f[0] * Math.PI / 180);
+      var pts = []; for (var i = 0; i < f.length; i += 2) pts.push([f[i + 1] * kx, f[i] * ky]);   // metres
+      var g = shortRoad(w[1]) + '|' + (w[0] === 3 ? 3 : 0); (groups[g] || (groups[g] = [])).push(pts);
+    });
+    function id(q) { return Math.round(q[0]) + ',' + Math.round(q[1]); }
+    function ang(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); }
+    Object.keys(groups).forEach(function (g) {
+      var segs = groups[g], ends = {}, used = [], lines = [], i;
+      segs.forEach(function (s, n) { [s[0], s[s.length - 1]].forEach(function (q) { var k = id(q); (ends[k] || (ends[k] = [])).push(n); }); });
+      function grow(line) {   // carry on from the end of the line with whichever unused piece runs straightest on
+        for (;;) {
+          var e = line[line.length - 1], a = ang(line[line.length - 2], e), best = null;
+          (ends[id(e)] || []).forEach(function (n) {
+            if (used[n]) return;
+            var s = segs[n], r = id(s[0]) !== id(e), q = r ? s[s.length - 2] : s[1], d = Math.abs(Math.atan2(Math.sin(ang(e, q) - a), Math.cos(ang(e, q) - a)));
+            if (d < 0.9 && (!best || d < best.d)) best = { n:n, r:r, d:d };
+          });
+          if (!best) return;
+          used[best.n] = 1; var s = segs[best.n].slice(); if (best.r) s.reverse(); Array.prototype.push.apply(line, s.slice(1));
+        }
+      }
+      for (i = 0; i < segs.length; i++) if (!used[i]) { used[i] = 1; var ln = segs[i].slice(); grow(ln); ln.reverse(); grow(ln); lines.push(ln); }
+      var name = melShort(g.slice(0, g.lastIndexOf('|'))), cls = +g.slice(g.lastIndexOf('|') + 1);
+      function twin(q, L) {   // from point q: the offset to the nearest other line of the same road, 6 to 60 m away
+        var bd = 60, v = null;
+        lines.forEach(function (o) {
+          if (o === L) return;
+          for (var j = 1; j < o.length; j++) {
+            var a = o[j - 1], dx = o[j][0] - a[0], dy = o[j][1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+            var x = a[0] + t * dx - q[0], y = a[1] + t * dy - q[1], d = Math.sqrt(x * x + y * y);
+            if (d < bd && d > 6) { bd = d; v = [x, y]; }
+          }
+        });
+        return v;
+      }
+      lines.forEach(function (L) {
+        var len = 0, side = 0, j, a, b, v;
+        for (j = 1; j < L.length; j++) len += Math.sqrt(Math.pow(L[j][0] - L[j - 1][0], 2) + Math.pow(L[j][1] - L[j - 1][1], 2));
+        if (lines.length > 1) for (j = 0; j < 9; j++) {   // divided road? which side is the other carriageway on, at nine places along it
+          var h = Math.max(1, Math.min(L.length - 1, Math.round((L.length - 1) * (j + 0.5) / 9))); a = L[h - 1]; b = L[h];
+          v = twin([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L);
+          if (v) side += (b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0] > 0 ? 1 : -1;
+        }
+        // the name goes on the line's left: turn the line round if the other carriageway is there; otherwise names read above the road
+        if (side > 0 || (side === 0 && L[L.length - 1][0] < L[0][0])) L = L.slice().reverse();
+        out.push({ type:'Feature', properties:{ m:1, c:cls, n:name, p:-Math.round(len) },
+          geometry:{ type:'LineString', coordinates:L.map(function (z) { return [z[0] / kx, z[1] / ky]; }) } });
+      });
+    });
     return out;
   }
   function refreshNames() {
@@ -2226,17 +2421,21 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       Promise.all(kl.map(loadCell)).then(function (cells) {
         if (seq !== nmSeq) return;
         var feats = [], seen = {};
-        cells.forEach(function (cl) {
+        var mains = 0;
+        cells.forEach(function (cl, ci) {
           if (!cl) return;
+          var ml = mainLabels(cl, kl[ci]); mains += ml.length; Array.prototype.push.apply(feats, ml);
           (cl.s || []).forEach(function (w) {
             var name = w[0], f = w[1];
             if (!name || isRouteCode(name) || hidden(name) || f.length < 4) return;
             var id = name + '|' + f[0] + '|' + f[1] + '|' + f.length; if (seen[id]) return; seen[id] = 1;
-            Array.prototype.push.apply(feats, streetLabel(name, f));
+            Array.prototype.push.apply(feats, streetLabel(name, f, w[2] === 1));
           });
         });
         ownNames = { type:'FeatureCollection', features:feats }; nmKey = key;
         var src = map.gl.getSource('hd-names'); if (src) src.setData(ownNames);
+        ownMain = mains > 0;   // no saved data here (interstate): the map's own main-road names are used instead
+        try { if (map.gl.getLayer('rname-main')) map.gl.setLayoutProperty('rname-main', 'visibility', ownMain ? 'none' : 'visible'); } catch (e) {}
       });
     }, 300);
   }
@@ -2513,13 +2712,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (navigator.geolocation) {
       navigator.geolocation.watchPosition(onReal, function (err) {
         if (drActive) return;   // tunnel: keep estimating instead of showing 'No GPS'
-        gpsFix = false;
+        gpsFix = false; gpsLost = true;
         $('street').textContent = err.code === 1 ? 'Location blocked' : 'No GPS signal';
         updateGpsStatus(true);
       }, { enableHighAccuracy:true, maximumAge:0, timeout:20000 });
     }
-    if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {});
+    keepAwake();
   }
+  // Keep the screen on. iOS cancels this whenever you leave the app, so ask again each time you come back (1.10).
+  function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', function () { if (started) keepAwake(); });
   // Tap the status dot to see what it means (hides again after a few seconds)
   var creditTimer = null;
   $('gpsStatus').addEventListener('click', function () {
@@ -2650,7 +2852,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     function total() { var t = 0; for (var z = 0; z <= 14; z++) { var p = plan(z); t += (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1); } return t; }
     function show() {
       var m = null; try { m = JSON.parse(localStorage.getItem('hdgOff') || 'null'); } catch (e) {}
-      info.textContent = m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' tiles. Tap Save again to refresh it.' : 'Not saved yet. About ' + total() + ' tiles, roughly 40 to 70 MB. Use Wi-Fi.';
+      var nw = false; try { nw = localStorage.getItem('hdMapNew') === '1'; } catch (e) {}
+      info.textContent = m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' files. ' + (nw ? 'A newer map is ready: tap Refresh on Wi-Fi.' : m.v >= 2 ? 'Tap Refresh to update it.' : 'Tap Refresh once to add the road data as well.') : 'Not saved yet. About ' + total() + ' map tiles plus the road data. Use Wi-Fi.';
       go.textContent = m ? 'Refresh saved map' : 'Save Melbourne for offline';
     }
     go.addEventListener('click', function () {
@@ -2660,12 +2863,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         var jobs = [], z, x, y;
         for (z = 0; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push([z, x, y]); }
         ['Noto Sans Bold', 'Noto Sans Italic', 'Noto Sans Regular'].forEach(function (fnt) { Object.keys(LOCAL_FONT_RANGES).forEach(function (rg) { jobs.push(HL_FONTS.base + encodeURIComponent(fnt) + '/' + rg + '.pbf'); }); });
+        // 1.10: the road data too (road names, lights, cameras), so the signs and alerts work offline, not just the picture
+        if (LOCAL && LOCAL.set) for (x = Math.floor((BOX.w + 180) * 10); x <= Math.floor((BOX.e + 180) * 10); x++) for (y = Math.floor((BOX.s + 90) * 10); y <= Math.floor((BOX.n + 90) * 10); y++)
+          if (LOCAL.set[x + '_' + y]) jobs.unshift('data/c/' + x + '_' + y + '.json?v=' + LOCAL.version);
         var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
         return new Promise(function (ok) {
           function next() {
             if (stop || i >= n) { if (--live === 0) ok({ done:done, fail:fail, bytes:bytes, n:n }); return; }
             var j = jobs[i++];
-            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }) : hdTile(j[0], j[1], j[2]))
+            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }) : hdTile(j[0], j[1], j[2], true))
               .then(function (b) { bytes += b.byteLength; done++; })
               .catch(function () { fail++; }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
           }
@@ -2674,16 +2880,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       }).then(function (r) {
         busy = false; bar.style.display = 'none';
         if (stop) { info.textContent = 'Stopped. Tiles saved so far are kept.'; go.textContent = 'Save Melbourne for offline'; return; }
-        var d = new Date(); try { localStorage.setItem('hdgOff', JSON.stringify({ when:d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(), mb:Math.round(r.bytes / 1048576), n:r.done })); } catch (e) {}
+        if (r.fail > r.n * 0.5) throw new Error('mostly failed');
+        var d = new Date(); try { localStorage.setItem('hdgOff', JSON.stringify({ when:d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(), mb:Math.round(r.bytes / 1048576), n:r.done, v:2 })); localStorage.removeItem('hdMapNew'); } catch (e) {}
         show(); if (r.fail > r.n * 0.05) info.textContent += ' (' + r.fail + ' failed, tap again to retry)';
       }).catch(function () { busy = false; bar.style.display = 'none'; info.textContent = 'Could not reach the map server. Try again on Wi-Fi.'; go.textContent = 'Save Melbourne for offline'; });
     });
     del.addEventListener('click', function () {
       if (busy) return;
       if (window.caches) { caches.delete('heading-offline-v1'); caches.delete('heading-map-v1'); }
-      try { localStorage.removeItem('hdgOff'); } catch (e) {} show();
+      try { localStorage.removeItem('hdgOff'); localStorage.removeItem('hdMapNew'); } catch (e) {} show();
     });
-    show();
+    show(); pmReady.then(show);
   })();
   // ---- Speed limit sign (from the road data; hidden when unknown) ----
   var limVal = 0, limAt = 0;
@@ -2779,21 +2986,30 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // ---- Version and update check (looks only at this app's own page) ----
   var VER = (document.title.match(/·\s*(v\d+|\d+\.\d+)/) || [0, '?'])[1];
   function verNum(v) { var m = /^v(\d+)$/.exec(v); return m ? +m[1] / 1000 : parseFloat(v) || 0; }   // v85 < 1.0 < 1.1
+  // 1.11: the app opens from the copy saved on the phone and checks for a newer one behind it. A newer version shows as
+  // a button on the start screen (never while driving) and in Settings; tapping it swaps the saved copy and reopens.
+  var newPage = '', newVer = '';
+  function useNew() {
+    var done = function () { location.reload(); };
+    if (!window.caches || !newPage) return done();
+    caches.open('heading-app-v1').then(function (c) {
+      return c.put(new URL('index.html?shell', location.href).href, new Response(newPage, { headers:{ 'Content-Type':'text/html; charset=utf-8' } }));
+    }).then(done, done);
+  }
   function checkVer() {
     var el = $('verLine'); el.textContent = 'Version ' + VER;
-    fetch('index.html?cb=' + Date.now(), { cache:'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    fetch('index.html?cb=' + Date.now(), { cache:'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
       var m = t.match(/<title>Heading · (v\d+|\d+\.\d+)/);
-      if (m && verNum(m[1]) > verNum(VER)) {
+      if (m && verNum(m[1]) > verNum(VER) && /<\/html>\s*$/.test(t)) {
+        newPage = t; newVer = m[1];
         el.innerHTML = 'Version ' + VER + ' · newer ' + m[1] + ' is ready <button id="verGo" style="margin-left:8px;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;background:#fff;color:#0d1b2e">Update now</button>';
-        $('verGo').addEventListener('click', function () {
-          var done = function () { location.reload(); };
-          if (!window.caches) return done();
-          caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.open(k).then(function (c) { return c.keys().then(function (rs) { return Promise.all(rs.filter(function (r) { return !/\/data\/c\//.test(r.url) && r.url.indexOf('tile') < 0; }).map(function (r) { return c.delete(r); })); }); }); })); }).then(done, done);
-        });
+        $('verGo').addEventListener('click', useNew);
+        $('upGo').textContent = 'Version ' + newVer + ' ready \u00b7 tap to update'; $('upGo').hidden = false;
       } else el.textContent = 'Version ' + VER + (m ? ' · up to date' : '');
     }).catch(function () { el.textContent = 'Version ' + VER; });
   }
-  $('gear').addEventListener('click', checkVer); $('gear2').addEventListener('click', checkVer); setTimeout(checkVer, 4000);
+  $('upGo').addEventListener('click', function () { this.textContent = 'Updating\u2026'; useNew(); });
+  $('gear').addEventListener('click', checkVer); $('gear2').addEventListener('click', checkVer); setTimeout(checkVer, 700);
   // ---- Start screen backdrop: a night road running to the horizon, with lane lines, street lights and car lights ----
   var fx = (function () {
     var cv = $('bgfx'), c = cv.getContext && cv.getContext('2d'), W = 0, H = 0, vy = 0, run = !!c, warp = 0, last = performance.now(), t = 0, ph = 0, cars = [], city = [];
@@ -2934,7 +3150,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       return Math.abs(diff(b, az)) < 55;
     }
     camList.forEach(function (m) { if (S.cams && ahead(m.lat, m.lon, 700)) items.push({ lat:m.lat, lon:m.lon, t:'CAMERA', bg:'#d62839', fg:'#fff' }); });
-    ctlList.forEach(function (c) { if (ahead(c.lat, c.lon, 450)) items.push({ lat:c.lat, lon:c.lon, t:c.k === 'R' ? 'ROUNDABOUT' : 'LIGHTS', bg:c.k === 'R' ? '#1a73e8' : '#ffd23f', fg:c.k === 'R' ? '#fff' : '#1a1a1a' }); });
+    ctlList.forEach(function (c) { if (ahead(c.lat, c.lon, 450)) items.push({ lat:c.lat, lon:c.lon, t:c.k === 'R' ? 'ROUNDABOUT' : c.p ? 'PEDESTRIAN LIGHTS' : 'LIGHTS', bg:c.k === 'R' ? '#1a73e8' : '#ffd23f', fg:c.k === 'R' ? '#fff' : '#1a1a1a' }); });
     junctions.forEach(function (j) {
       if (!ahead(j.lat, j.lon, 320)) return;
       var nm = j.names.filter(function (n) { return rkey(n) !== cur && !hidden(n); });
@@ -3034,6 +3250,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     });
   });
   function applyOverlays() {
+    applySlot();
     $('arBtn').style.display = S.ar ? 'block' : 'none';
     if (!S.ar && ar.on) arClose();
     if (!S.spider) $('spider').style.display = 'none';
@@ -3190,11 +3407,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!started) { demoPending = true; $('go').click(); return; }
     beginDemo();
   }
+  var demoRun = 0, realPos = null;
   function beginDemo() {
+    var run = ++demoRun;
+    realPos = fix ? { timestamp:0, coords:{ latitude:fix.lat, longitude:fix.lon, speed:0, heading:null, accuracy:fix.acc } } : null;
     var base = fix ? { lat:fix.lat, lon:fix.lon } : { lat:-37.7165, lon:145.1475 };
     demoSay('DEMO DRIVE · loading roads…');
     localLast = null; maybeFetchGaps(base.lat, base.lon);
     var tries = 0, iv = setInterval(function () {
+      if (run !== demoRun) { clearInterval(iv); return; }   // Stop was tapped while loading
       tries++;
       if (!snapWays.length && tries < 30) { if (tries % 8 === 0) { localLast = null; maybeFetchGaps(base.lat, base.lon); } return; }
       clearInterval(iv);
@@ -3205,7 +3426,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         var dd = dist(base.lat, base.lon, w.g[0].lat, w.g[0].lon);
         if (dd < ps) { ps = dd; pick = w; }
       });
-      if (!pick) { $('demoBar').style.display = 'none'; alert('No saved main road found near here for a demo. Try it somewhere inside Victoria.'); return; }
+      if (!pick) { wantTour = false; $('demoBar').style.display = 'none'; alert('No saved main road found near here for a demo. Try it somewhere inside Victoria.'); return; }
       demo = { lat:pick.g[0].lat, lon:pick.g[0].lon, h:brg(pick.g[0], pick.g[1]), v:0, target:16.7, name:pick.name, t0:Date.now() };
       if (wantTour) { wantTour = false; if (!tourSetup(pick)) { demo = null; $('demoBar').style.display = 'none'; alert('No main road near here is long enough for the tour. Try it somewhere else in Victoria.'); return; } }
       shownRoad = ''; setRoadNow(demo.name);
@@ -3229,7 +3450,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     demoSay(demo.tour ? 'TOUR · ' + demo.tour.say : 'DEMO DRIVE · ' + Math.round(demo.target * 3.6) + ' km/h');
     onPos({ timestamp:Date.now(), coords:{ latitude:demo.lat, longitude:demo.lon, speed:demo.v, heading:demo.h, accuracy:5 } });
   }
-  function stopDemo() { tourOff(); demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none'; }
+  function stopDemo() {
+    var was = !!demo;
+    demoRun++; wantTour = false; tourOff(); demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none';
+    if (!was) return;
+    // 1.10: straight back to where you really are, instead of carrying on along the demo road until the next GPS fix
+    lastReal = null; drActive = false; lastRoad = ''; shownRoad = ''; mmScore = {}; gHist = []; offRoad = false; offCount = 0;
+    $('sign').classList.remove('off', 'changed'); $('currentLabel').textContent = 'CURRENT ROAD'; $('street').textContent = 'Finding road…'; clearAhead();
+    snapWays = []; ctlList = []; camList = []; landList = []; structList = []; junctions = []; exitList = []; rampList = [];
+    localLast = null; if (localBusy) reloadWanted = true;
+    if (realPos) { var q = realPos; q.timestamp = Date.now(); onPos(q); } else fix = null;
+  }
   $('demoBtn').addEventListener('click', startDemo);
   $('tourBtn').addEventListener('click', function () { if (demo) return; wantTour = true; startDemo(); });
   $('demoStop').addEventListener('click', stopDemo);
@@ -3276,7 +3507,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     var lm = at(150), lt = at(700), ped = at(950), cam = at(1760), t0 = at(2000), t1 = at(2120), rb = at(2330), bp = at(2410);
     var tun = []; pts.forEach(function (p) { if (p.s >= t0.s && p.s <= t1.s) tun.push(p.lat, p.lon); });
-    var save = {}; TOUR_KEYS.forEach(function (key) { save[key] = S[key]; S[key] = true; });
+    var save = {}; TOUR_KEYS.forEach(function (key) { save[key] = S[key]; S[key] = true; }); applySlot();
     demo.name = best.w.name; demo.lat = pts[0].lat; demo.lon = pts[0].lon; demo.h = pts[0].h; demo.s = 0; demo.target = 15.3;
     demo.tour = {
       save:save, say:'Current road, compass and suburb', cruise:15.3, stopUntil:0, stopped:false,
@@ -3285,22 +3516,30 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
              [lt.s - 60, 'Stopped at the lights'], [lt.s + 30, 'Pedestrian lights'], [ped.s + 30, 'Speed camera alert'],
              [cam.s + 20, 'Speed limit: over it shows red'], [t0.s - 30, 'Tunnel'], [t1.s + 30, 'Next roundabout'], [rb.s + 20, 'Speed bump (zoom in to see it)'],
              [bp.s + 30, 'Tour finished · free drive']],
-      cell:{ t:[[lt.lat, lt.lon], [ped.lat, ped.lon]], r:[[rb.lat, rb.lon]], c:[[cam.lat, cam.lon, 0, '']], v:[[lm.lat, lm.lon, 'Demo Lookout']],
+      cell:{ t:[[lt.lat, lt.lon], [ped.lat, ped.lon, 1]], r:[[rb.lat, rb.lon]], c:[[cam.lat, cam.lon, 0, '']], v:[[lm.lat, lm.lon, 'Demo Lookout']],
              b:[[bp.lat, bp.lon]], u:(tun.length >= 4 ? [['Demo Tunnel', 't', tun]] : []), s:[cross(lt, 'Demo Street'), cross(rb, 'Sample Avenue')] }
     };
     localLast = null;
     return true;
   }
   function tourCells(cells) {
-    var T = demo.tour, cur = rkey(demo.name), first = true;
+    var T = demo.tour, cur = rkey(demo.name), first = true, spots = T.cell.t.concat(T.cell.r);
+    function clear(f) {   // real side streets beside the made-up lights are left out, or they'd lend them their name
+      return !spots.some(function (q) {
+        var kx = 111320 * Math.cos(q[0] * Math.PI / 180);
+        for (var i = 2; i < f.length; i += 2) if (segD(q[0], q[1], { lat:f[i - 2], lon:f[i - 1] }, { lat:f[i], lon:f[i + 1] }, kx) < 45) return true;
+        return false;
+      });
+    }
     return cells.map(function (c) {
       if (!c) return c;
       var o = {}; for (var key in c) o[key] = c[key];
       ['t', 'r', 'c', 'v', 'b', 'l', 'k', 'x', 'u'].forEach(function (key) { o[key] = []; });   // hide the real ones on the tour
-      o.m = c.m.map(function (w) { return rkey(w[1]) === cur ? [w[0], w[1], w[2], 60] : w; });   // tour road is signed 60
+      o.m = c.m.filter(function (w) { return rkey(w[1]) === cur || clear(w[2]); }).map(function (w) { return rkey(w[1]) === cur ? [w[0], w[1], w[2], 60] : w; });   // tour road is signed 60
+      o.s = (c.s || []).filter(function (w) { return clear(w[1]); });
       if (first) {
         first = false;
-        o.t = T.cell.t; o.r = T.cell.r; o.c = T.cell.c; o.v = T.cell.v; o.b = T.cell.b; o.u = T.cell.u; o.s = (c.s || []).concat(T.cell.s);
+        o.t = T.cell.t; o.r = T.cell.r; o.c = T.cell.c; o.v = T.cell.v; o.b = T.cell.b; o.u = T.cell.u; o.s = o.s.concat(T.cell.s);
       }
       return o;
     });
@@ -3323,11 +3562,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!demo || !demo.tour) return;
     var T = demo.tour;
     TOUR_KEYS.forEach(function (key) { S[key] = T.save[key]; });
-    demo.tour = null; localLast = null;
-    if (fix) maybeFetchGaps(fix.lat, fix.lon);
+    demo.tour = null; localLast = null; applySlot(); if (!S.nextRoad) clearAhead();
+    if (localBusy) reloadWanted = true; else if (fix) maybeFetchGaps(fix.lat, fix.lon);
   }
   function onReal(p) {
-    if (demo) return;   // a demo drive is running: ignore the real GPS
+    if (demo) { realPos = p; return; }   // a demo drive is running: just remember where you really are
     var c = p.coords;
     if (c.accuracy != null && c.accuracy > 100 && lastReal && lastReal.v >= 5) return;   // iOS keeps sending stale, wildly inaccurate fixes in tunnels: ignore them
     realAt = Date.now(); drActive = false;
@@ -3381,8 +3620,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     drActive = true;
     onPos({ timestamp:Date.now(), coords:{ latitude:pos.lat, longitude:pos.lon, speed:lastReal.v, heading:pos.h, accuracy:20 } });
   }, 1000);
+  var gpsLost = false;
   function onPos(p) {
     gpsFix = true;
+    if (gpsLost) {   // 1.10: GPS is back: put the road name back (it used to stay on "No GPS signal" until the road changed)
+      gpsLost = false; offRoad = false; offCount = 0; shownRoad = ''; $('sign').classList.remove('off'); $('currentLabel').textContent = 'CURRENT ROAD';
+      if (lastRoad) setStreet(lastRoad); else $('street').textContent = 'Finding road…';
+    }
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
     lastGpsAccuracy = c.accuracy == null ? 999 : c.accuracy;
@@ -3417,7 +3661,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var now = Date.now();
     var moved = lastLook.lat == null ? 1e9 : dist(lastLook.lat, lastLook.lon, c.latitude, c.longitude);
     // Inside Victoria the saved data names the road, so your position is never sent to an online lookup.
-    var inSaved = LOCAL === null || (LOCAL && LOCAL.set && LOCAL.set[cellKey(c.latitude, c.longitude)]);
+    var inSaved = LOCAL === null || (LOCAL && LOCAL.set && LOCAL.set[cellKey(c.latitude, c.longitude)]) || inVic(c.latitude, c.longitude);
     if (!inSaved && lastGpsAccuracy <= 45 && now - lastLook.t > 5000 && (moved > 35 || lastLook.lat == null || now - lastLook.t > 25000)) {
       lastLook = { t:now, lat:c.latitude, lon:c.longitude };
       lookup(c.latitude, c.longitude);
