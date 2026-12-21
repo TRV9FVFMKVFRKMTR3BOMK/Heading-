@@ -47,7 +47,7 @@ jobs:
         run: |
           osmium tags-filter australia.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
-          osmium tags-filter victoria.osm.pbf n/highway=traffic_signals -o signals.osm.pbf
+          osmium tags-filter victoria.osm.pbf n/highway=traffic_signals n/crossing=traffic_signals -o signals.osm.pbf
           osmium tags-filter australia.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 cams_all.osm.pbf -o cameras.osm.pbf
           osmium tags-filter australia.osm.pbf n/place=city,town,suburb,village,hamlet -o places_all.pbf
