@@ -24,17 +24,18 @@ jobs:
           sudo apt-get install -y osmium-tool
           pip install osmium
 
-      - name: Download Australia map data
+      - name: Download Victoria map data
         run: |
-          # Geofabrik sometimes refuses connections from GitHub. Try it, then a second source, and wait
-          # between rounds (up to about 35 minutes in total) instead of failing straight away.
-          URLS="https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia.osm.pbf"
+          # Victoria only (a few hundred MB, a few minutes). If that file can't be had, the whole of Australia
+          # is the backup; the steps below cut Victoria out of either. Geofabrik sometimes refuses GitHub,
+          # so it waits between rounds instead of failing straight away.
+          URLS="https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/src.osm.pbf"
           for round in 1 2 3 4 5 6 7; do
             for u in $URLS; do
               echo "Round $round: $u"
-              rm -f australia.osm.pbf
-              if curl -L --fail --connect-timeout 30 --retry 2 --retry-delay 10 --retry-all-errors -o australia.osm.pbf "$u"; then
-                if [ "$(stat -c%s australia.osm.pbf)" -gt 100000000 ]; then echo "Downloaded OK from $u"; ls -lh australia.osm.pbf; exit 0; fi
+              rm -f src.osm.pbf
+              if curl -L --fail --connect-timeout 30 --retry 2 --retry-delay 10 --retry-all-errors -o src.osm.pbf "$u"; then
+                if [ "$(stat -c%s src.osm.pbf)" -gt 30000000 ]; then echo "Downloaded OK from $u"; ls -lh src.osm.pbf; exit 0; fi
                 echo "File too small, ignoring"
               fi
             done
@@ -46,16 +47,16 @@ jobs:
 
       - name: Keep roads, cut out Victoria
         run: |
-          osmium tags-filter australia.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
+          osmium tags-filter src.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
           osmium tags-filter victoria.osm.pbf n/highway=traffic_signals n/crossing=traffic_signals -o signals.osm.pbf
-          osmium tags-filter australia.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
+          osmium tags-filter src.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 cams_all.osm.pbf -o cameras.osm.pbf
-          osmium tags-filter australia.osm.pbf n/place=city,town,suburb,village,hamlet -o places_all.pbf
+          osmium tags-filter src.osm.pbf n/place=city,town,suburb,village,hamlet -o places_all.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 places_all.pbf -o places.osm.pbf
-          osmium tags-filter australia.osm.pbf n/traffic_calming=bump,hump,table,cushion n/railway=level_crossing n/highway=stop,give_way -o bumps_all.pbf
+          osmium tags-filter src.osm.pbf n/traffic_calming=bump,hump,table,cushion n/railway=level_crossing n/highway=stop,give_way -o bumps_all.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 bumps_all.pbf -o bumps.osm.pbf
-          osmium tags-filter australia.osm.pbf nw/amenity=library,hospital,townhall,university,college,fire_station,fuel nw/tourism=attraction,museum,gallery,zoo,theme_park nw/shop=mall nw/leisure=stadium nw/railway=station -o lm_all.pbf
+          osmium tags-filter src.osm.pbf nw/amenity=library,hospital,townhall,university,college,fire_station,fuel nw/tourism=attraction,museum,gallery,zoo,theme_park nw/shop=mall nw/leisure=stadium nw/railway=station -o lm_all.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 lm_all.pbf -o landmarks.osm.pbf
           ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf
 
@@ -75,7 +76,11 @@ jobs:
         id: map
         continue-on-error: true   # if this fails, the road data still saves and last month's map stays
         run: |
-          osmium extract -b 144.3,-38.45,145.8,-37.25 australia.osm.pbf -o melb.osm.pbf
+          # Worked on in a scratch folder outside the repo: the map builder downloads about 1 GB of coastline and
+          # lake files into its own data/sources folder, which must never be saved with the road data.
+          mkdir -p /tmp/mapwork
+          osmium extract -b 144.3,-38.45,145.8,-37.25 src.osm.pbf -o /tmp/mapwork/melb.osm.pbf
+          cd /tmp/mapwork
           curl -L --fail --retry 3 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
           java -Xmx5g -jar planetiler.jar --download --force --osm-path=melb.osm.pbf \
             --bounds=144.40,-38.35,145.70,-37.35 --maxzoom=14 --output=melb.pmtiles
@@ -87,7 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view map-latest >/dev/null 2>&1 || gh release create map-latest --title "Melbourne map (latest)" --notes "Made by the monthly build and used by the site. Replaced each month."
-          gh release upload map-latest melb.pmtiles --clobber
+          gh release upload map-latest /tmp/mapwork/melb.pmtiles --clobber
 
       - name: Save data to the repo
         run: |
