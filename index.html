@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.05</title>
+<title>Heading · 1.06</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
@@ -45,6 +45,9 @@
     50% { box-shadow:0 0 0 8px rgba(255,38,64,.6), 0 0 22px 8px rgba(255,38,64,.95); background:#d62839; }
   }
   #camalert { animation:camflash .7s ease-in-out infinite; padding:8px 14px; }
+  /* 1.06: while a camera alert shows, the settings button and GPS dot fade out of its way */
+  #mapwrap #gear2, #mapwrap #arBtn, #mapwrap #gpsStatus { transition:opacity .25s; }
+  body.camon:not(.lefty) #mapwrap #gear2, body.camon:not(.lefty) #mapwrap #arBtn, body.camon #mapwrap #gpsStatus { opacity:0; pointer-events:none; }
   .cam.hot { animation:camhot .6s ease-in-out infinite; }
   #camalert b { display:block; font:800 16px "Helvetica Neue",Arial,sans-serif; }
   #camalert span { display:block; font:900 40px "Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
@@ -388,6 +391,11 @@
   #nextRoad.ped #nextRoadDistance { font-size:clamp(20px,5.6vw,28px); }
   #nextRoad.ped.pedat { background:#f0b429; color:#3a2800; border-color:#fff; }
   #nextRoad.ped.pedat #nextRoadDistance { font-size:15px; }
+  /* 1.06: traffic lights and roundabouts get their own symbol in the panel, like pedestrian lights */
+  #nextRoad.ctlL::before, #nextRoad.ctlR::before { content:''; flex:none; align-self:center; margin-right:10px; background:center/contain no-repeat; }
+  #nextRoad.ctlL::before { width:17px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40'%3E%3Crect x='1.5' y='1.5' width='17' height='37' rx='8.5' fill='%23111' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='10' cy='10' r='4.2' fill='%23ff3b30'/%3E%3Ccircle cx='10' cy='20' r='4.2' fill='%23ffc400'/%3E%3Ccircle cx='10' cy='30' r='4.2' fill='%2334c759'/%3E%3C/svg%3E"); }
+  #nextRoad.ctlR::before { width:34px; height:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18.5' fill='%231a5fb4' stroke='%23fff' stroke-width='2'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M12.5 14A9 9 0 0 1 25 11.2'/%3E%3Cpath d='M29 19.5A9 9 0 0 1 23.5 28.4'/%3E%3Cpath d='M15.6 28.2A9 9 0 0 1 11 18.5'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Cpath d='M23 7.2L29.5 12.4L22.3 14.8Z'/%3E%3Cpath d='M28 28.6L19.8 30.6L22.4 23.6Z'/%3E%3Cpath d='M7.8 22.6L9.6 14.4L14.6 19.8Z'/%3E%3C/g%3E%3C/svg%3E"); }
+  body.dash #nextRoad.ctlL::before, body.dash #nextRoad.ctlR::before { align-self:flex-start; }
 </style>
 </head>
 <body>
@@ -1339,9 +1347,34 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var placeList = [], shownSuburb = '';
   // ---- Landmark names: "Passing · Eltham Library" in the suburb label for a few seconds ----
   var landList = [], lmShown = '', lmUntil = 0;
+  // 1.06: the suburb label always shows the whole name: it shrinks the text first, then shortens
+  // North/South/East/West etc. ("Watsonia North" → "Watsonia N") rather than cutting it off with "…".
+  function shortPlace(t) {
+    return t.replace(/\bNorth\b/g, 'N').replace(/\bSouth\b/g, 'S').replace(/\bEast\b/g, 'E').replace(/\bWest\b/g, 'W')
+      .replace(/\bMount\b/g, 'Mt').replace(/\bSaint\b/g, 'St').replace(/\bUpper\b/g, 'Upr').replace(/\bLower\b/g, 'Lwr')
+      .replace(/\bPort\b/g, 'Pt').replace(/\bPoint\b/g, 'Pt').replace(/\bHeights\b/g, 'Hts').replace(/\bJunction\b/g, 'Jct')
+      .replace(/\b([NS]) ([EW])\b/g, '$1$2');
+  }
+  function setSuburb(t) {
+    var el = $('suburb');
+    el.textContent = t || ''; el.style.fontSize = ''; el.style.whiteSpace = ''; el.style.lineHeight = '';
+    if (!t || el.style.display === 'none') return;
+    var tries = [t], s = shortPlace(t), i, f;
+    if (s !== t) tries.push(s);
+    for (i = 0; i < tries.length; i++) {
+      el.textContent = tries[i];
+      for (f = 15; f >= 11; f--) { el.style.fontSize = f + 'px'; if (el.scrollWidth <= el.clientWidth + 1) return; }
+    }
+    // Still too long on one line (long landmark names): use two lines rather than cutting it off.
+    el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.1';
+    for (f = 14; f >= 10; f--) {
+      el.style.fontSize = f + 'px';
+      if (el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= f * 2.3 + 12) return;
+    }
+  }
   function showSuburbText() {
     var el = $('suburb');
-    el.textContent = shownSuburb; el.style.display = (S.suburb && shownSuburb) ? 'block' : 'none';
+    el.style.display = (S.suburb && shownSuburb) ? 'block' : 'none'; setSuburb(shownSuburb);
   }
   function landmarkCheck(lat, lon) {
     if (!S.landmarks || !landList.length) { if (lmShown) { lmShown = ''; showSuburbText(); } return; }
@@ -1354,7 +1387,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     if (best) {
       lmUntil = now + 8000;
-      if (lmShown !== best[2]) { lmShown = best[2]; var el = $('suburb'); el.textContent = 'Passing \u00b7 ' + best[2]; el.style.display = 'block'; }
+      if (lmShown !== best[2]) { lmShown = best[2]; $('suburb').style.display = 'block'; setSuburb('Passing \u00b7 ' + best[2]); }
     } else if (lmShown && now > lmUntil) { lmShown = ''; showSuburbText(); }
   }
   function updateSuburb(lat, lon) {
@@ -1366,7 +1399,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (best === shownSuburb) return;
     shownSuburb = best;
     if (lmShown) return;   // a landmark name is showing; the suburb comes back when it expires
-    var el = $('suburb'); el.textContent = best; el.style.display = best ? 'block' : 'none';
+    var el = $('suburb'); el.style.display = best ? 'block' : 'none'; setSuburb(best);
   }
   // ---- Tunnel / bridge name on the sign (saved data only) ----
   var structList = [], structNow = null, structMiss = 0;
@@ -1783,7 +1816,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function showControl(ctl, lat, lon, hd) {
     var at = ctl.d < 50, near = !at && ctl.d < 120, isR = ctl.c.k === 'R';
     var m = ctl.d >= 100 ? Math.round(ctl.d / 10) * 10 : Math.round(ctl.d / 5) * 5, panel = $('nextRoad');
-    panel.className = 'visible' + (at ? ' at' : near ? ' near' : '');
+    panel.className = 'visible ' + (isR ? 'ctlR' : 'ctlL') + (at ? ' at' : near ? ' near' : '');
     panel.style.display = 'flex';
     $('nextRoadLabel').textContent = isR ? 'NEXT ROUNDABOUT' : 'NEXT TRAFFIC LIGHTS';
     $('nextRoadName').textContent = ctl.name ? shortRoad(ctl.name) : 'Roundabout';
@@ -2008,10 +2041,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     var el = $('camalert');
     var gl = $('camGlow');
-    if (!best) { el.style.display = 'none'; setCamHot(''); gl.style.display = 'none'; return; }
+    if (!best) { el.style.display = 'none'; document.body.classList.remove('camon'); setCamHot(''); gl.style.display = 'none'; return; }
     if (S.glow && bestD < 300) { gl.style.display = 'block'; gl.classList.toggle('near', bestD < 150); } else gl.style.display = 'none';
     var dd = bestD >= 100 ? Math.round(bestD / 10) * 10 : Math.round(bestD / 5) * 5;
-    el.className = ''; el.style.display = 'block';
+    el.className = ''; el.style.display = 'block'; document.body.classList.add('camon');
     $('camtype').textContent = 'Traffic camera'; $('camdist').textContent = dd + ' m';
     var id = best.lat + ',' + best.lon;
     setCamHot(id);
@@ -3514,7 +3547,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (th != null && fix.acc <= 60) { if (!exShown) updateAhead(disp.lat, disp.lon, norm(th)); }
       else if (!exShown) clearAhead();
       }
-      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; $('camGlow').style.display = 'none'; setCamHot(''); }
+      if (th != null && fix.acc <= 60 && fix.v >= 2) camAhead(disp.lat, disp.lon, norm(th)); else { $('camalert').style.display = 'none'; document.body.classList.remove('camon'); $('camGlow').style.display = 'none'; setCamHot(''); }
     }
   }
   if (map && window.ResizeObserver) {
