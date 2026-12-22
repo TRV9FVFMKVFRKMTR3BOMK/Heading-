@@ -142,7 +142,7 @@ Western Ring Road | exit to Service Centre | on-ramp 40 m
 Goulburn Valley Freeway | exit to Murchison - Violet Town Road | on-ramp 40 m
 Princes Freeway | exit to High Street | NO RE-ENTRY
 Princes Freeway | exit to Central Avenue | on-ramp 80 m
-Princes Freeway | exit to Clyde Road | on-ramp 40 m
+Princes Freeway | exit to Clyde Road | on-ramp 90 m
 West Gate Freeway (Local) | exit to Millers Road | on-ramp 20 m
 Hume Freeway | exit to Melbourne Road | NO RE-ENTRY
 Hume Freeway | exit to Melrose Drive | NO RE-ENTRY
@@ -452,7 +452,7 @@ Monash Freeway | exit to Princes Highway | on-ramp 70 m
 Hume Freeway | exit to Lithgow Street | on-ramp 0 m
 Hume Freeway | exit to Watson Street | NO RE-ENTRY
 Western Freeway | exit to Ferris Road | on-ramp 100 m
-Princes Freeway | exit to Clyde Road | on-ramp 60 m
+Princes Freeway | exit to Clyde Road | on-ramp 120 m
 Goulburn Valley Freeway | exit to Grimwade Road | on-ramp 100 m
 Dandenong Bypass | exit to EastLink | leads to freeway
 EastLink | exit to Greens Road | on-ramp 20 m
