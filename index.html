@@ -9,8 +9,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.12</title>
+<title>Heading · 1.13</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
+<script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
   :root { --bg:#0d1b2e; --grad:linear-gradient(165deg,#16294a 0%,#0d1b2e 55%,#08111f 100%); --ink:#fff; --dim:#c3ccd5; --sign:#0a52a8; --signink:#fff; --edge:#fff; --pill:rgba(8,17,31,.82); --pillink:#fff; --frame:#333; --font:"Helvetica Neue",Arial,sans-serif; }
   * { box-sizing:border-box; margin:0; }
@@ -19,7 +20,10 @@
   html { background:var(--bg); }
   /* 1.12: iOS 26 makes an installed app one status bar too short (WebKit bug 301108), which left the empty strip at the
      bottom. A page at least as tall as the screen gets the whole screen. */
-  @media (display-mode: standalone) { html { min-height:min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+  /* 1.13, second attempt: the app is recognised by script (iOS doesn't always report display-mode), both html and body ask
+     for the full screen, and nothing is clipped while iOS decides. fitScreen backs out if the screen doesn't grow. */
+  html.app { height:100vh; min-height:min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); overflow:visible; overscroll-behavior:none; }
+  html.app body { height:100vh; overflow:visible; overscroll-behavior:none; }
   /* just clear of the home bar once the layout really does reach the bottom (set by fitScreen) */
   body.tall { padding-bottom:max(4px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }
   body { background:transparent; display:flex; flex-direction:column;
@@ -583,7 +587,8 @@
     <details class="sub"><summary>About</summary>
       <div class="card">
   <p style="font-size:12px;opacity:.6;margin:12px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
-  <p id="verLine" style="font-size:13px;opacity:.75;margin:10px 0 12px"></p>
+  <p id="verLine" style="font-size:13px;opacity:.75;margin:10px 0 4px"></p>
+  <p id="scrLine" style="font-size:12px;opacity:.55;margin:0 0 12px"></p>
       </div>
     </details>
   </details>
@@ -845,12 +850,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var PAL_DAY = { bg:'#ffffff', grass:'#dcedc8', park:'#cfe7b5', luse:'#fbf3c4', luse2:'#d9ecc4', retail:'#f6ead9', indus:'#ecebf2', water:'#a9d7f6',
     rail:'#1a1a1a', railDash:'#ffffff', cyc:'#d6303f', foot:'#b8962e',
     loc:'#b8962e', ter:'#8c8c8c', sec:'#f08a1c', pri:'#141414', mwF:'#2f9e4f', mwC:'#0d5a25',
-    hn:'#7a6a33', tMinor:'#1a1a1a', hMinor:'#ffffff', tMain:'#000000', hMain:'#ffffff', tFwy:'#0d5a25', tPlace:'#2b9de6', hPlace:'#ffffff', tPark:'#2f7a22', tRef:'#1a6fd1' };
+    hn:'#7a6a33', tMinor:'#1a1a1a', hMinor:'#ffffff', tMain:'#000000', hMain:'#ffffff', tFwy:'#0d5a25', tPlace:'#2b9de6', hPlace:'#ffffff', tPark:'#2f7a22', tRef:'#1a6fd1', wsec:'#cf2033', border:'#ffe83d', tWater:'#2b8fd8' };
   var PAL_NIGHT = { bg:'#0b1626', grass:'#10261f', park:'#0f2b22', luse:'#1c2336', luse2:'#10291f', retail:'#17243a', indus:'#1b1f33', water:'#0c3556',
     rail:'#9aa7bd', railDash:'#0b1626', cyc:'#e2606a', foot:'#8a7434',
     loc:'#8f7a3a', ter:'#7d8798', sec:'#d98426', pri:'#e6ebf2', mwF:'#2fbf5a', mwC:'#06361a',
-    hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff' };
+    hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff', wsec:'#d9505f', border:'#6d6420', tWater:'#7fb4ff' };
   // Melway-style short street types: Frank Street -> FRANK ST, Ridgeview Court -> RIDGEVIEW CT
+  var wideData = { type:'FeatureCollection', features:[] }, WIDE = 10.6;   // state view: used below this zoom
   var ownMain = false, ownNames = { type:'FeatureCollection', features:[] };   // side-street names from your saved road data
   var SHORT = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
     [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
@@ -915,6 +921,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       }), { pixelRatio:2 });
     };
     HL_IMAGES['ic-dot'] = function (gm, id) { gm.addImage(id, canvas(14, 14, function (x) { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 14, 14); x.fillStyle = '#111111'; x.fillRect(2, 2, 10, 10); }), { pixelRatio:2 }); };
+    HL_IMAGES['ic-town'] = HL_IMAGES['ic-town-n'] = function (gm, id) {   // small ring marking a town on the state view
+      var nt = id === 'ic-town-n';
+      gm.addImage(id, canvas(20, 20, function (x) { x.beginPath(); x.arc(10, 10, 6.5, 0, 7); x.fillStyle = nt ? '#0b1626' : '#ffffff'; x.fill(); x.lineWidth = 3; x.strokeStyle = nt ? '#e6ebf2' : '#141414'; x.stroke(); }), { pixelRatio:2 });
+    };
     HL_IMAGES['ow'] = HL_IMAGES['ow-w'] = function (gm, id) {   // ow-w: white, for roads drawn in black
       gm.addImage(id, canvas(36, 18, function (x) {
         x.strokeStyle = x.fillStyle = id === 'ow-w' ? '#ffffff' : '#3d3a30'; x.lineWidth = 3; x.lineCap = 'round';
@@ -949,21 +959,35 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       .catch(function (e) { ofmTpl = null; throw e; });
     return ofmTpl;
   }
+  // 1.13: the area melb.pmtiles covers (--bounds in build-roads-v2.yml). A zoomed-out tile reaches well past Melbourne, and
+  // the file's version of it is blank outside this box, which left white holes in the wide map. Such tiles come from
+  // OpenFreeMap, with the file's partial one only as a last resort when there's no signal.
+  var MELB = { w:144.40, s:-38.35, e:145.70, n:-37.35 };
+  function melbCover(z, x, y) {   // 2 = tile fully inside, 1 = partly, 0 = outside
+    var n = Math.pow(2, z), la = function (j) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * j / n))) * 180 / Math.PI; };
+    var w = x / n * 360 - 180, e = (x + 1) / n * 360 - 180, t = la(y), b = la(y + 1);
+    if (w >= MELB.w && e <= MELB.e && b >= MELB.s && t <= MELB.n) return 2;
+    return e < MELB.w || w > MELB.e || t < MELB.s || b > MELB.n ? 0 : 1;
+  }
   function hdTile(z, x, y, fresh) {   // fresh: skip the kept copy (used by Save/Refresh offline map)
-    var bad = false, key = 'https://heading.local/t/' + z + '/' + x + '/' + y + '.pbf';
+    var cov = melbCover(z, x, y), at = z + '/' + x + '/' + y + '.pbf', bad = false, partial = false, key = 'https://heading.local/' + (cov === 1 ? 't2/' : 't/') + at;
     return (window.caches ? caches.open(MAPCACHE) : Promise.resolve(null)).then(function (c) {
       return (c && !fresh ? c.match(key) : Promise.resolve(null)).then(function (hit) {   // kept tiles show at once, without waiting for the map file
         return hit || pmReady.then(function () { return null; });
       }).then(function (hit) {
         if (hit) return hit.arrayBuffer();
-        var own = PM ? PM.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }).catch(function () { return null; }) : Promise.resolve(null);
-        return own.then(function (d) {
-          if (d) return d;
+        function mine() { return PM && cov ? PM.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }).catch(function () { return null; }) : Promise.resolve(null); }
+        function open() {
           return ofmTemplate().then(function (t) { return fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)); })
             .then(function (r) { if (!r.ok) bad = true; return r.ok ? r.arrayBuffer() : null; }).catch(function () { bad = true; return null; });
-        }).then(function (d) {
-          if (fresh && bad && !PM) throw new Error('tile');   // saving for offline: count it as failed, don't pretend it was saved
-          if (d && d.byteLength && c) c.put(key, new Response(d.slice(0))).catch(function () {});
+        }
+        return (cov === 1 ? open().then(function (d) {
+          if (d) return d;
+          partial = true;
+          return mine().then(function (o) { return o || (c ? c.match('https://heading.local/t/' + at).then(function (h) { return h ? h.arrayBuffer() : null; }) : null); });
+        }) : mine().then(function (d) { return d || open(); })).then(function (d) {
+          if (fresh && bad && (cov === 1 || !PM)) throw new Error('tile');   // saving for offline: count it as failed, don't pretend it was saved
+          if (d && d.byteLength && c && !partial) c.put(key, new Response(d.slice(0))).catch(function () {});
           return d || new ArrayBuffer(0);
         });
       });
@@ -1002,6 +1026,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       out.push({ id:id, type:'line', source:sid, 'source-layer':'transportation', filter:cls(list), layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':color, 'line-width':W(w[0], w[1], w[2]) } });
       return out;
     };
+    function townLayer(id, from, name, kind, sort) {   // Melway state map: a ring, then the name in black beside it; cities in capitals
+      return Object.assign({ id:id, type:'symbol', maxzoom:WIDE,
+        layout:{ 'symbol-sort-key':sort, 'icon-image':night ? 'ic-town-n' : 'ic-town', 'icon-size':['match', kind, 0, 1.05, 1, 0.85, 0.65], 'icon-padding':1,
+          'text-field':['case', ['==', kind, 0], ['upcase', name], name], 'text-font':['case', ['<=', kind, 1], ['literal', [bold]], ['literal', ['Noto Sans Regular']]],
+          'text-size':['interpolate', ['linear'], ['zoom'], 6, ['match', kind, 0, 12.5 * k, 1, 10.5 * k, 9.5 * k], WIDE, ['match', kind, 0, 18 * k, 1, 14 * k, 11.5 * k]],
+          'text-variable-anchor':['left', 'right', 'top', 'bottom', 'top-left', 'bottom-left'], 'text-radial-offset':0.55, 'text-justify':'auto', 'text-max-width':9, 'text-padding':1 },
+        paint:{ 'text-color':P.tMain, 'text-halo-color':P.hMain, 'text-halo-width':1.4 } }, from);
+    }
     var layers = [
       { id:'bg', type:'background', paint:{ 'background-color':P.bg } },
       { id:'grass', type:'fill', source:sid, 'source-layer':'landcover', filter:cls(['grass', 'wood', 'forest']), paint:{ 'fill-color':P.grass } },
@@ -1011,6 +1043,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       { id:'luse', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['school', 'university', 'college', 'hospital', 'kindergarten']), paint:{ 'fill-color':P.luse } },
       { id:'luse2', type:'fill', source:sid, 'source-layer':'landuse', filter:cls(['cemetery', 'pitch', 'playground', 'stadium', 'track']), paint:{ 'fill-color':P.luse2 } },
       { id:'water', type:'fill', source:sid, 'source-layer':'water', paint:{ 'fill-color':P.water } },
+      { id:'border', type:'line', source:sid, 'source-layer':'boundary', maxzoom:WIDE, filter:['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], layout:{ 'line-join':'round' }, paint:{ 'line-color':P.border, 'line-width':['interpolate', ['linear'], ['zoom'], 6, 3, WIDE, 7] } },
       { id:'waterway', type:'line', source:sid, 'source-layer':'waterway', paint:{ 'line-color':P.water, 'line-width':W(1, 3, 6) } },
       { id:'cyc', type:'line', source:sid, 'source-layer':'transportation', minzoom:13.5, filter:['all', cls(['path']), ['==', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.cyc, 'line-width':W(0.8, 1.6, 2.4), 'line-dasharray':[3, 2] } },
       { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14.5, filter:['all', cls(['path', 'track']), ['!=', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.foot, 'line-width':1, 'line-dasharray':[2, 2] } }
@@ -1018,7 +1051,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     // Melway draws streets as single solid lines: gold local streets, grey collectors, orange and black main roads.
     layers = layers.concat(road('minor', ['minor', 'service'], P.loc, [1, 3.3, 6.5], null));
     layers = layers.concat(road('tert', ['tertiary'], P.ter, [1.3, 4, 8], null));
-    layers = layers.concat(road('sec', ['secondary'], P.sec, [1.2, 3.8, 8.5], null));
+    layers = layers.concat(road('sec', ['secondary'], ['step', ['zoom'], P.wsec, WIDE, P.sec], [1.2, 3.8, 8.5], null));
     layers = layers.concat(road('pri', ['primary', 'trunk'], P.pri, [1.7, 4.8, 11], null));
     layers.push(
       { id:'tram', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['transit']), paint:{ 'line-color':P.rail, 'line-width':1, 'line-dasharray':[3, 2] } },
@@ -1026,6 +1059,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.railDash, 'line-width':W(0.7, 1.2, 1.8), 'line-dasharray':[3, 3] } }
     );
     layers = layers.concat(road('mway', ['motorway'], P.mwF, [2.6, 7, 15], P.mwC, [1.4, 1.8, 2.4]));
+    // ---- State view (1.13): like the Melway state map. Every main road in Victoria from your own data: green freeways,
+    // black highways, red main roads, thin gold minor ones, under black town names. No route shields.
+    var Z = function (a, b) { return ['interpolate', ['linear'], ['zoom'], 6, a, WIDE, b]; };
+    var wide = function (id, list, color, a, b, min) { return { id:id, type:'line', source:'hd-wide', minzoom:min || 0, maxzoom:WIDE, filter:['in', ['get', 'c'], ['literal', list]], layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':color, 'line-width':Z(a, b) } }; };
+    layers.push(wide('w-tert', [4], P.loc, 0.5, 1.2, 7.6), wide('w-sec', [0], P.wsec, 0.9, 1.9), wide('w-pri', [1, 2], P.pri, 1.5, 2.7), wide('w-mway-c', [3], P.mwC, 3.4, 5.6), wide('w-mway', [3], P.mwF, 2.1, 3.8));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
       { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:12, filter:nameFilter(true),
@@ -1064,19 +1102,32 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':['match', ['get', 'class'], ['primary', 'trunk'], night ? 'ow' : 'ow-w', night ? 'ow-w' : 'ow'], 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
         paint:{ 'icon-opacity':['match', ['get', 'class'], ['primary', 'trunk'], 0.95, night ? 0.55 : 0.8] } },
       // Main-road names from your own road data where there is some (they know which side of a divided road is clear)
-      { id:'rname-own', type:'symbol', source:'hd-names', minzoom:12, filter:['has', 'm'],
+      { id:'rname-own', type:'symbol', source:'hd-names', minzoom:WIDE, filter:['has', 'm'],
         layout:{ 'symbol-placement':'line', 'symbol-sort-key':['get', 'p'], 'text-offset':BESIDE.own, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
         paint:{ 'text-color':['match', ['get', 'c'], 3, P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
-      { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:12, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
+      { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:WIDE, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'visibility':ownMain ? 'none' : 'visible', 'symbol-placement':'line', 'text-offset':BESIDE.main, 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':30 },
         paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
-      { id:'place', type:'symbol', source:sid, 'source-layer':'place', filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
+      { id:'place', type:'symbol', source:sid, 'source-layer':'place', minzoom:WIDE, filter:cls(['suburb', 'town', 'village', 'neighbourhood', 'city']),
         layout:{ 'text-field':['get', 'name'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 11, 13 * k, 16, 24 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-width':8 },
-        paint:{ 'text-color':P.tPlace, 'text-opacity':0.95, 'text-halo-color':P.hPlace, 'text-halo-width':1.5 } }
+        paint:{ 'text-color':P.tPlace, 'text-opacity':0.95, 'text-halo-color':P.hPlace, 'text-halo-width':1.5 } },
+      // ---- State view names. Later layers win the space, so: parks and water, highway names, interstate towns, your towns.
+      { id:'w-park', type:'symbol', source:sid, 'source-layer':'park', minzoom:8, maxzoom:WIDE, filter:['all', ['has', 'name'], ['<=', ['coalesce', ['get', 'rank'], 9], 4]],
+        layout:{ 'text-field':melwayName([[' National Park', ' Nat. Pk'], [' State Park', ' State Pk']]), 'text-font':[ital], 'text-size':9.5 * k, 'text-max-width':6, 'text-transform':'uppercase', 'text-padding':8 },
+        paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
+      { id:'w-water', type:'symbol', source:sid, 'source-layer':'water_name', maxzoom:WIDE, filter:['==', ['geometry-type'], 'Point'],
+        layout:{ 'text-field':['get', 'name'], 'text-font':[ital], 'text-size':['match', fc('class'), ['ocean', 'sea', 'bay', 'strait'], 14 * k, 10 * k], 'text-max-width':6, 'text-letter-spacing':0.05 },
+        paint:{ 'text-color':P.tWater, 'text-halo-color':P.water, 'text-halo-width':0.8 } },
+      { id:'w-name', type:'symbol', source:'hd-wide', minzoom:7.4, maxzoom:WIDE, filter:['all', ['has', 'w'], ['>=', ['get', 'w'], ['step', ['zoom'], 70, 8.3, 30, 9.2, 12]]],
+        layout:{ 'symbol-placement':'line', 'symbol-spacing':320, 'symbol-sort-key':['-', 0, ['get', 'w']], 'text-offset':[0, -0.78], 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':Z(8.5 * k, 10.5 * k), 'text-transform':'uppercase', 'text-letter-spacing':0.05, 'text-max-angle':30 },
+        paint:{ 'text-color':P.tMain, 'text-halo-color':P.hMain, 'text-halo-width':1.2 } },
+      townLayer('w-place', { source:sid, 'source-layer':'place', filter:['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]] }, ['get', 'name'], ['match', ['get', 'class'], 'city', 0, 'town', 1, 2], ['coalesce', ['get', 'rank'], 20]),
+      townLayer('w-town', { source:'hd-wide', filter:['all', ['has', 'k'], ['<=', ['get', 'k'], ['step', ['zoom'], 1, 7.6, 2, 9, 3]]] }, ['get', 'n'], ['get', 'k'], ['get', 'p'])
     );
     if (part === 'labels') layers = layers.filter(function (l) { return l.type === 'symbol'; });          // street names only, drawn above your icons
     else if (part === 'base') layers = layers.filter(function (l) { return l.type !== 'symbol'; });
     src['hd-names'] = { type:'geojson', data:ownNames };
+    src['hd-wide'] = { type:'geojson', data:wideData, maxzoom:10, tolerance:0.3 };
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
   }
   function startDirectory() {
@@ -1856,14 +1907,29 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   try { new MutationObserver(fitSign).observe($('sign'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
   window.addEventListener('resize', function () { fitNextName(); fitSign(); });
   function applySlot() { document.body.classList.toggle('nonext', !S.nextRoad); }
-  // Does the page reach the bottom of the screen? (installed app, upright)
+  // Does the page reach the bottom of the screen? (installed app, upright). iOS grows the page shortly after opening; if it
+  // hasn't by then, the layout goes back to the part of the screen iOS does draw, so nothing is ever cut off.
+  var openedAt = Date.now();
+  function vhNow() { var p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;width:0;height:100vh'; document.body.appendChild(p); var h = p.offsetHeight; document.body.removeChild(p); return h; }
   function fitScreen() {
-    var alone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    var up = window.innerHeight > window.innerWidth, full = Math.max(screen.width, screen.height);
-    document.body.classList.toggle('tall', !!(alone && up && document.documentElement.clientHeight > full - 8));
+    var el = document.documentElement, app = /(^| )app/.test(el.className), up = window.innerHeight > window.innerWidth, age = Date.now() - openedAt;
+    var full = app ? vhNow() : 0, short = app && full - window.innerHeight > 8;
+    if (short && age > 2800 && el.classList.contains('app')) { el.classList.remove('app'); el.classList.add('app-short'); }   // iOS won't: back to the old layout
+    document.body.style.height = short && age > 1400 && el.classList.contains('app') ? window.innerHeight + 'px' : '';
+    document.body.classList.toggle('tall', !!(app && up && !short));
   }
+  function screenInfo() {   // shown under Settings, Help, About: one screenshot tells me what the phone is doing
+    var v = (navigator.userAgent.match(/OS (\d+[_.]\d+)/) || [0, '?'])[1].replace('_', '.');
+    var p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)'; document.body.appendChild(p);
+    var c = getComputedStyle(p), t = parseInt(c.paddingTop, 10), b = parseInt(c.paddingBottom, 10); document.body.removeChild(p);
+    return 'Screen ' + Math.max(screen.width, screen.height) + ' \u00b7 page ' + window.innerHeight + ' \u00b7 full ' + vhNow() + ' \u00b7 edges ' + t + '/' + b + ' \u00b7 app ' + (/(^| )app/.test(document.documentElement.className) ? 'yes' : 'no') + ' \u00b7 iOS ' + v;
+  }
+  // With nothing clipped, stop the page itself from rubber-banding (lists and the map still scroll as usual)
+  document.addEventListener('touchmove', function (e) {
+    if (document.documentElement.classList.contains('app') && !(e.target.closest && e.target.closest('#settings, #srch, #mapwrap, input'))) e.preventDefault();
+  }, { passive:false });
   fitScreen(); applySlot(); fitSign();
-  window.addEventListener('resize', fitScreen); setTimeout(fitScreen, 400); setTimeout(fitScreen, 1500);
+  window.addEventListener('resize', fitScreen); [400, 900, 1500, 3000].forEach(function (t) { setTimeout(fitScreen, t); });
   function clearAhead() {
     $('ahead').style.display = 'none';
     $('nextRoad').className = '';
@@ -2269,7 +2335,22 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       html:'<div class="cam" style="width:24px;height:24px;border-width:2px"><svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M4 7h3l1.5-2h7L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="12" cy="13" r="4.2" fill="#d62839"/></svg></div>' });
     Object.keys(grid).forEach(function (k) { L.marker([grid[k].la, grid[k].lo], { icon:ic, interactive:false, keyboard:false }).addTo(farLayer); });
   }
-  if (map) map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); });
+  // ---- State view: main roads and towns for all of Victoria, one small file, fetched the first time you zoom right out ----
+  var wideState = 0;
+  function loadWide() {
+    if (wideState || !map || !LOCAL || zoomView > WIDE + 1.6) return;
+    wideState = 1;
+    fetch('data/wide.json?v=' + LOCAL.version).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      var fs = [];
+      function line(a) { var la = a[0], lo = a[1], out = [[lo / 1e4, la / 1e4]]; for (var i = 2; i < a.length; i += 2) { la += a[i]; lo += a[i + 1]; out.push([lo / 1e4, la / 1e4]); } return { type:'LineString', coordinates:out }; }
+      d.r.forEach(function (q) { fs.push({ type:'Feature', properties:{ c:q[0] }, geometry:line(q[1]) }); });
+      d.n.forEach(function (q) { if (!isRouteCode(q[0]) && !hidden(q[0])) fs.push({ type:'Feature', properties:{ n:melShort(shortRoad(q[0])), w:q[1] }, geometry:line(q[2]) }); });
+      d.t.forEach(function (q) { fs.push({ type:'Feature', properties:{ n:q[2], k:q[3], p:q[3] * 1e7 - (q[4] || 0) }, geometry:{ type:'Point', coordinates:[q[1], q[0]] } }); });
+      wideData = { type:'FeatureCollection', features:fs }; wideState = 2;
+      var s = map.gl.getSource('hd-wide'); if (s) s.setData(wideData);
+    }).catch(function () { wideState = 3; setTimeout(function () { if (wideState === 3) wideState = 0; }, 60000); });   // not built yet, or no signal: the map's own roads show instead
+  }
+  if (map) { map.on('moveend zoomend', function () { clearTimeout(farTm); farTm = setTimeout(drawFarCams, 350); }); map.on('move', loadWide); }
   // ---- Pan the map by dragging; it glides back to you 4 seconds after you let go ----
   var pinchDirty = false, panPrevZoom = null, pinchOn = false, meMarker = null, lookS = 0, following = true, returning = false, panTimer = null, resumeTok = 0, off = { la:0, lo:0 };
   function startPanTimer() { clearTimeout(panTimer); if (searchHold) return; panTimer = setTimeout(resumeFollow, 4000); }
@@ -2866,6 +2947,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         // 1.10: the road data too (road names, lights, cameras), so the signs and alerts work offline, not just the picture
         if (LOCAL && LOCAL.set) for (x = Math.floor((BOX.w + 180) * 10); x <= Math.floor((BOX.e + 180) * 10); x++) for (y = Math.floor((BOX.s + 90) * 10); y <= Math.floor((BOX.n + 90) * 10); y++)
           if (LOCAL.set[x + '_' + y]) jobs.unshift('data/c/' + x + '_' + y + '.json?v=' + LOCAL.version);
+        if (LOCAL && LOCAL.set) jobs.unshift('data/wide.json?v=' + LOCAL.version, 'data/cams.json?v=' + LOCAL.version);   // state view and grouped cameras
         var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0;
         return new Promise(function (ok) {
           function next() {
@@ -2997,7 +3079,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }).then(done, done);
   }
   function checkVer() {
-    var el = $('verLine'); el.textContent = 'Version ' + VER;
+    var el = $('verLine'); el.textContent = 'Version ' + VER; try { $('scrLine').textContent = screenInfo(); } catch (e) {}
     fetch('index.html?cb=' + Date.now(), { cache:'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
       var m = t.match(/<title>Heading · (v\d+|\d+\.\d+)/);
       if (m && verNum(m[1]) > verNum(VER) && /<\/html>\s*$/.test(t)) {

@@ -131,7 +131,7 @@ self.addEventListener('fetch', e => {
   } else if (url.origin === self.location.origin) {
     if (url.searchParams.has('cb')) return;   // the update check: always live, never stored
     if (req.mode === 'navigate' && (PAGE === url.origin + url.pathname || self.registration.scope === url.origin + url.pathname)) e.respondWith(openPage(e));
-    else if (url.pathname.indexOf('/data/c/') >= 0 || url.pathname.endsWith('/data/cams.json')) e.respondWith(roadCell(e));
+    else if (url.pathname.indexOf('/data/c/') >= 0 || /\/data\/(cams|wide)\.json$/.test(url.pathname)) e.respondWith(roadCell(e));
     else e.respondWith(savedFirst(e));
   }
 });

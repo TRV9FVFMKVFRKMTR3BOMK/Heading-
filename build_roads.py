@@ -237,6 +237,7 @@ for flat in B.ramps:   # ramps and slip lanes: 'z' lists only exist in squares t
 print('ramps', len(B.ramps), flush=True)
 
 # ---- Suburb / town names (nearest centre is shown in the app; no internet needed) ----
+TOWNS = []   # for the state view: [lat, lon, name, 0 city / 1 town / 2 village / 3 hamlet, population]
 class Places(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
@@ -246,6 +247,9 @@ class Places(osmium.SimpleHandler):
         nm = n.tags.get('name')
         if pl in ('city', 'town', 'suburb', 'village', 'hamlet') and nm and n.location.valid():
             self.pts.append((n.location.lat, n.location.lon, nm))
+            if pl != 'suburb':
+                pop = re.sub(r'[^0-9]', '', (n.tags.get('population') or '').split('.')[0])
+                TOWNS.append([round(n.location.lat, 4), round(n.location.lon, 4), nm, {'city': 0, 'town': 1, 'village': 2, 'hamlet': 3}[pl], int(pop) if pop else 0])
 nplace = 0
 if PLACES and os.path.exists(PLACES):
     PL = Places(); PL.apply_file(PLACES)
@@ -666,6 +670,105 @@ if SIGNALS:
             nped += 1
 print('intersection lights', nsig, 'pedestrian lights', nped, flush=True)
 
+# ---------------- State view (data/wide.json): every main road and town in Victoria, simplified for the zoomed-out map ----------------
+# r: [class, [lat, lon, steps...]] in 1/10000 degree; class 3 freeway, 2 and 1 highways, 0 other main roads, 4 minor through roads
+# n: [name, length in km, line] for names along highways;  t: towns
+def join_lines(pieces):
+    """Joins pieces that meet end to end, carrying straight on where there's a choice."""
+    ends, used, out = {}, [False] * len(pieces), []
+    for i, p in enumerate(pieces):
+        ends.setdefault(p[0], []).append(i)
+        ends.setdefault(p[-1], []).append(i)
+    def grow(line):
+        while True:
+            e, a = line[-1], brg(line[-2][0], line[-2][1], line[-1][0], line[-1][1])
+            best = None
+            for i in ends.get(e, ()):
+                if used[i]:
+                    continue
+                p = pieces[i]
+                rev = p[0] != e
+                q = p[-2] if rev else p[1]
+                d = abs(diff(brg(e[0], e[1], q[0], q[1]), a))
+                if d < 60 and (best is None or d < best[0]):
+                    best = (d, i, rev)
+            if best is None:
+                return
+            used[best[1]] = True
+            p = pieces[best[1]]
+            line.extend(p[::-1][1:] if best[2] else p[1:])
+    for i, p in enumerate(pieces):
+        if used[i]:
+            continue
+        used[i] = True
+        line = list(p)
+        grow(line)
+        line.reverse()
+        grow(line)
+        out.append(line)
+    return out
+
+def simplify(line, tol):
+    """Drops points that sit within tol metres of a straight line between the ones kept."""
+    ky = 111320.0
+    kx = ky * math.cos(math.radians(line[0][0]))
+    keep, stack = {0, len(line) - 1}, [(0, len(line) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j - i < 2:
+            continue
+        ax, ay = line[i][1] * kx, line[i][0] * ky
+        dx, dy = line[j][1] * kx - ax, line[j][0] * ky - ay
+        l2, far, at = dx * dx + dy * dy, tol, -1
+        for k in range(i + 1, j):
+            px, py = line[k][1] * kx - ax, line[k][0] * ky - ay
+            t = max(0.0, min(1.0, (px * dx + py * dy) / l2)) if l2 else 0.0
+            d = math.hypot(px - t * dx, py - t * dy)
+            if d > far:
+                far, at = d, k
+        if at >= 0:
+            keep.add(at)
+            stack += [(i, at), (at, j)]
+    return [line[k] for k in sorted(keep)]
+
+def pack(line):
+    q = [(int(round(a * 1e4)), int(round(o * 1e4))) for a, o in line]
+    out = [q[0][0], q[0][1]]
+    for i in range(1, len(q)):
+        if q[i] != q[i - 1]:
+            out += [q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]]
+    return out
+
+wide = {'r': [], 'n': [], 't': TOWNS}
+try:
+    by_class, by_name = {}, {}
+    for cls, name, flat, sp in B.lines:
+        pts = [(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)]
+        by_class.setdefault(cls, []).append(pts)
+        if name and cls >= 1:
+            by_name.setdefault(name, []).append(pts)
+    for name, flat, tert, sp in B.minor:
+        if tert:
+            by_class.setdefault(4, []).append([(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)])
+    def km(line):
+        return sum(hav(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]) for i in range(1, len(line))) / 1000.0
+    for cls, pieces in by_class.items():
+        for line in join_lines(pieces):
+            if km(line) < (0.4 if cls == 4 else 0.12):
+                continue
+            q = pack(simplify(line, 45))
+            if len(q) >= 4:
+                wide['r'].append([cls, q])
+    for name, pieces in by_name.items():
+        for line in join_lines(pieces):
+            n = km(line)
+            if n >= 12:
+                q = pack(simplify(line, 160))
+                if len(q) >= 4:
+                    wide['n'].append([name, int(round(n)), q])
+except Exception as e:
+    print('State view step failed (road data is unaffected):', e, flush=True)
+
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(os.path.join(OUT, 'c'))
 keys = []
@@ -684,6 +787,10 @@ with open(os.path.join(OUT, 'exits_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(exit_report))
 with open(os.path.join(OUT, 'cams.json'), 'w') as f:
     json.dump(ALLCAMS, f, separators=(',', ':'))
+ws = json.dumps(wide, separators=(',', ':'), ensure_ascii=False)
+with open(os.path.join(OUT, 'wide.json'), 'w', encoding='utf-8') as f:
+    f.write(ws)
+print('state view: roads', len(wide['r']), 'road names', len(wide['n']), 'towns', len(wide['t']), 'MB %.2f' % (len(ws.encode('utf-8')) / 1e6), flush=True)
 meta = {'version': int(time.time()), 'cells': sorted(keys)}
 with open(os.path.join(OUT, 'meta.json'), 'w') as f:
     json.dump(meta, f, separators=(',', ':'))
