@@ -58,11 +58,17 @@ jobs:
           osmium extract -b 140.9,-39.3,150.1,-33.9 bumps_all.pbf -o bumps.osm.pbf
           osmium tags-filter src.osm.pbf nw/amenity=library,hospital,townhall,university,college,fire_station,fuel nw/tourism=attraction,museum,gallery,zoo,theme_park nw/shop=mall nw/leisure=stadium nw/railway=station -o lm_all.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 lm_all.pbf -o landmarks.osm.pbf
+          # Footpaths and driveways, to tell pedestrian lights from intersections (just the lines, not the points)
+          osmium tags-filter -R src.osm.pbf w/highway=footway,cycleway,path,pedestrian,service,track -o paths.osm.pbf || rm -f paths.osm.pbf
+          # Shops, food, parks, schools and so on, for the place search
+          osmium tags-filter src.osm.pbf nwr/amenity nwr/shop nwr/leisure nwr/tourism nwr/healthcare nwr/craft=winery,brewery nwr/railway=station nwr/natural=beach,peak,cave_entrance nwr/waterway=waterfall nwr/boundary=national_park nwr/landuse=recreation_ground,cemetery,winter_sports nwr/aeroway=aerodrome nwr/office=government -o poi_all.pbf || true
+          osmium extract -b 140.9,-39.3,150.1,-33.9 poi_all.pbf -o pois.osm.pbf || rm -f pois.osm.pbf
+          ls -lh paths.osm.pbf pois.osm.pbf || true
           ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf
 
       - name: Build road data
         run: |
-          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf
+          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf paths.osm.pbf pois.osm.pbf
           cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
           du -sh data
 
