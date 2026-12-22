@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.16</title>
+<title>Heading · 1.17</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -101,7 +101,7 @@
   #radar { position:absolute; left:8px; top:150px; width:112px; height:112px; z-index:4; border-radius:50%; pointer-events:none; display:none; }
   #spider { position:absolute; right:8px; top:64px; width:270px; height:156px; z-index:4; background:none; color:#fff; display:none; pointer-events:none; transform:scale(.82); transform-origin:top right; }
   #spider svg { overflow:visible; filter:drop-shadow(0 1px 2px rgba(0,0,0,.55)); position:absolute; left:0; top:0; width:270px; height:156px; }
-  #spider .lb { position:absolute; font-size:12px; font-weight:800; text-shadow:0 0 3px #0b1626,0 0 3px #0b1626,0 1px 2px #0b1626,0 -1px 2px #0b1626,1px 0 2px #0b1626,-1px 0 2px #0b1626; white-space:nowrap; max-width:116px; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+  #spider .lb { position:absolute; font-size:12px; font-weight:800; text-shadow:0 0 3px #0b1626,0 0 3px #0b1626,0 1px 2px #0b1626,0 -1px 2px #0b1626,1px 0 2px #0b1626,-1px 0 2px #0b1626; width:max-content; max-width:116px; line-height:1.15; }
   #spider .lb i { text-shadow:none; font-weight:900; font-size:11px; line-height:15px; box-shadow:0 0 0 1.5px #0b1626; font-style:normal; display:inline-block; min-width:15px; text-align:center; background:#fff; color:#0d1b2e; border-radius:8px; margin-right:4px; padding:0 3px; }
   #spider .lb.you { color:#ffd23f; } #spider .lb.you i { background:#ffd23f; }
   #spider .lb.fwd { color:#7be0ff; } #spider .lb.fwd i { background:#7be0ff; }
@@ -120,8 +120,9 @@
   #demoBar span { flex:1; }
   #demoBar button { font:inherit; font-size:14px; font-weight:800; padding:7px 11px; border-radius:9px; border:0; background:rgba(255,255,255,.25); color:#fff; }
   #demoBar button.x { background:#e63946; }
-  #structTag { display:none; position:absolute; right:12px; top:8px; max-width:62%; font-size:14px; font-weight:800; color:#ffd23f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.02em; }
+  #structTag { display:none; font-size:13px; line-height:1.15; font-weight:800; color:#ffd23f; white-space:nowrap; letter-spacing:.02em; }
   #sign.struct #structTag { display:block; }
+  #sign.struct #currentLabel { display:none; }
   #sign { cursor:pointer; }
   #whereSheet { position:fixed; inset:0; z-index:2200; background:rgba(0,0,0,.55); display:flex; align-items:flex-end; justify-content:center; padding:0 14px calc(env(safe-area-inset-bottom,0px) + 18px); }
   #whereSheet[hidden] { display:none; }
@@ -141,7 +142,7 @@
   #nextRoadName { font-size:clamp(21px,6vw,31px); line-height:1.12; font-weight:900; overflow-wrap:anywhere; }
   #nextRoadState { font-size:12px; font-weight:700; opacity:.78; margin-top:2px; }
   #nextRoadDistance { flex:none; text-align:right; font-size:clamp(25px,7vw,36px); line-height:1; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  #nextRoad.at #nextRoadDistance { font-size:16px; white-space:normal; max-width:112px; }
+  #nextRoad.at #nextRoadDistance { font-size:14px; line-height:1.1; white-space:normal; max-width:116px; }
   #credit { display:none; position:absolute; left:8px; right:8px; top:34px; font-size:14px; background:rgba(8,17,31,.92);
     color:#fff; padding:8px 11px; z-index:6; border-radius:10px; }
   #credit.show { display:block; }
@@ -171,7 +172,7 @@
   #mapwrap #gpsStatus { min-width:0; gap:5px; background:var(--pill); border-radius:10px; padding:5px 9px; font-size:12px; }
   /* GPS status: just a small dot in the map's top-left corner */
   #mapwrap #meta { grid-template-columns:auto 1fr auto; column-gap:8px; }
-  #suburb { display:none; justify-self:center; min-width:0; max-width:100%; font-size:15px; font-weight:800; color:#fff; background:var(--pill); padding:5px 10px; border-radius:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  #suburb { display:none; justify-self:center; min-width:0; max-width:100%; font-size:15px; font-weight:800; color:#fff; background:var(--pill); padding:5px 10px; border-radius:10px; white-space:nowrap; overflow:hidden; text-overflow:clip; pointer-events:none; }
   #mapwrap #voice { justify-self:end; }
   #mapwrap #gpsStatus { position:absolute; left:10px; top:10px; z-index:6; min-width:0; gap:0; background:none; padding:0; pointer-events:none; }
   #mapwrap #gpsStatus > span:first-child { display:none; }
@@ -289,7 +290,6 @@
   body.lefty #mapbtns { right:auto; left:8px; align-items:flex-start; }
   body.lefty #mapwrap #arBtn, body.lefty #mapwrap #gear2, body.lefty #radar, body.lefty #limit { left:auto; right:8px; }
   body.lefty #spider { right:auto; left:8px; transform-origin:top left; }
-  body.lefty #structTag { right:auto; left:12px; }
   body.lefty #mapwrap #gpsStatus { left:auto; right:0; }
   body.lefty #mapwrap #meta { direction:rtl; }
   body.lefty #mapwrap #meta > * { direction:ltr; }
@@ -299,7 +299,7 @@
   #xhair::before { left:14px; top:0; width:2px; height:30px; }
   #xhair::after { top:14px; left:0; height:2px; width:30px; }
   #xhairLbl, #tapTip { display:none; position:absolute; z-index:6; pointer-events:none; background:rgba(8,17,31,.88); color:#fff; font-weight:800; font-size:15px;
-    padding:6px 11px; border-radius:10px; white-space:nowrap; max-width:88%; overflow:hidden; text-overflow:ellipsis; box-shadow:0 2px 6px rgba(0,0,0,.35); }
+    padding:6px 11px; border-radius:10px; width:max-content; max-width:88%; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,.35); }
   #xhairLbl { left:50%; top:calc(50% + 22px); transform:translateX(-50%); }
   #tapTip { transform:translate(-50%, calc(-100% - 12px)); }
   /* ---- Street search (double-tap the map) ---- */
@@ -311,9 +311,9 @@
   #srchList { max-height:min(52vh, 460px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
   #srchList button.pl { display:grid; grid-template-columns:34px 1fr auto; column-gap:9px; align-items:center; }
   #srchList button.pl .ic { grid-row:1/3; width:34px; height:34px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:18px; line-height:1; }
-  #srchList button.pl .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #srchList button.pl .nm { min-width:0; overflow-wrap:anywhere; }
   #srchList button.pl .km { font-size:14px; font-weight:700; color:#c3ccd5; white-space:nowrap; }
-  #srchList button.pl small { grid-column:2/4; margin-top:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #srchList button.pl small { grid-column:2/4; margin-top:0; min-width:0; overflow-wrap:anywhere; }
   #srchList .sp { padding:2px 6px 6px; font-size:13px; font-weight:700; color:#b9c6da; }
   #srchList button.all { background:#e0115f; }
   #srchList button.all small { color:#ffd9e6; }
@@ -375,7 +375,7 @@
   #nextRoad.ped.pedat { background:#f0b429; color:#3a2800; border-color:#fff; }
   #nextRoad.ped.pedat #nextRoadDistance { font-size:15px; }
   /* 1.08: the panel keeps one height: each line stays on one line (long names shrink to fit) */
-  body #nextRoadLabel, body #nextRoadName, body #nextRoadState { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
+  body #nextRoadLabel, body #nextRoadName, body #nextRoadState { white-space:nowrap; overflow:hidden; overflow-wrap:normal; }
   body #nextRoadName:empty::before { content:'\00a0'; }
   /* 1.12: the panel keeps its place when there's nothing ahead, so the map never changes size */
   body:not(.nonext) #nextRoad { display:flex !important; visibility:hidden; opacity:0; }
@@ -410,13 +410,14 @@
     #sign { flex:1 1 0; width:auto; min-width:0; height:56px; padding:3px 10px; }
     #currentLabel { font-size:10px; line-height:13px; }
     #street { font-size:30px; }
-    #structTag { top:3px; right:10px; font-size:12px; }
+    #structTag { font-size:12px; }
     #offDist { right:10px; font-size:18px; }
     #sign.off #street { padding-right:56px; }
     body:not(.nonext) #nextRoad, #nextRoad { flex:1.35 1 0; min-width:0; height:56px; min-height:0; padding:2px 12px; gap:12px; }
     body #nextRoad #nextRoadLabel { height:14px; line-height:15px; font-size:11px; }
     body #nextRoad #nextRoadName { height:32px; line-height:32px; font-size:27px; }
-    body #nextRoad #nextRoadState { display:none; height:13px; line-height:13px; margin:0; font-size:11.5px !important; opacity:.85; }
+    body #nextRoad #nextRoadState { display:none; height:13px; line-height:13px; margin:0; font-size:11.5px; opacity:.85; }
+    body #nextRoad.exit-bad #nextRoadState { font-size:12px; }
     /* a third line only when it says something: left and right names, or whether you can get back on after an exit */
     body #nextRoad:is(.sides, .exit-ok, .exit-fw, .exit-bad) #nextRoadLabel { height:11px; line-height:11px; font-size:10px; }
     body #nextRoad:is(.sides, .exit-ok, .exit-fw, .exit-bad) #nextRoadName { height:24px; line-height:24px; font-size:21px; }
@@ -424,7 +425,7 @@
     #nextRoadDistance { font-size:32px; }
     #nextRoad.ped { min-height:0; } #nextRoad.ped::before { font-size:26px; }
     #nextRoad.ped #nextRoadName { font-size:23px; } #nextRoad.ped #nextRoadDistance { font-size:30px; }
-    #nextRoad:is(.at, .pedat) #nextRoadDistance { font-size:16px; max-width:120px; }
+    #nextRoad:is(.at, .pedat) #nextRoadDistance { font-size:15px; line-height:1.1; max-width:126px; }
     #nextRoad.ctlR::before { width:32px; height:32px; margin-right:0; } #nextRoad.ctlL::before { margin-right:0; }
     /* on the map: the same things in the same corners, clear of the notch */
     #mapwrap #meta { left:calc(var(--il) + 8px); right:calc(var(--ir) + 8px); bottom:8px; }
@@ -442,7 +443,7 @@
     #srchMsg { top:58px; }
     #srch { left:calc(var(--il) + 10px); right:calc(var(--ir) + 10px); top:8px; }
     #srchList { max-height:36vh; }
-    #srchNote { margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #srchNote { margin-top:5px; }
     #demoBar { left:calc(var(--il) + 10px); right:calc(var(--ir) + 10px); top:56px; }
     body.lefty #camalert, body.lefty #mapwrap #gear2, body.lefty #limit { left:auto; right:calc(var(--ir) + 8px); }
     body.lefty #mapwrap #arBtn { left:auto; right:calc(var(--ir) + 56px); } body.lefty #hlLock { left:auto; right:calc(var(--ir) + 104px); }
@@ -1081,7 +1082,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       { id:'path', type:'line', source:sid, 'source-layer':'transportation', minzoom:14.5, filter:['all', cls(['path', 'track']), ['!=', ['get', 'subclass'], 'cycleway']], paint:{ 'line-color':P.foot, 'line-width':1, 'line-dasharray':[2, 2] } }
     ];
     // Melway draws streets as single solid lines: gold local streets, grey collectors, orange and black main roads.
-    layers = layers.concat(road('minor', ['minor', 'service'], P.loc, [1, 3.3, 6.5], null));
+    // 1.17: unnamed service lanes (alleys, driveways, car-park aisles, cut-throughs) aren't drawn, as in Melway. The map's list of
+    // named roads supplies the few that do have a name, such as service roads and city laneways.
+    layers = layers.concat(road('minor', ['minor'], P.loc, [1, 3.3, 6.5], null));
+    layers.push({ id:'svc', type:'line', source:sid, 'source-layer':'transportation_name', minzoom:14, filter:['all', cls(['service']), ['has', 'name']], layout:{ 'line-cap':'round', 'line-join':'round' }, paint:{ 'line-color':P.loc, 'line-width':W(1, 3.3, 6.5) } });
     layers = layers.concat(road('tert', ['tertiary'], P.ter, [1.3, 4, 8], null));
     layers = layers.concat(road('sec', ['secondary'], ['step', ['zoom'], P.wsec, WIDE, P.sec], [1.2, 3.8, 8.5], null));
     layers = layers.concat(road('pri', ['primary', 'trunk'], P.pri, [1.7, 4.8, 11], null));
@@ -1130,7 +1134,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         layout:{ 'text-field':melwayName([[' Primary School', ' Prim. Sch.'], [' Secondary College', ' Sec. Coll.'], [' High School', ' High Sch.'], [' Kindergarten', ' Kinder'], [' School', ' Sch.'], [' College', ' Coll.']]),
           'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 15, 10 * k, 18, 13 * k], 'text-max-width':7 },
         paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.2 } },
-      { id:'oneway', type:'symbol', source:sid, 'source-layer':'transportation', minzoom:16, filter:['all', ['has', 'oneway'], ['!=', ['get', 'oneway'], 0], cls(['minor', 'service', 'tertiary', 'secondary', 'primary', 'trunk'])],
+      { id:'oneway', type:'symbol', source:sid, 'source-layer':'transportation', minzoom:16, filter:['all', ['has', 'oneway'], ['!=', ['get', 'oneway'], 0], cls(['minor', 'tertiary', 'secondary', 'primary', 'trunk'])],
         layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':['match', ['get', 'class'], ['primary', 'trunk'], night ? 'ow' : 'ow-w', night ? 'ow-w' : 'ow'], 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
         paint:{ 'icon-opacity':['match', ['get', 'class'], ['primary', 'trunk'], 0.95, night ? 0.55 : 0.8] } },
       // Main-road names from your own road data where there is some (they know which side of a divided road is clear)
@@ -1507,23 +1511,28 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       .replace(/\bPort\b/g, 'Pt').replace(/\bPoint\b/g, 'Pt').replace(/\bHeights\b/g, 'Hts').replace(/\bJunction\b/g, 'Jct')
       .replace(/\b([NS]) ([EW])\b/g, '$1$2');
   }
+  var subT = '';
   function setSuburb(t) {
-    var el = $('suburb');
-    el.textContent = t || ''; el.style.fontSize = ''; el.style.whiteSpace = ''; el.style.lineHeight = '';
+    var el = $('suburb'); subT = t || '';
+    el.textContent = t || ''; el.style.fontSize = ''; el.style.visibility = ''; el.style.whiteSpace = ''; el.style.lineHeight = '';
     if (!t || el.style.display === 'none') return;
     var tries = [t], s = shortPlace(t), i, f;
     if (s !== t) tries.push(s);
     for (i = 0; i < tries.length; i++) {
       el.textContent = tries[i];
-      for (f = 15; f >= 11; f--) { el.style.fontSize = f + 'px'; if (el.scrollWidth <= el.clientWidth + 1) return; }
+      for (f = 15; f >= 11; f--) { el.style.fontSize = f + 'px'; if (el.scrollWidth <= el.clientWidth) return; }
     }
     // Still too long on one line (long landmark names): use two lines rather than cutting it off.
     el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.1';
     for (f = 14; f >= 10; f--) {
       el.style.fontSize = f + 'px';
-      if (el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= f * 2.3 + 12) return;
+      if (el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height <= f * 2.3 + 12) return;
     }
+    for (; f >= 8; f--) { el.style.fontSize = f + 'px'; if (el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height < 44) return; }
+    el.style.visibility = 'hidden';   // no room at all (tiny screens): nothing, rather than half a name
   }
+  // 1.17: the speed beside it gets wider ("9" to "43" to "100 km/h") and squeezed the name after it had been fitted: fit it again
+  if (window.ResizeObserver) { var subRO = new ResizeObserver(function () { setSuburb(subT); }); [$('speed'), $('voice')].forEach(function (e) { if (e) subRO.observe(e); }); }
   function showSuburbText() {
     var el = $('suburb');
     el.style.display = (S.suburb && shownSuburb) ? 'block' : 'none'; setSuburb(shownSuburb);
@@ -1576,16 +1585,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     return best;
   }
+  function fitTag() { var e = $('structTag'); e.style.fontSize = ''; for (var f = 13; f > 7 && e.clientWidth && e.scrollWidth > e.clientWidth + 1; f--) e.style.fontSize = (f - 1) + 'px'; }   // long bridge names shrink to fit
   function structCheck(lat, lon) {
     var sg = $('sign');
     if (!S.struct || !structList.length) { if (structNow) { structNow = null; sg.classList.remove('struct'); } return; }
-    var w = structAt(lat, lon);
+    var w = ramp ? null : structAt(lat, lon);
     if (w) {
       structMiss = 0;
       if (structNow !== w.name) {
         structNow = w.name;
-        $('structTag').textContent = /tunnel|bridge|viaduct|flyover/i.test(w.name) ? w.name : w.name + (w.kind === 't' ? ' · Tunnel' : ' · Bridge');
-        sg.classList.add('struct');
+        var st_ = $('structTag'); st_.textContent = /tunnel|bridge|viaduct|flyover|overpass|underpass/i.test(w.name) ? w.name : w.name + (w.kind === 't' ? ' · Tunnel' : ' · Bridge');
+        sg.classList.add('struct'); fitTag();
       }
     } else if (structNow && ++structMiss >= 3) {   // three misses in a row, so a patchy fix doesn't flicker it off
       structNow = null; sg.classList.remove('struct');
@@ -1637,12 +1647,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   function offRoadCheck(lat, lon) {
     var near = roadsNear(lat, lon, null, 150).filter(function (r) { return r.name !== '~'; });
-    var onRd = roadsNear(lat, lon, null, 18).length > 0 || onRamp(lat, lon);
+    var onRd = !!ramp || roadsNear(lat, lon, null, 18).length > 0 || onRamp(lat, lon);
     var sg = $('sign');
     if (onRd) {
       offCount = 0;
       if (!offRoad) return;
-      offRoad = false; sg.classList.remove('off'); $('currentLabel').textContent = 'CURRENT ROAD';
+      offRoad = false; sg.classList.remove('off'); signLabel();
       shownRoad = '';   // back on a road: switch straight to the normal sign, no yellow flash
       sg.classList.remove('changed');
       var pk = near.filter(function (r) { return r.d < 18; })[0];
@@ -1655,7 +1665,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         roadsNear(lat, lon, fix.h, 35).some(function (r) { return r.ok && rkey(r.name) === rkey(lastRoad); })) { offCount = 0; return; }
     if (++offCount < 2) return;
     offRoad = true; shownRoad = ''; sg.classList.remove('changed'); sg.classList.add('off');
-    $('currentLabel').textContent = 'OFF ROAD';
+    ramp = null; signLabel();
     if (near.length) { say('Near ' + shortRoad(near[0].name)); $('offDist').textContent = Math.round(near[0].d) + ' m'; }
     else { say('Off road'); $('offDist').textContent = ''; }
   }
@@ -1667,6 +1677,181 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!snapWays.length || lastRoad || offRoad || fix.acc > 45) return;
     roadFromFix(fix.lat, fix.lon, null, false);
     if (!lastRoad) { offRoadCheck(fix.lat, fix.lon); offRoadCheck(fix.lat, fix.lon); }
+  }
+  // ---- 1.17: freeway ramps. The saved data has every ramp's line, drawn the way you drive it, but no name, so the sign kept the
+  // road you'd left until you were well onto the next one, and looked for lights along the wrong road. Now the ramp is followed
+  // to where it goes: the sign says "RAMP TO Western Ring Road", and anything ahead is looked for along the ramp.
+  var RG = null, ramp = null, rampE = 0, rampMiss = 0, rampOff = 0, rampCells = [], rampKey = '';
+  function rgOf() {   // every ramp in the loaded squares (about 25 km across), not just those close by: some run on for kilometres
+    if (RG && RG.k === rampKey) return RG;
+    var L = [], seen = {}, at = {};
+    rampCells.forEach(function (c) { (c && c.z || []).forEach(function (f) {
+      var n = f.length, id = [f[0], f[1], f[n - 2], f[n - 1], n].join(); if (seen[id] || n < 4) return; seen[id] = 1;
+      var g = [], la = [], lo = [], len = [0], i;
+      for (i = 0; i < n; i += 2) { g.push({ lat:f[i], lon:f[i + 1] }); la.push(f[i]); lo.push(f[i + 1]); if (i) len.push(len[i / 2 - 1] + dist(f[i - 2], f[i - 1], f[i], f[i + 1])); }
+      var r = { id:id, g:g, len:len, L:len[len.length - 1], b:[Math.min.apply(null, la) - 0.0003, Math.max.apply(null, la) + 0.0003, Math.min.apply(null, lo) - 0.0004, Math.max.apply(null, lo) + 0.0004] };
+      L.push(r); g.forEach(function (p, k) { var q = vkey(p); (at[q] || (at[q] = [])).push({ r:r, i:k }); });
+    }); });
+    return RG = { k:rampKey, L:L, at:at };
+  }
+  function rampOuts(r) {   // other ramps that split off partway along this one
+    if (r.outs) return r.outs;
+    var n = r.g.length, kx = 111320 * Math.cos(r.g[0].lat * Math.PI / 180); r.outs = [];
+    rgOf().L.forEach(function (o) {
+      var p = o.g[0]; if (o === r || p.lat < r.b[0] || p.lat > r.b[1] || p.lon < r.b[2] || p.lon > r.b[3]) return;
+      if (dist(p.lat, p.lon, r.g[n - 1].lat, r.g[n - 1].lon) < 4) return;
+      for (var i = 1; i < n; i++) {
+        if (segD(p.lat, p.lon, r.g[i - 1], r.g[i], kx) > 4 || Math.abs(diff(brg(o.g[0], o.g[1]), brg(r.g[i - 1], r.g[i]))) > 70) continue;
+        r.outs.push({ r:o, i:i - 1, s:r.len[i - 1] + dist(p.lat, p.lon, r.g[i - 1].lat, r.g[i - 1].lon) }); break;
+      }
+    });
+    return r.outs;
+  }
+  function rampEnd(r) {   // where this piece finishes: a road (name, fw: a freeway) or the next piece(s) of ramp
+    if (r.end) return r.end;
+    var n = r.g.length, E = r.g[n - 1], hb = brg(r.g[Math.max(0, n - 2)], E), kx = 111320 * Math.cos(E.lat * Math.PI / 180), by = {}, best = null;
+    var next = (rgOf().at[vkey(E)] || []).filter(function (e) { return e.r !== r && e.i < e.r.g.length - 1 && Math.abs(diff(brg(e.r.g[e.i], e.r.g[e.i + 1]), hb)) < 100; });
+    function road(nm, f, rk) {
+      if (!nm) return;
+      for (var i = 0; i < f.length; i += 2) {
+        var x = (f[i + 1] - E.lon) * kx, y = (f[i] - E.lat) * 111320;
+        if (x * x + y * y < 9 || (i && x * x + y * y < 640000 && segD(E.lat, E.lon, { lat:f[i - 2], lon:f[i - 1] }, { lat:f[i], lon:f[i + 1] }, kx) < 3)) {
+          if (isRouteCode(nm) || hidden(nm) || (by[nm] && by[nm].rk >= rk + 0.3)) return;
+          // where one road's name ends and the next begins, the one that carries on ahead of you is the one you'll be on
+          var on = [[i + 2, 1], [i - 2, rk < 5]].some(function (q) { return q[1] && q[0] >= 0 && q[0] < f.length && Math.abs(diff(brg(E, { lat:f[q[0]], lon:f[q[0] + 1] }), hb)) < 60; });
+          by[nm] = { name:/\b(on|off)?-?\s?ramp\b/i.test(nm) ? '' : nm, fw:rk === 5, rk:rk + (on ? 0.3 : 0) }; return;
+        }
+      }
+    }
+    var cell = localCells[cellKey(E.lat, E.lon)];
+    if (cell) { cell.m.forEach(function (w) { road(w[1], w[2], w[0] === 3 ? 5 : w[0] + 1); }); (cell.s || []).forEach(function (w) { road(w[0], w[1], w[2] === 1 ? 0.5 : 0); }); }
+    Object.keys(by).forEach(function (k) { if (!best || by[k].rk > best.rk) best = by[k]; });
+    if (best && best.rk < 0.5 && next.length) best = null;   // a small street joining partway: the ramp carries on
+    if (best && !best.name) return r.end = { name:'', next:[], p:E, h:hb, end:true };   // a road only called "… Offramp"
+    return r.end = best ? { name:best.name, fw:best.fw, next:[], p:E, h:hb } : { name:'', next:next, p:E, h:hb, end:!next.length };
+  }
+  function rampDests(r, s, out, seen, dep) {   // every road you could still end up on from here
+    if (seen[r.id] || dep > 14) return out; seen[r.id] = 1;
+    rampOuts(r).forEach(function (o) { if (o.s > s + 8) rampDests(o.r, 0, out, seen, dep + 1); });
+    var e = rampEnd(r);
+    if (e.name || e.end) { if (!out.some(function (x) { return baseRoad(x.name) === baseRoad(e.name); })) out.push(e); }   // no name: runs out at an unnamed road
+    else e.next.forEach(function (n) { rampDests(n.r, n.r.len[n.i], out, seen, dep + 1); });
+    return out;
+  }
+  function rampFam(r, f) { if (f[r.id]) return; f[r.id] = 1; rampOuts(r).forEach(function (o) { rampFam(o.r, f); }); rampEnd(r).next.forEach(function (n) { rampFam(n.r, f); }); }
+  function rampWhere(q) {
+    var out = [];
+    q.near.forEach(function (n) { rampDests(n.r, n.s, [], {}, 0).forEach(function (e) { if (!out.some(function (x) { return baseRoad(x.name) === baseRoad(e.name); })) out.push(e); }); });
+    return out;
+  }
+  function rampLeft(r, s) {   // metres to the end of the ramp, following it the simplest way
+    var L = r.L - s, k = 0, e = rampEnd(r);
+    while (!e.name && e.next.length && k++ < 12) { L += e.next[0].r.L - e.next[0].r.len[e.next[0].i]; e = rampEnd(e.next[0].r); }
+    return L;
+  }
+  function rampNear(lat, lon, hd) {   // the nearest ramp that runs your way
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), best = null, ok = {}, all = {};
+    if (ramp) ok = ramp.fam;
+    rgOf().L.forEach(function (r) {
+      if (lat < r.b[0] || lat > r.b[1] || lon < r.b[2] || lon > r.b[3]) return;
+      for (var i = 1; i < r.g.length; i++) {
+        var d = segD(lat, lon, r.g[i - 1], r.g[i], kx), sc = d + (ramp && !ok[r.id] ? 6 : 0);
+        if (d > 25 || Math.abs(diff(brg(r.g[i - 1], r.g[i]), hd)) > 40) continue;
+        if (!all[r.id] || sc < all[r.id].sc) all[r.id] = { r:r, i:i - 1, d:d, sc:sc };
+        if (!best || sc < best.sc) best = all[r.id];
+      }
+    });
+    function spot(q) {
+      var a = q.r.g[q.i], b = q.r.g[q.i + 1], qx = (b.lon - a.lon) * kx, qy = (b.lat - a.lat) * 111320, q2 = qx * qx + qy * qy;
+      q.t = q2 ? Math.max(0, Math.min(1, ((lon - a.lon) * kx * qx + (lat - a.lat) * 111320 * qy) / q2)) : 0; q.s = q.r.len[q.i] + q.t * Math.sqrt(q2);
+    }
+    if (best) {
+      spot(best); best.near = [best];
+      for (var q in all) if (all[q] !== best && all[q].sc < best.sc + 9) { spot(all[q]); best.near.push(all[q]); }   // side by side just after a split: GPS can't tell yet
+    }
+    return best;
+  }
+  function signLabel() { $('currentLabel').textContent = offRoad ? 'OFF ROAD' : ramp ? (ramp.to || ramp.two ? 'RAMP TO' : 'RAMP OFF') : 'CURRENT ROAD'; }
+  function fwyShort(n) { return shortType(shortRoad(n)).replace(/ Freeway$/, ' Fwy').replace(/ Highway$/, ' Hwy'); }
+  function rampLeave(name) {
+    ramp = null; rampE = 0; rampMiss = rampOff = 0; mmScore = {}; signLabel();
+    if (name && rkey(name) !== rkey(lastRoad)) setRoadNow(name); else if (lastRoad && signWant !== shortRoad(lastRoad)) setStreet(lastRoad);
+  }
+  function rampCheck(lat, lon, hd) {   // called for every moving fix. true: you're on a ramp, so leave the road name to this
+    if (!rampList.length || hd == null) return !!ramp;
+    var r = rampNear(lat, lon, hd), cur = rkey(lastRoad), road = null;
+    roadsNear(lat, lon, hd, 30).forEach(function (q) { if (!road && (q.ok || (!ramp && rkey(q.name) === cur))) road = q; });
+    var dr = road ? road.d : 30, ds, to;
+    if (!ramp) {
+      var x = r && r.d < 14 ? dr - r.d : -9;
+      rampE = x >= 12 ? rampE + 1.5 : x >= 7 ? rampE + 1 : x >= 3 ? rampE : 0;
+      if (rampE < 3) return false;
+      if (rampLeft(r.r, r.s) < 60) { rampE = 0; return false; }
+      ds = rampWhere(r);
+      // a slip lane at an ordinary intersection isn't worth a mention: a freeway has to be at one end or the other
+      if (!ds.some(function (e) { return e.fw; }) && (roadRank[lastRoad] || 0) < 4 && rampLeft(r.r, 0) < 250) { rampE = 0; return false; }
+      if (ds.length !== 1 && !lastRoad) return false;
+      np = npW = npTurn = null; offT = onT = 0; rampMiss = rampOff = 0;   // what was showing belongs to the road you've left
+    } else {
+      if (!r || r.d > 22) { if (++rampMiss >= 2) { rampLeave(); return false; } return true; }
+      rampMiss = 0;
+      if (road && road.name !== '~' && road.d + 6 < r.d) { if (++rampOff >= 3) { rampLeave(); return false; } } else rampOff = 0;
+      ds = rampWhere(r);
+    }
+    if (ds.length > 1) { var nd = ds.filter(function (d) { return d.name; }); if (nd.length === ds.length - 1 && nd.length === 1 && nd[0].fw) ds = nd; }   // an unnamed service track off a freeway ramp doesn't count
+    to = ds.length === 1 ? ds[0].name : '';
+    var e = rampEnd(r.r), left = r.r.L - r.s;
+    if (ramp && e.name && (left < 12 || (e.fw && left < 120 && road && baseRoad(road.name) === baseRoad(e.name) && road.d <= r.d + 2 && road.d < 12))) { rampLeave(e.name); return false; }
+    // it splits further on: both roads it could still take you to
+    var fs = ds.length === 3 ? ds.filter(function (d) { return d.fw; }) : ds;   // two freeways and a street exit: name the freeways
+    var two = fs.length === 2 && fs[0].name && fs[1].name ? fs.map(function (d) { return fwyShort(d.name); }).sort() : null; two = two && (two[0] + two[1]).length <= 32 ? two.join(' / ') : '';
+    if (ramp && ramp.to !== to) np = npW = null;
+    var fam = ramp ? ramp.fam : {}; if (!ramp) rampFam(r.r, fam);   // every ramp you could reach from where you got on
+    ramp = { fam:fam, r:r.r, i:r.i, s:r.s, to:to, two:two, fw:!!(ds.length === 1 && ds[0].fw), amb:ds.length > 1 && r.near.length > 1 };
+    signLabel();
+    if (to && (rkey(to) !== cur || signWant !== shortRoad(to))) setRoadNow(to);
+    else if (two && signWant !== two) { say(two); shownRoad = two; }
+    else if (!to && !two && lastRoad && signWant !== shortRoad(lastRoad)) setStreet(lastRoad);
+    snapAt = Date.now();
+    return true;
+  }
+  var RW = { ramp:true }, inRW = false;
+  // The road follower, on a ramp: along it to its end and on down the freeway it joins. It stops where the ramp splits or
+  // meets a street, because which way you'll go from there isn't known.
+  function rampWalk(lat, lon, hd, maxD, visit, anyRoad) {
+    if (ramp.amb) return 0;   // just past a split: which side you took isn't clear yet
+    var r = ramp.r, s = ramp.s, i = ramp.i, acc = 0, n = 0, g = r.g, kx = 111320 * Math.cos(lat * Math.PI / 180);
+    // where you are along it now (the arrow glides between fixes)
+    var bd = 40; for (var k = Math.max(1, i); k < Math.min(g.length, i + 5); k++) { var d = segD(lat, lon, g[k - 1], g[k], kx); if (d < bd) { bd = d; i = k - 1; } }
+    var a = g[i], b = g[i + 1], qx = (b.lon - a.lon) * kx, qy = (b.lat - a.lat) * 111320, q2 = qx * qx + qy * qy, t = q2 ? Math.max(0, Math.min(1, ((lon - a.lon) * kx * qx + (lat - a.lat) * 111320 * qy) / q2)) : 0;
+    var prev = { lat:a.lat + (b.lat - a.lat) * t, lon:a.lon + (b.lon - a.lon) * t }; s = r.len[i] + t * Math.sqrt(q2);
+    while (n++ < 16) {
+      var sp = 1e9; rampOuts(r).forEach(function (o) { if (o.s > s + 8) sp = Math.min(sp, o.s); });
+      for (k = i + 1; k < r.g.length; k++) {
+        if (r.len[k] > sp + 1 || acc > maxD) return acc;
+        if (visit(prev, r.g[k], acc, RW)) return acc;
+        acc += dist(prev.lat, prev.lon, r.g[k].lat, r.g[k].lon); prev = r.g[k];
+      }
+      var e = rampEnd(r);
+      if (e.name) {
+        if (!e.fw || acc >= maxD) return acc;
+        var keep = lastRoad, more = 0; lastRoad = e.name; inRW = true;
+        try { more = walkAlong(e.p.lat, e.p.lon, e.h, maxD - acc, function (p, q, ac, w) { return visit(p, q, acc + ac, w); }, anyRoad, true); } finally { lastRoad = keep; inRW = false; }
+        return acc + more;
+      }
+      if (e.next.length !== 1) return acc;
+      r = e.next[0].r; i = e.next[0].i; s = r.len[i];
+    }
+    return acc;
+  }
+  // Lights and roundabouts within a few metres of a freeway's line are nearly always on a ramp beside it, or on a road over or
+  // under it. They only count if the freeway really meets a street there (where it ends, for instance).
+  function onFreeway(c, a, b, cur) {
+    if (segD(c.lat, c.lon, a, b, 111320 * Math.cos(c.lat * Math.PI / 180)) < 1.5) return true;
+    var me = baseRoad(cur);
+    return junctions.some(function (j) {
+      return dist(j.lat, j.lon, c.lat, c.lon) < 45 && j.names.some(function (n) { return baseRoad(n) === me; }) && j.names.some(function (n) { return baseRoad(n) !== me && (roadRank[n] || 0) < 4; });
+    });
   }
   function setRoadNow(name) {
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
@@ -1763,7 +1948,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (!drawMajor(els.filter(function (e) { return !e.hide; }))) roadLayer.clearLayers();
       snapWays = els.filter(function (w) { return !(w.tags.name && hidden(w.tags.name)) && w.geometry.length > 1; }).map(function (w) {
         var la = w.geometry.map(function (p) { return p.lat; }), lo = w.geometry.map(function (p) { return p.lon; });
-        return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry, sp:w.tags.sp || 0,
+        return { name:(w.tags.name && !isRouteCode(w.tags.name)) ? w.tags.name : '~', g:w.geometry, sp:w.tags.sp || 0, fw:w.tags.highway === 'motorway',
                  b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                     Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] };
       });
@@ -1773,7 +1958,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         snapWays.push({ name:w.name, g:w.g, minor:true, tert:w.tert, sp:w.sp, b:[Math.min.apply(null, la) - 0.0002, Math.max.apply(null, la) + 0.0002,
                                                Math.min.apply(null, lo) - 0.0003, Math.max.apply(null, lo) + 0.0003] });
       });
-      rampList = rmp; landList = lms; structList = strs; ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
+      rampCells = cells; rampKey = keys.join() + (demo && demo.tour ? 't' : ''); rampList = rmp; landList = lms; structList = strs; ctlList = cl; placeList = pl; junctions = js; exitList = xs; roadRank = rk;
       nameNow();
       // Cameras within 60 m of each other (e.g. one each direction) become a single icon.
       var hid = []; try { hid = JSON.parse(localStorage.getItem('hiddenCams') || '[]'); } catch (e) {}
@@ -1950,7 +2135,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     return out;
   }
   // 1.08: shrink a long name so it stays on one line and the panel never changes height. 1.12: the road sign too.
-  function fitNextName() { fitLine($('nextRoadName'), 13); }
+  function fitNextName() { $('nextRoadName').style.lineHeight = ''; fitLine($('nextRoadName'), 13); }
   function fitSign() {
     var el = $('street');
     el.style.fontSize = el.style.height = el.style.lineHeight = '';
@@ -1965,12 +2150,24 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!el.textContent) return;
     var r = document.createRange(); r.selectNodeContents(el);
     var cs = getComputedStyle(el), room = el.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;   // a couple of px spare so text is never clipped by rounding
+    el.style.whiteSpace = '';
     while (r.getBoundingClientRect().width > room && f > min) { f -= 1; el.style.fontSize = f + 'px'; }
+    if (r.getBoundingClientRect().width > room) {   // 1.17: still too long at the smallest size: two lines, never cut off
+      el.style.whiteSpace = 'normal'; el.style.lineHeight = '1';
+      for (f = min; f >= 8; f--) { el.style.fontSize = f + 'px'; var q = r.getBoundingClientRect(); if (q.height <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) break; }
+    }
   }
   try { new MutationObserver(function () { fitNextName(); }).observe($('nextRoadName'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
   try { new MutationObserver(fitSign).observe($('street'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
   try { new MutationObserver(fitSign).observe($('sign'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
-  window.addEventListener('resize', function () { fitNextName(); fitSign(); });
+  window.addEventListener('resize', function () { fitNextName(); fitSign(); setSuburb(subT); });
+  // 1.17: a label used to be fitted once, when its words changed. Its neighbour could then grow ("80 m" to "AT ROUNDABOUT") and
+  // squeeze it. Now the space itself is watched, so everything is fitted again whenever it changes.
+  var nrCls = ''; try { new MutationObserver(function () { var c = $('nextRoad').className; if (c !== nrCls) { nrCls = c; fitNextName(); } }).observe($('nextRoad'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
+  if (window.ResizeObserver) {
+    var infoW = 0; new ResizeObserver(function () { var w = $('nextRoadInfo').clientWidth; if (w === infoW) return; infoW = w; fitNextName(); stateSize(stateSn); }).observe($('nextRoadInfo'));
+    var signW = 0; new ResizeObserver(function () { var w = $('sign').clientWidth; if (w === signW) return; signW = w; fitSign(); fitTag(); }).observe($('sign'));
+  }
   function applySlot() { document.body.classList.toggle('nonext', !S.nextRoad); }
   // Does the page reach the bottom of the screen? (installed app, upright). iOS grows the page shortly after opening; if it
   // hasn't by then, the layout goes back to the part of the screen iOS does draw, so nothing is ever cut off.
@@ -2051,7 +2248,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var pedAhead = null;
   function nextControl(lat, lon, hd, maxD) {
     var cur = rkey(lastRoad);
-    if (!cur || offRoad || !snapWays.length || !isMajorRoad(cur)) return null;
+    if (!cur || offRoad || !snapWays.length || !isMajorRoad(cur) || (roadRank[lastRoad] || 0) >= 4) return null;
     var best = null;
     for (var i = 0; i < ctlList.length; i++) {
       var c = ctlList[i], d = dist(lat, lon, c.lat, c.lon);
@@ -2075,10 +2272,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (!nb) { nb = nearStreet(p.c); if (np) np.nb = nb; }
     put('nextRoadName', nb ? 'near ' + shortRoad(nb.name) : 'Crossing ahead');
     put('nextRoadDistance', at ? 'AT CROSSING' : stepDist(p.d));
-    put('nextRoadState', at ? 'Crossing reached' : '\u2191 Ahead'); $('nextRoadState').style.fontSize = '';
+    put('nextRoadState', at ? 'Crossing reached' : '\u2191 Ahead'); stateSize(null);
     $('ahead').style.display = 'none';
   }
   function sideText(sn) {   // left and right names; long pairs use Rd, St, Hwy so both fit
+    if (sn.no) return '\u2191 Ahead';   // 1.17: a pair too long to show whole isn't shown at all
     var l = shortRoad(sn.l), r = shortRoad(sn.r);
     if (l.length + r.length > 30) { l = shortType(l); r = shortType(r); }
     return '\u2190 ' + l + '  \u00b7  ' + r + ' \u2192';
@@ -2088,13 +2286,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     for (var i = 0; i < SHORT.length; i++) if (n.slice(-SHORT[i][0].length) === SHORT[i][0]) return n.slice(0, -SHORT[i][0].length) + SHORT[i][1];
     return n;
   }
-  var stateFor = null;
+  var stateFor = null, stateSn = null;
   function stateSize(sn) {   // left and right names: 16 px, or smaller if they don't fit
-    var el = $('nextRoadState'), k = (sn ? '1' : '0') + el.textContent;
+    stateSn = sn; var no = !!(sn && sn.no); if (no) sn = null;
+    var el = $('nextRoadState'), k = (sn ? '1' : '0') + el.textContent + '|' + el.clientWidth;
     if (k === stateFor && el.style.fontSize !== '') { $('nextRoad').classList.toggle('sides', !!sn); return; }
-    stateFor = k; el.style.fontSize = sn ? '16px' : '';
+    el.style.fontSize = sn && !(window.innerWidth > window.innerHeight && window.innerHeight <= 540) ? '16px' : '';
     $('nextRoad').classList.toggle('sides', !!sn);   // sideways, only real side names are shown
-    if (sn) for (var f = 16; f > 11 && el.scrollWidth > el.clientWidth + 1; f--) el.style.fontSize = (f - 1) + 'px';
+    var f = parseFloat(getComputedStyle(el).fontSize) || 14; el.style.fontSize = f + 'px';
+    for (; f > 9 && el.scrollWidth > el.clientWidth; f--) el.style.fontSize = (f - 1) + 'px';
+    if (sn && el.clientWidth && el.scrollWidth > el.clientWidth) { sn.no = 1; el.textContent = sideText(sn); stateSize(sn); return; }
+    stateFor = (sn ? '1' : '0') + el.textContent + '|' + el.clientWidth;
   }
   function keptSides(c, lat, lon, hd) {   // left/right names stay put once found
     if (np && np.sn && np.k === pkey(c)) return np.sn;
@@ -2181,6 +2383,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // of intersections, and goes round roundabouts to the same road on the far side. Returns the metres it managed to follow.
   function walkAlong(lat, lon, hd, maxD, visit, anyRoad, force) {
     var cur = rkey(lastRoad);
+    if (ramp && !inRW) return offRoad && !force ? 0 : rampWalk(lat, lon, hd, maxD, visit, anyRoad);
     if (!cur || (offRoad && !force) || !snapWays.length || hd == null) return 0;
     if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
     var kx = 111320 * Math.cos(lat * Math.PI / 180), bw = null, bi = 0, bd = 40, bdir = 1;
@@ -2206,7 +2409,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       return k >= 0 && dist(trail[k].lat, trail[k].lon, a.lat, a.lon) > 3 ? brg(trail[k], a) : hd;
     }
     function go(pt) {   // step to a point; true = the caller has what it wants
-      if (visit(prev, pt, acc)) return true;
+      if (visit(prev, pt, acc, w)) return true;
       acc += dist(prev.lat, prev.lon, pt.lat, pt.lon); prev = pt; trail.push(pt); if (trail.length > 12) trail.shift();
       return false;
     }
@@ -2255,21 +2458,26 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var walked = 0;
   function controlAhead(lat, lon, hd, maxD) {
     var cur = rkey(lastRoad), done = {}, hits = [], peds = [];
-    walked = walkAlong(lat, lon, hd, maxD, function (a, b, acc) {
+    var endR = ramp && ramp.to && !ramp.fw ? ramp.to : '';
+    walked = walkAlong(lat, lon, hd, maxD, function (a, b, acc, w) {
       var kx = 111320 * Math.cos(a.lat * Math.PI / 180), segL = dist(a.lat, a.lon, b.lat, b.lon), n = Math.max(1, Math.ceil(segL / 120)), seen = {};
       if (hits.length && acc > hits[hits.length - 1].d + 110) return true;   // clear of that intersection: that's the one
       for (var s_ = 0; s_ <= n; s_++) {
         var t = s_ / n;
         ctlCands(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t).forEach(function (c) {
           var id = pkey(c); if (seen[id] || done[id]) return; seen[id] = 1;
-          if (segD(c.lat, c.lon, a, b, kx) > (c.k === 'R' ? 32 : 25)) return;
+          var off_ = segD(c.lat, c.lon, a, b, kx);
+          if (off_ > (c.k === 'R' ? 32 : 25)) return;
+          if (w && w.fw && !onFreeway(c, a, b, cur)) return;   // 1.17: beside, over or under the freeway, not on it
+          var ends = w === RW && roadsNear(c.lat, c.lon, null, 30).some(function (r) { return r.name !== '~' && (roadRank[r.name] || 0) < 4; });
+          if (w === RW && !ends && off_ > 9) return;           // on a ramp: only lights on the ramp itself, or on the street it meets
           // 1.14: how far along the road line it sits. Close by, anything not in front of the car is behind it, whatever
           // bend points lie between (that is what made lights you'd passed come back).
           done[id] = 1;
           if (acc < 60 && dist(lat, lon, c.lat, c.lon) < 70 && inFront(lat, lon, hd, c) < 1) return;
           var dx = (b.lon - a.lon) * kx, dy = (b.lat - a.lat) * 111320, l2 = dx * dx + dy * dy;
           var u = l2 ? Math.max(0, Math.min(1, ((c.lon - a.lon) * kx * dx + (c.lat - a.lat) * 111320 * dy) / l2)) : 0, along = Math.max(acc + (u < 1 ? u * segL : dist(a.lat, a.lon, c.lat, c.lon)), 1);
-          var nm = crossAt(c, cur);
+          var nm = w === RW ? (ends && endR ? endR : ends ? crossAt(c, cur) : 'Ramp signals') : crossAt(c, cur);
           if (c.p) { if (!isGone(c)) peds.push({ c:c, d:along }); return; }   // pedestrian lights: lower priority
           if (!isGone(c, nm)) hits.push({ c:c, d:along, name:nm });
         });
@@ -2296,7 +2504,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     // Lights and roundabouts come first, up to 1.5 km ahead along your road; other junctions only when there are none.
     pedAhead = null;
     var ctl = controlAhead(lat, lon, hd, 1500), ped = pedAhead;
-    if (!ctl && walked < 450) ctl = nextControl(lat, lon, hd, 450);   // the road couldn't be followed: straight ahead will do
+    if (!ctl && !ramp && walked < 450) ctl = nextControl(lat, lon, hd, 450);   // the road couldn't be followed: straight ahead will do
     // Pedestrian lights show when they come first by a clear margin (an intersection within 150 m past them wins).
     // 1.14: at any distance, so everything ahead is shown in the order you'll reach it and nothing has to be shown twice.
     if (ped && (!ctl || ctl.d > ped.d + 150)) {
@@ -2307,6 +2515,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var z = ctl.all ? ctl.all[ctl.all.length - 1].c : ctl.c;
       return { k:pkey(ctl.c), kind:'ctl', name:ctl.name, lat:z.lat, lon:z.lon, all:ctl.all, d:ctl.d, show:function (d, la, lo, h) { showControl({ c:ctl.nc || ctl.c, d:d, name:this.name }, la, lo, h); } };
     }
+    if (ramp) return null;
     var s = streetAhead(lat, lon, hd);
     if (s) return s;
     // A side street that doesn't meet a main road itself: the main road roughly straight ahead.
@@ -2374,7 +2583,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (np) np.fz = null;
     // 1.16: turning a corner, the sign takes a second or two to pick up the new road. Until you're heading along the road
     // it names, nothing new is shown: it would be looking along the old road, the wrong way.
-    var along = roadsNear(lat, lon, hd, 35).some(function (r) { return r.ok && baseRoad(r.name) === road; });
+    var along = !!ramp || roadsNear(lat, lon, hd, 35).some(function (r) { return r.ok && baseRoad(r.name) === road; });
     if (along) { if (offT) { offT = 0; onT = now; } } else if (!offT) offT = now;
     if (road && offT && now - offT < 6000) {
       if (np && (inFront(lat, lon, hd, np) > 0 || (np.d > 90 && now - offT < 2500))) { np.show(np.d, lat, lon, hd); return; }
@@ -2382,7 +2591,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       clearAhead(); return;
     }
     do {
-      pick = (exits && exitAhead(lat, lon, hd)) || pickAhead(lat, lon, hd);
+      pick = (exits && !ramp && exitAhead(lat, lon, hd)) || pickAhead(lat, lon, hd);
       // too close to be worth a flash as you drive past it: skip to the one after
       if (pick && !(np && sameSpot(np, pick)) && v >= 4 && pick.d < v * 2.2) markGone(pick); else break;
     } while (++tries < 5);
@@ -2485,10 +2694,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var panel = $('nextRoad');
       panel.className = 'visible ' + (best.re === -2 ? 'exit-fw' : best.re >= 0 ? 'exit-ok' : 'exit-bad');
       panel.style.display = 'flex';
-      put('nextRoadLabel', best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT'); $('nextRoadState').style.fontSize = '';
+      put('nextRoadLabel', best.re === -2 ? 'EXIT TO FREEWAY' : 'EXIT');
       put('nextRoadName', shortRoad(best.cross) || 'Exit ahead');
       put('nextRoadDistance', stepDist(d));
-      put('nextRoadState', best.re >= 0 ? 'On-ramp ' + best.re + ' m after exit · re-entry OK' : best.re === -2 ? 'Leads to another freeway' : 'NO RE-ENTRY');
+      put('nextRoadState', best.re >= 0 ? 'On-ramp ' + best.re + ' m after exit · re-entry OK' : best.re === -2 ? 'Leads to another freeway' : 'NO RE-ENTRY'); stateSize(null);
     } };
   }
   // ---- Fixed traffic cameras ahead ----
@@ -2519,7 +2728,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function camOff() { camHeld = null; $('camalert').style.display = 'none'; document.body.classList.remove('camon'); $('camGlow').style.display = 'none'; setCamHot(''); }
   var camGone = {}, camHeld = null;   // 1.14: cameras already passed, and the one showing
   function camAhead(lat, lon, hd) {
-    var best = null, bestD = 760, path, wide = (roadRank[lastRoad] || 0) >= 3 ? 70 : 55;   // freeways are wider
+    var best = null, bestD = 760, path, wide = ramp ? 45 : (roadRank[lastRoad] || 0) >= 3 ? 70 : 55;   // freeways are wider
     for (var i = 0; i < camList.length; i++) {
       var m = camList[i], d = dist(lat, lon, m.lat, m.lon);
       var ck = m.lat + ',' + m.lon, cf = inFront(lat, lon, hd, m);
@@ -2532,7 +2741,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         if (path) {
           var al = alongPath(path, m, wide);
           if (al >= 0) { al = Math.max(al, d); if (al < bestD) { best = m; bestD = al; } continue; }   // on your road
-          if (path[path.length - 1].acc >= d) continue;   // your road was followed past there and the camera isn't on it
+          if (path[path.length - 1].acc >= d || ramp) continue;   // your road was followed past there and the camera isn't on it
         }
         // your road isn't known, or its saved line stops short: fall back to anything roughly straight ahead
         var b = norm(Math.atan2((m.lon - lon) * Math.cos(lat * Math.PI / 180), m.lat - lat) * 180 / Math.PI);
@@ -3255,7 +3464,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var label = shortRoad(r.name) + (r.sub ? ', ' + r.sub : '');
     $('hlLock').style.display = 'flex'; setShackle(false);
     if (!num) return;
-    srchMsg('Looking for No. ' + num + '…');
+    srchMsg('Looking for No. ' + num + '');
     var tries = 0;
     (function look() {
       if (!searchHold) return;
@@ -3267,7 +3476,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         gm.easeTo({ center:[h.lon, h.lat], bearing:brg, duration:700 });
       } else {   // keeps looking for about 30 s, so zooming in after picking still finds it
         tries++;
-        if (tries === 5) srchMsg(zoom < 15 ? 'Zoom in to find No. ' + num : 'Looking for No. ' + num + '…');
+        if (tries === 5) srchMsg(zoom < 15 ? 'Zoom in to find No. ' + num : 'Looking for No. ' + num + '');
         if (tries < 50 && hlShown()) setTimeout(look, 600);
         else if (hlShown()) srchMsg('No. ' + num + ' isn\u2019t in the map data here');
       }
@@ -3693,7 +3902,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       } else el.textContent = 'Version ' + VER + (m ? ' · up to date' : '');
     }).catch(function () { el.textContent = 'Version ' + VER; });
   }
-  $('upGo').addEventListener('click', function () { this.textContent = 'Updating\u2026'; useNew(); });
+  $('upGo').addEventListener('click', function () { this.textContent = 'Updating'; useNew(); });
   $('gear').addEventListener('click', checkVer); $('gear2').addEventListener('click', checkVer); setTimeout(checkVer, 700);
   // ---- Start screen backdrop: a night road running to the horizon, with lane lines, street lights and car lights ----
   var fx = (function () {
@@ -3906,7 +4115,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   function arOpen() {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('ar').hidden = false; ar.on = false; arMsg('The camera is not available here.'); return; }
-    $('ar').hidden = false; ar.on = true; arMsg('Starting camera…');
+    $('ar').hidden = false; ar.on = true; arMsg('Starting camera');
     navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } }, audio:false })
       .then(function (st) {
         if (!ar.on) { st.getTracks().forEach(function (k) { k.stop(); }); return; }
@@ -4097,7 +4306,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var run = ++demoRun;
     realPos = fix ? { timestamp:0, coords:{ latitude:fix.lat, longitude:fix.lon, speed:0, heading:null, accuracy:fix.acc } } : null;
     var base = fix ? { lat:fix.lat, lon:fix.lon } : { lat:-37.7165, lon:145.1475 };
-    demoSay('DEMO DRIVE · loading roads…');
+    demoSay('DEMO DRIVE · loading roads');
     localLast = null; maybeFetchGaps(base.lat, base.lon);
     var tries = 0, iv = setInterval(function () {
       if (run !== demoRun) { clearInterval(iv); return; }   // Stop was tapped while loading
@@ -4140,8 +4349,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     demoRun++; wantTour = false; tourOff(); demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none';
     if (!was) return;
     // 1.10: straight back to where you really are, instead of carrying on along the demo road until the next GPS fix
-    lastReal = null; drActive = false; lastRoad = ''; shownRoad = ''; mmScore = {}; gHist = []; offRoad = false; offCount = 0;
-    $('sign').classList.remove('off', 'changed'); $('currentLabel').textContent = 'CURRENT ROAD'; say('Finding road…'); clearAhead(); npGone = {}; camGone = {}; camOff(); travH = null;
+    lastReal = null; drActive = false; ramp = null; rampE = 0; lastRoad = ''; shownRoad = ''; mmScore = {}; gHist = []; offRoad = false; offCount = 0;
+    $('sign').classList.remove('off', 'changed'); signLabel(); say('Finding road'); clearAhead(); npGone = {}; camGone = {}; camOff(); travH = null;
     snapWays = []; ctlList = []; camList = []; landList = []; structList = []; junctions = []; exitList = []; rampList = [];
     localLast = null; if (localBusy) reloadWanted = true;
     if (realPos) { var q = realPos; q.timestamp = Date.now(); onPos(q); } else fix = null;
@@ -4287,8 +4496,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function onPos(p) {
     gpsFix = true;
     if (gpsLost) {   // 1.10: GPS is back: put the road name back (it used to stay on "No GPS signal" until the road changed)
-      gpsLost = false; offRoad = false; offCount = 0; shownRoad = ''; $('sign').classList.remove('off'); $('currentLabel').textContent = 'CURRENT ROAD';
-      if (lastRoad) setStreet(lastRoad); else say('Finding road…');
+      gpsLost = false; offRoad = false; offCount = 0; shownRoad = ''; $('sign').classList.remove('off'); signLabel();
+      if (lastRoad) setStreet(lastRoad); else say('Finding road');
     }
     updateGpsStatus();
     var c = p.coords, kmh = c.speed != null ? c.speed * 3.6 : 0;
@@ -4315,14 +4524,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     // If heading temporarily drops out, retain the last valid road panel
     // rather than clearing it on a single noisy GPS update.
     if (fix.h != null) { travH = fix.h; travAt = { lat:fix.lat, lon:fix.lon }; gHist.push({ t:Date.now(), h:fix.h }); while (gHist.length && Date.now() - gHist[0].t > 3500) gHist.shift(); }
-    if (!lastRoad && !offRoad && signWant === 'Waiting for GPS') say('Finding road…');
+    if (!lastRoad && !offRoad && signWant === 'Waiting for GPS') say('Finding road');
     if (S.suburb && placeList.length) updateSuburb(fix.lat, fix.lon);
     // 1.16: reopened somewhere else while stopped: the old road and the old direction no longer apply
     if (travH != null && dist(fix.lat, fix.lon, travAt.lat, travAt.lon) > 60) travH = null;
-    if (lastRoad && !demo && fix.v < 2 && fix.acc <= 30 && snapWays.length && roadsNear(fix.lat, fix.lon, null, 20).some(function (r) { return r.name !== '~'; }) &&
+    if (lastRoad && !ramp && !demo && fix.v < 2 && fix.acc <= 30 && snapWays.length && roadsNear(fix.lat, fix.lon, null, 20).some(function (r) { return r.name !== '~'; }) &&
         !roadsNear(fix.lat, fix.lon, null, 45).some(function (r) { return rkey(r.name) === rkey(lastRoad); })) { lastRoad = ''; mmScore = {}; }
     if (snapWays.length && !lastRoad && fix.acc <= 45) roadFromFix(fix.lat, fix.lon, null, false);   // name the road right at start-up, even when stopped
-    if (snapWays.length && fix.v >= 2 && fix.acc <= 30) roadFromFix(fix.lat, fix.lon, fix.h, turning());
+    if (ramp && !onRamp(fix.lat, fix.lon, 60)) rampLeave();   // nowhere near it any more
+    if (snapWays.length && fix.v >= 2 && fix.acc <= 30 && !rampCheck(fix.lat, fix.lon, fix.h)) roadFromFix(fix.lat, fix.lon, fix.h, turning());
     updateLimit(kmh); applyNight(); junctionZoom(fix.lat, fix.lon, roadHd());
     if (snapWays.length && fix.acc <= 50) offRoadCheck(fix.lat, fix.lon);
     structCheck(fix.lat, fix.lon); landmarkCheck(fix.lat, fix.lon);
