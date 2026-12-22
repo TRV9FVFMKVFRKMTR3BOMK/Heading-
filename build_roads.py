@@ -1,4 +1,4 @@
-import json, math, os, re, shutil, sys, time
+import collections, json, math, os, re, shutil, sys, time
 import osmium
 
 SRC = sys.argv[1]
@@ -8,6 +8,8 @@ CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
 PLACES = sys.argv[5] if len(sys.argv) > 5 else None
 BUMPS = sys.argv[6] if len(sys.argv) > 6 else None
 LMARKS = sys.argv[7] if len(sys.argv) > 7 else None
+PATHS = sys.argv[8] if len(sys.argv) > 8 else None    # footpaths and driveways: used to tell what kind of lights a set is
+POIS = sys.argv[9] if len(sys.argv) > 9 else None     # shops, parks, schools and so on, for the place search
 RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
 CARRD = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'}
 MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -630,10 +632,27 @@ class Near:
         a, b = int(la / 0.0008), int(lo / 0.0008)
         return [q for i in (-1, 0, 1) for k in (-1, 0, 1) for q in self.g.get((a + i, b + k), ()) if hav(q[0], q[1], la, lo) < r]
 
+class SigPaths(osmium.SimpleHandler):
+    """Which signal points have a footpath or a driveway through them."""
+    def __init__(self, ids):
+        super().__init__()
+        self.ids, self.foot, self.drive = set(ids), set(), set()
+    def way(self, w):
+        hw = w.tags.get('highway')
+        to = self.foot if hw in ('footway', 'cycleway', 'path', 'pedestrian') else self.drive if hw in ('service', 'track') else None
+        if to is not None:
+            for n in w.nodes:
+                if n.ref in self.ids:
+                    to.add(n.ref)
+
 nsig = nped = 0
 if SIGNALS:
     S = Sig(); S.apply_file(SIGNALS)
     R = SigRoads([p[0] for p in S.pts]); R.apply_file(SRC)
+    if PATHS and os.path.exists(PATHS):
+        SP = SigPaths([p[0] for p in S.pts]); SP.apply_file(PATHS)
+        S.pts = [(i, la, lo, ped or (i in SP.foot and i not in SP.drive and len(R.names[i]) < 2)) for i, la, lo, ped in S.pts]
+        print('signal points with a footpath through them', len(SP.foot), 'a driveway', len(SP.drive), flush=True)
     junction, legs = Near(), []
     for nid, la, lo, ped in S.pts:
         if ped and len(R.names[nid]) < 2:
@@ -769,6 +788,222 @@ try:
 except Exception as e:
     print('State view step failed (road data is unaffected):', e, flush=True)
 
+# ---------------- Places for the search: shops, food, parks, schools... (data/places.json) and the outlines of the
+# bigger ones (data/shapes.json, only opened when you pick one). Everything is searched on the phone.
+PCAT = {
+ 'amenity': {'fast_food': 'Fast food', 'cafe': 'Cafe', 'restaurant': 'Restaurant', 'food_court': 'Food court', 'ice_cream': 'Ice cream', 'pub': 'Pub', 'bar': 'Bar', 'biergarten': 'Bar',
+   'fuel': 'Petrol station', 'charging_station': 'EV charger', 'car_wash': 'Car wash', 'car_rental': 'Car hire', 'vehicle_inspection': 'Mechanic', 'pharmacy': 'Pharmacy', 'hospital': 'Hospital',
+   'clinic': 'Medical centre', 'doctors': 'Medical centre', 'dentist': 'Dentist', 'veterinary': 'Vet', 'police': 'Police station', 'fire_station': 'Fire station', 'ambulance_station': 'Ambulance station',
+   'courthouse': 'Court', 'townhall': 'Town hall', 'community_centre': 'Community centre', 'library': 'Library', 'school': 'School', 'kindergarten': 'Kindergarten', 'childcare': 'Childcare',
+   'university': 'University', 'college': 'College', 'bank': 'Bank', 'atm': 'ATM', 'post_office': 'Post office', 'toilets': 'Toilets', 'place_of_worship': 'Church', 'cinema': 'Cinema', 'theatre': 'Theatre',
+   'nightclub': 'Bar', 'marketplace': 'Market', 'bbq': 'BBQ', 'parking': 'Car park', 'recycling': 'Recycling', 'waste_transfer_station': 'Tip', 'social_facility': 'Community service',
+   'prison': 'Prison', 'grave_yard': 'Cemetery', 'crematorium': 'Cemetery', 'arts_centre': 'Arts centre', 'boat_rental': 'Boat hire', 'animal_shelter': 'Animal shelter', 'events_venue': 'Venue'},
+ 'shop': {'supermarket': 'Supermarket', 'convenience': 'Convenience store', 'bakery': 'Bakery', 'butcher': 'Butcher', 'greengrocer': 'Fruit shop', 'chemist': 'Pharmacy', 'hardware': 'Hardware store',
+   'doityourself': 'Hardware store', 'trade': 'Hardware store', 'mall': 'Shopping centre', 'department_store': 'Department store', 'variety_store': 'Discount store', 'clothes': 'Clothes shop', 'shoes': 'Shoe shop',
+   'bicycle': 'Bike shop', 'motorcycle': 'Motorcycle shop', 'car': 'Car dealer', 'car_repair': 'Mechanic', 'car_parts': 'Car parts', 'tyres': 'Tyre shop', 'outdoor': 'Outdoor shop', 'fishing': 'Fishing shop',
+   'sports': 'Sports shop', 'pet': 'Pet shop', 'alcohol': 'Bottle shop', 'wine': 'Bottle shop', 'beverages': 'Bottle shop', 'hairdresser': 'Hairdresser', 'beauty': 'Beauty salon', 'electronics': 'Electronics shop',
+   'computer': 'Electronics shop', 'mobile_phone': 'Phone shop', 'florist': 'Florist', 'books': 'Book shop', 'newsagent': 'Newsagent', 'garden_centre': 'Plant nursery', 'furniture': 'Furniture shop',
+   'optician': 'Optometrist', 'laundry': 'Laundromat', 'dry_cleaning': 'Dry cleaner', 'tattoo': 'Tattooist', 'video_games': 'Game shop', 'games': 'Game shop', 'toys': 'Toy shop', 'charity': 'Op shop', 'second_hand': 'Op shop',
+   'deli': 'Deli', 'confectionery': 'Sweets', 'travel_agency': 'Travel agent', 'camera': 'Camera shop', 'photo': 'Camera shop', 'music': 'Music shop', 'musical_instrument': 'Music shop', 'jewelry': 'Jeweller', 'storage_rental': 'Storage'},
+ 'leisure': {'park': 'Park', 'playground': 'Playground', 'sports_centre': 'Sports centre', 'fitness_centre': 'Gym', 'swimming_pool': 'Swimming pool', 'water_park': 'Swimming pool', 'golf_course': 'Golf course', 'garden': 'Garden',
+   'nature_reserve': 'Reserve', 'stadium': 'Stadium', 'dog_park': 'Dog park', 'pitch': 'Sports ground', 'marina': 'Marina', 'track': 'Sports ground', 'bowling_alley': 'Bowling', 'ice_rink': 'Ice rink', 'slipway': 'Boat ramp',
+   'miniature_golf': 'Mini golf', 'amusement_arcade': 'Arcade', 'fishing': 'Fishing spot'},
+ 'tourism': {'attraction': 'Attraction', 'museum': 'Museum', 'gallery': 'Gallery', 'viewpoint': 'Lookout', 'camp_site': 'Camping', 'caravan_site': 'Caravan park', 'hotel': 'Hotel', 'motel': 'Motel', 'hostel': 'Hostel',
+   'guest_house': 'Guest house', 'apartment': 'Apartments', 'picnic_site': 'Picnic area', 'zoo': 'Zoo', 'theme_park': 'Theme park', 'wine_cellar': 'Winery'},
+ 'railway': {'station': 'Train station'}, 'natural': {'beach': 'Beach', 'peak': 'Mountain', 'cave_entrance': 'Cave'}, 'waterway': {'waterfall': 'Waterfall'},
+ 'boundary': {'national_park': 'National park'}, 'landuse': {'recreation_ground': 'Sports ground', 'cemetery': 'Cemetery', 'winter_sports': 'Ski field'}, 'craft': {'winery': 'Winery', 'brewery': 'Brewery'},
+ 'healthcare': {'laboratory': 'Pathology', 'physiotherapist': 'Physio', 'psychotherapist': 'Counsellor', 'blood_donation': 'Blood donation'}, 'aeroway': {'aerodrome': 'Airport'}, 'office': {'government': 'Government office'},
+}
+# a sports pitch by the sport played on it, so "skate park" and "basketball court" can be found
+SPORT = [('skateboard', 'Skate park'), ('skateboarding', 'Skate park'), ('australian_football', 'Footy oval'), ('soccer', 'Soccer pitch'), ('futsal', 'Futsal court'), ('basketball', 'Basketball court'),
+         ('netball', 'Netball court'), ('tennis', 'Tennis court'), ('cricket_nets', 'Cricket nets'), ('cricket', 'Cricket ground'),
+         ('bowls', 'Bowls club'), ('bmx', 'BMX track')]
+COURTS = {'Skate park', 'BMX track', 'Footy oval', 'Soccer pitch', 'Futsal court', 'Basketball court', 'Cricket nets'}      # listed even without a name (not tennis: most unnamed ones are in back yards)
+UNNAMED_OK = COURTS | {'Toilets', 'Playground', 'EV charger', 'BBQ', 'Dog park', 'ATM', 'Boat ramp', 'Picnic area'}      # worth finding even without a name
+SHAPED = {'Park', 'Reserve', 'Garden', 'Golf course', 'Sports ground', 'Shopping centre', 'School', 'Hospital', 'University', 'College', 'National park', 'Cemetery', 'Zoo', 'Theme park', 'Stadium', 'Dog park', 'Airport', 'Racecourse', 'Sports centre'}
+
+def pcat(t):
+    for key in ('amenity', 'shop', 'tourism', 'leisure', 'railway', 'healthcare', 'craft', 'natural', 'waterway', 'boundary', 'landuse', 'aeroway', 'office'):
+        v = t.get(key)
+        if not v:
+            continue
+        c = PCAT[key].get(v)
+        if c:
+            return c
+        if key == 'shop' and v not in ('vacant', 'no'):
+            return 'Shop'
+    return None
+
+class Pois(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.out = []      # name, category, lat, lon, address, suburb, outline or None
+    def take(self, t):
+        c = pcat(t)
+        if c and t.get('sport'):
+            sp = t.get('sport').replace(' ', '').split(';')
+            if 'horse_racing' in sp and t.get('name'):
+                c = 'Racecourse'
+            elif t.get('leisure') == 'pitch':
+                c = next((v for k, v in SPORT if k in sp), c)
+            elif t.get('leisure') == 'sports_centre' and len(sp) == 1:
+                c = {'tennis': 'Tennis court', 'bowls': 'Bowls club', 'skateboard': 'Skate park', 'bmx': 'BMX track'}.get(sp[0], c)
+        if not c or t.get('access') == 'private' and (c in COURTS or c in ('Swimming pool', 'Car park', 'Toilets', 'Playground', 'EV charger', 'Tennis court')) or t.get('disused') == 'yes':
+            return None
+        if c == 'Church':
+            c = {'christian': 'Church', 'muslim': 'Mosque', 'jewish': 'Synagogue', 'buddhist': 'Temple', 'hindu': 'Temple', 'sikh': 'Temple'}.get(t.get('religion'), 'Place of worship')
+        nm = (t.get('name') or t.get('brand') or t.get('operator') or '').strip()
+        if t.get('leisure') and re.fullmatch(r'((court|pitch|oval|field|ground)s? *(no\.?)?|#)? *[0-9]+[a-z]?', nm, re.I):
+            nm = ''        # "Court 3" is no use in a list
+        if not nm and c not in UNNAMED_OK:
+            return None
+        st = (t.get('addr:street') or '').strip()
+        ad = ((t.get('addr:housenumber') or '').strip() + ' ' + st).strip() if st else ''
+        return nm[:70], c, ad[:60], (t.get('addr:suburb') or t.get('addr:city') or '').strip()
+    def node(self, n):
+        r = self.take(n.tags)
+        if r and n.location.valid():
+            self.out.append((r[0], r[1], n.location.lat, n.location.lon, r[2], r[3], None))
+    def area(self, a):   # closed ways and multipolygons
+        r = self.take(a.tags)
+        if not r:
+            return
+        try:
+            rings = [[(n.lat, n.lon) for n in o] for o in a.outer_rings()]
+        except Exception:
+            return
+        rings = [q for q in rings if len(q) >= 4]
+        if not rings:
+            return
+        big = max(rings, key=ring_area)
+        la, lo = middle(big)
+        self.out.append((r[0], r[1], la, lo, r[2], r[3], rings if r[1] in SHAPED and ring_area(big) > 1500 else None))
+
+def ring_area(g):   # square metres
+    k = math.cos(g[0][0] * math.pi / 180) * 111320
+    return abs(sum((g[i - 1][1] - g[0][1]) * k * (g[i][0] - g[0][0]) * 111320 - (g[i][1] - g[0][1]) * k * (g[i - 1][0] - g[0][0]) * 111320 for i in range(1, len(g)))) / 2
+
+def middle(g):   # centre of gravity of the outline
+    x = y = s = 0.0
+    a0, o0 = g[0]
+    for i in range(1, len(g)):
+        ax, ay, bx, by = g[i - 1][1] - o0, g[i - 1][0] - a0, g[i][1] - o0, g[i][0] - a0
+        c = ax * by - bx * ay
+        s += c; x += (ax + bx) * c; y += (ay + by) * c
+    if abs(s) < 1e-14:
+        return sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)
+    return a0 + y / (3 * s), o0 + x / (3 * s)
+
+def thin(g, tol):   # drop points that hardly change the outline (tol in metres), keeping it closed
+    k = math.cos(g[0][0] * math.pi / 180) * 111320
+    P_ = [(q[1] * k, q[0] * 111320) for q in g]
+    keep = {0, len(g) - 1, len(g) // 2}
+    st = [(0, len(g) // 2), (len(g) // 2, len(g) - 1)]
+    while st:
+        a, c = st.pop()
+        ax, ay = P_[a]; dx, dy = P_[c][0] - ax, P_[c][1] - ay; L = math.hypot(dx, dy)
+        m, md = -1, tol
+        for i in range(a + 1, c):
+            d = abs((P_[i][0] - ax) * dy - (P_[i][1] - ay) * dx) / L if L > 0.1 else math.hypot(P_[i][0] - ax, P_[i][1] - ay)
+            if d > md:
+                m, md = i, d
+        if m > 0:
+            keep.add(m); st += [(a, m), (m, c)]
+    return [g[i] for i in sorted(keep)]
+
+places_out = shapes_out = None
+if POIS and os.path.exists(POIS):
+    try:
+        t0 = time.time()
+        PO = Pois(); PO.apply_file(POIS, locations=True)
+        sub = [(la, lo, nm) for k in cells.values() for la, lo, nm in k['p']]
+        subs, sgrid = [], {}
+        for la, lo, nm in sub:
+            subs.append([nm, int(round((la + 39.3) * 1e4)), int(round((lo - 140.9) * 1e4))])
+            sgrid.setdefault((int(la * 10), int(lo * 10)), []).append((la, lo, len(subs) - 1))
+        def suburb(la, lo, want):
+            best, bd, near = -1, 1e9, []
+            for r in (1, 3):
+                for i in range(-r, r + 1):
+                    for j in range(-r, r + 1):
+                        near += sgrid.get((int(la * 10) + i, int(lo * 10) + j), [])
+                if near:
+                    break
+            k = math.cos(la * math.pi / 180)
+            for a, o, ix in near:
+                d = (a - la) ** 2 + ((o - lo) * k) ** 2
+                if want and subs[ix][0].lower() == want and d < 0.008:
+                    return ix        # the address says which suburb it's in
+                if d < bd:
+                    best, bd = ix, d
+            return best
+        names, nidx, cats, cidx, addr, aidx, flat, shp, seen = [], {}, [], {}, [], {}, [], {}, {}
+        def ix(L, D, v):
+            if v not in D:
+                D[v] = len(L); L.append(v)
+            return D[v]
+        # areas first, so a shop mapped as both a building and a point keeps its outline and appears once
+        PO.out.sort(key=lambda q: (q[6] is None, q[0]))
+        n = 0
+        for nm, c, la, lo, ad, sb, rings in PO.out:
+            k = (nm, c, int(la * 1000), int(lo * 1000))
+            if any((nm, c, k[2] + i, k[3] + j) in seen and hav(la, lo, *seen[(nm, c, k[2] + i, k[3] + j)]) < (90 if nm or c in COURTS else 25) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+                continue
+            seen[k] = (la, lo)
+            flat += [ix(names, nidx, nm), ix(cats, cidx, c), int(round((la + 39.3) * 1e5)), int(round((lo - 140.9) * 1e5)), suburb(la, lo, sb.lower()), ix(addr, aidx, ad) if ad else -1]
+            if rings:
+                gs = []
+                for g in sorted(rings, key=ring_area, reverse=True)[:4]:
+                    A = ring_area(g)
+                    if A < 1500:
+                        continue
+                    t = thin(g, 5 if A < 5e4 else 12 if A < 1e6 else 45 if A < 5e7 else 150)
+                    out, pa, po = [], 0, 0
+                    for q in t:
+                        a, o = int(round((q[0] + 39.3) * 1e5)), int(round((q[1] - 140.9) * 1e5))
+                        out += [a - pa, o - po]; pa, po = a, o
+                    if len(out) >= 8:
+                        gs.append(out)
+                if gs:
+                    shp[n] = gs
+            n += 1
+        places_out = json.dumps({'n': names, 'c': cats, 'a': addr, 's': subs, 'p': flat}, separators=(',', ':'), ensure_ascii=False)
+        shapes_out = json.dumps(shp, separators=(',', ':'))
+        print('search places', n, 'names', len(names), 'outlines', len(shp), 'MB %.1f + %.1f' % (len(places_out.encode()) / 1e6, len(shapes_out) / 1e6), 'in %.0f s' % (time.time() - t0), flush=True)
+        print('  ' + ', '.join('%s %d' % kv for kv in collections.Counter(cats[flat[i + 1]] for i in range(0, len(flat), 6)).most_common(25)), flush=True)
+    except Exception as e:
+        print('Place search step failed (road data is unaffected):', repr(e), flush=True)
+
+# ---------------- Safety check: never replace good data with a half-empty build ----------------
+COUNTS = {'cells': len(cells), 'main roads': sum(len(c['m']) for c in cells.values()), 'streets': sum(len(c['s']) for c in cells.values()),
+          'lights': sum(len(c['t']) for c in cells.values()), 'roundabouts': sum(len(c['r']) for c in cells.values()), 'cameras': sum(len(c['c']) for c in cells.values()),
+          'suburbs': sum(len(c['p']) for c in cells.values())}
+if places_out:
+    COUNTS['search places'] = n
+def old_counts():
+    try:
+        with open(os.path.join(OUT, 'meta.json')) as f:
+            m = json.load(f)
+        if m.get('counts'):
+            return m['counts']
+        c = {k: 0 for k in COUNTS if k != 'search places'}    # data from before 1.16: count it
+        c['cells'] = len(m['cells'])
+        for k in m['cells']:
+            with open(os.path.join(OUT, 'c', k + '.json'), encoding='utf-8') as f:
+                d = json.load(f)
+            for nm, key in (('main roads', 'm'), ('streets', 's'), ('lights', 't'), ('roundabouts', 'r'), ('cameras', 'c'), ('suburbs', 'p')):
+                c[nm] += len(d.get(key, []))
+        return c
+    except Exception:
+        return {}
+OLD = old_counts()
+print('counts now ', COUNTS, flush=True)
+print('counts last', OLD, flush=True)
+short_ = ['%s %d -> %d' % (k, OLD[k], COUNTS.get(k, 0)) for k in OLD if OLD[k] >= 50 and COUNTS.get(k, 0) < 0.7 * OLD[k]]
+if short_ and os.environ.get('FORCE_DATA') != '1':
+    print('STOPPED: the new data is missing too much, so last month\'s data stays: ' + '; '.join(short_), flush=True)
+    sys.exit(1)
+
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(os.path.join(OUT, 'c'))
 keys = []
@@ -791,7 +1026,13 @@ ws = json.dumps(wide, separators=(',', ':'), ensure_ascii=False)
 with open(os.path.join(OUT, 'wide.json'), 'w', encoding='utf-8') as f:
     f.write(ws)
 print('state view: roads', len(wide['r']), 'road names', len(wide['n']), 'towns', len(wide['t']), 'MB %.2f' % (len(ws.encode('utf-8')) / 1e6), flush=True)
-meta = {'version': int(time.time()), 'cells': sorted(keys)}
+for nm_, txt_ in (('places.json', places_out), ('shapes.json', shapes_out)):
+    if txt_:
+        with open(os.path.join(OUT, nm_), 'w', encoding='utf-8') as f:
+            f.write(txt_)
+meta = {'version': int(time.time()), 'cells': sorted(keys), 'counts': COUNTS}
+if places_out:
+    meta['places'] = 1
 with open(os.path.join(OUT, 'meta.json'), 'w') as f:
     json.dump(meta, f, separators=(',', ':'))
 print('cells', len(keys), 'junctions', njunc, 'gaps', ngap, 'traffic lights', nsig, 'cameras', ncam, 'exits', nexit, 'MB raw %.1f' % (total / 1e6), flush=True)
