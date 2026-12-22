@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.17</title>
+<title>Heading · 1.18</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -1385,6 +1385,29 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     return c;
   }
+  // 1.18: some ramps are named in the map data as if they were roads ("Hoddle Street Offramp", "Calder In - Western Ring Out Ramp").
+  // They're ramps: they go with the other ramps, never on the road sign or as a cross road, and an exit is called by the road it leads to.
+  var RAMP_NM = /(?:\b(?:on|off|in|out)[ -]?ramp|\bramp of{0,2})$/i;
+  function tidyCell(d) {
+    if (!d || !d.m) return d;
+    var z = d.z || (d.z = []), names = {};
+    d.m = d.m.filter(function (w) { if (!RAMP_NM.test(w[1] || '')) { if (w[1]) names[w[1]] = Math.max(names[w[1]] || 0, w[0] + 1); return true; } z.push(w[2]); return false; });
+    if (d.s) d.s = d.s.filter(function (w) { return !/(?:on|off)[ -]?ramp$/i.test(w[0] || ''); });
+    if (d.j) d.j.forEach(function (j) { [2, 3].forEach(function (i) { if (j[i] && j[i].some(function (n) { return RAMP_NM.test(n); })) j[i] = j[i].filter(function (n) { return !RAMP_NM.test(n); }); }); });
+    function leads(n) {   // "Tullamarine In - Mickleham Ramp Of" leads to Mickleham Road
+      if (/^(service_centre|rest_area)$/i.test(n)) return /^s/i.test(n) ? 'Service Centre' : 'Rest Area';
+      if (!RAMP_NM.test(n)) return n;
+      var p = n.replace(/\s*(?:\b(?:on|off|in|out)[ -]?ramp|\bramp of{0,2})$/i, '').split(/\b(?:in|out)\s*-\s*/i), b = p[p.length - 1].replace(/\bFwy\b/i, 'Freeway').trim(), best = '';
+      if (p.length < 2) return b;
+      Object.keys(names).forEach(function (q) { if (q.toLowerCase().indexOf(b.toLowerCase() + ' ') === 0 && (!best || names[q] > names[best])) best = q; });
+      return best || b;
+    }
+    if (d.x) d.x = d.x.filter(function (x) { return !RAMP_NM.test(x[5] || ''); }).map(function (x) {
+      var n = leads(x[3] || ''); if (n === x[3]) return x;
+      x = x.slice(); x[3] = baseRoad(n) === baseRoad(x[5] || '') ? '' : n; return x;
+    });
+    return d;
+  }
   function cellKey(lat, lon) { return Math.floor((lon + 180) * 10) + '_' + Math.floor((lat + 90) * 10); }
   function loadCell(k) {
     if (localCells[k]) return Promise.resolve(localCells[k]);
@@ -1392,7 +1415,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (localLoading[k]) return localLoading[k];
     localLoading[k] = fetch('data/c/' + k + '.json?v=' + LOCAL.version)
       .then(function (r) { if (!r.ok) throw new Error('cell'); return r.json(); })
-      .then(function (d) { localCells[k] = d; delete localLoading[k]; return d; })
+      .then(function (d) { localCells[k] = tidyCell(d); delete localLoading[k]; return d; })
       .catch(function () { delete localLoading[k]; return null; });
     return localLoading[k];
   }
@@ -1412,13 +1435,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         var t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
         var px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
         if (d >= maxD) continue;
-        var ok = true;
-        if (hd != null) { var a = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)); ok = a <= 35 || a >= 145; }
-        var f = found[w.name];
-        if (!f || d < f.d) found[w.name] = { name:w.name, d:d, ok:ok, sp:w.sp || 0 };
+        var a = 0;
+        if (hd != null) { a = Math.abs(diff(norm(Math.atan2(dx, dy) * 180 / Math.PI), hd)); if (a > 90) a = 180 - a; }
+        var f = found[w.name] || (found[w.name] = { name:w.name, d:1e9, od:1e9, sp:0, a:90, fw:!!w.fw });
+        if (d < f.d) { f.d = d; f.sp = w.sp || 0; }
+        if (a <= 35 && d < f.od) { f.od = d; f.a = a; }
       }
     }
-    return Object.keys(found).map(function (n) { return found[n]; }).sort(function (x, y) { return x.d - y.d; });
+    return Object.keys(found).map(function (n) { var f = found[n]; f.ok = f.od <= f.d + 6; return f; }).sort(function (x, y) { return x.d - y.d; });
   }
   // Decide the current road from one GPS fix.
   //  - nearest road running your way, clearly closer than the current one: switch;
@@ -1438,23 +1462,34 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function connected(a, b, lat, lon) {   // do roads a and b meet within ~200 m of here?
     var ck = a + '|' + b + '|' + Math.round(lat * 500) + ',' + Math.round(lon * 500), now = Date.now(), c = connCache[ck];
     if (c && now - c.t < 30000) return c.v;
-    var kx = 111320 * Math.cos(lat * Math.PI / 180), pad = 0.0025, A = [], B = [], v = false, i, j, k, q;
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), pad = 0.0025, A = [], B = [], v = false, i;
     for (i = 0; i < snapWays.length; i++) {
       var w = snapWays[i];
       if (lat < w.b[0] - pad || lat > w.b[1] + pad || lon < w.b[2] - pad * 1.3 || lon > w.b[3] + pad * 1.3) continue;
       var n = rkey(w.name); if (n === a) A.push(w); else if (n === b) B.push(w);
     }
-    outer:
-    for (i = 0; i < B.length; i++) for (j = 0; j < B[i].g.length; j++) {
-      q = B[i].g[j];
-      if (Math.abs(q.lat - lat) > 0.002 || Math.abs(q.lon - lon) > 0.0026) continue;
-      for (k = 0; k < A.length; k++) for (var m = 1; m < A[k].g.length; m++) if (segD(q.lat, q.lon, A[k].g[m - 1], A[k].g[m], kx) < 12) { v = true; break outer; }
+    // 1.18: they have to share a point. Within 12 m used to be enough, so a freeway on stilts over a street, or a tunnel's lanes
+    // beside a freeway's, always counted as joined to it. A freeway only joins a street where one of them ends.
+    function meet(P, Q) {
+      return P.some(function (w) { return w.g.some(function (q, j) {
+        if (Math.abs(q.lat - lat) > 0.002 || Math.abs(q.lon - lon) > 0.0026) return false;
+        return Q.some(function (z) {
+          if (z.fw && !w.fw) return false;   // looked at the other way round
+          for (var m = 1; m < z.g.length; m++) if (segD(q.lat, q.lon, z.g[m - 1], z.g[m], kx) < 3) return !w.fw || !!z.fw || stops(P, w, q, j);
+          return false;
+        });
+      }); });
     }
+    function stops(P, w, q, j) {   // the freeway really finishes at q: none of its pieces carries on from there
+      return (j === 0 || j === w.g.length - 1) && !P.some(function (o) { return o !== w && (dist(o.g[0].lat, o.g[0].lon, q.lat, q.lon) < 2 || dist(o.g[o.g.length - 1].lat, o.g[o.g.length - 1].lon, q.lat, q.lon) < 2); });
+    }
+    v = meet(B, A) || meet(A, B);
     connCache[ck] = { t:now, v:v };
     if (Object.keys(connCache).length > 400) connCache = {};
     return v;
   }
-  var crossN = 0;
+  var crossN = 0, doubtT = 0, roadSure = 0;   // roadSure: fixes in a row with no other road close by
+  function onDist() { return Math.max(18, Math.min(27, (fix && fix.acc || 6) * 2.2)); }   // 1.18: how far off its line still counts as on a road: a little more when the GPS is poor
   function roadFromFix(lat, lon, hd, turning) {
     var all = roadsNear(lat, lon, hd, 30), cur = rkey(lastRoad), i;
     var list = all.filter(function (r) { return r.name !== '~'; });
@@ -1471,23 +1506,32 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var curE = null, byKey = {}, next = {};
     list.forEach(function (r) { var k = rkey(r.name); if (!byKey[k]) byKey[k] = r; });
     curE = cur ? byKey[cur] || null : null;
-    var lost = !curE || curE.d > 20;
+    var lost = !curE || curE.d > onDist() + 2, kmh = fix && fix.v ? fix.v * 3.6 : 0;
+    if (!cur) roadSure = 0;
+    else if (curE && curE.ok && curE.d < 12 && roadSure < 3) roadSure = list.some(function (r) { return r.ok && rkey(r.name) !== cur && r.d < curE.d + 12; }) ? 0 : roadSure + 1;
     Object.keys(byKey).forEach(function (k) {
-      var r = byKey[k], e = -0.5 * (r.d / sig) * (r.d / sig);           // closer is likelier
+      var r = byKey[k], bk = baseRoad(k), main = bk !== k ? byKey[bk] : null, rd = main && main.ok ? r.d + (k === cur ? 3 : Math.max(3.5, Math.min(7, acc * 0.8))) : r.d;   // 1.18: a service road next to its main road has to be clearly the nearer one
+      var e = -0.5 * (rd / sig) * (rd / sig);           // closer is likelier
       if (hd != null && !r.ok) e -= turning ? 1 : 5;                        // runs across your direction of travel
-      if (cur && k !== cur && !lost && !connected(cur, k, lat, lon)) e -= 4;   // no junction to it from your road
+      if (hd != null && r.ok && !turning && r.a > 6) e -= 0.5 * Math.pow((r.a - 6) / 14, 2);   // 1.18: where roads part at a shallow angle, the one running more nearly your way
+      if (cur && k !== cur && !lost && !connected(cur, k, lat, lon)) e -= roadSure >= 3 ? 4 : Math.min(1.5, 0.3 + (Date.now() - roadSince) / 20000);   // no junction to it from your road
+      // 1.18: one road right over or beside another: how fast you're going says which is likelier
+      if (r.fw) e -= kmh < 45 ? 0.5 : kmh < 75 ? 0.25 : 0; else if (r.sp && kmh > r.sp + 10) e -= Math.min(2, (kmh - r.sp - 10) * 0.08);
       next[k] = 0.6 * (k in mmScore ? mmScore[k] : -1.5) + e;              // remembers the last few fixes
     });
     mmScore = next;
     var best = null;
-    Object.keys(next).forEach(function (k) { if (byKey[k].d < 18 && (best == null || next[k] > next[best])) best = k; });
+    Object.keys(next).forEach(function (k) { if (byKey[k].d < onDist() && (best == null || next[k] > next[best])) best = k; });
+    doubtT = best != null && best !== cur && byKey[best].ok && byKey[best].d + 10 < (curE ? curE.d : 30) ? Date.now() : 0;   // 1.18: the sign is about to change
     var pick = null;
-    if (best != null && best !== cur && (lost || next[best] > next[cur] + 1)) pick = byKey[best];
+    // 1.18: two roads side by side (a tunnel's lanes beside the freeway's, a service road): GPS wanders, so it takes a clearer win once you've been on yours a while
+    var side = best != null && curE && byKey[best].ok && curE.ok && curE.d < 14 && fix && fix.v >= 8;
+    if (best != null && best !== cur && (lost || next[best] > next[cur] + (side ? (roadSure >= 3 ? 1 : 1.5) + Math.min(roadSure >= 3 && curE.fw ? 2 : 1, (Date.now() - roadSince) / 12000) : 1))) pick = byKey[best];
     // 1.14: driving straight through an intersection, the cross street can be the closest line for a moment. You can't be
     // on a road that runs across you unless you're turning, so it has to last 4 fixes before the sign believes it.
     if (pick && cur && hd != null && !pick.ok && !turning && ++crossN < 4) pick = null; else crossN = pick || (best != null && byKey[best].ok) ? 0 : crossN;
-    if (pick) { snapName = pick.name; snapAt = Date.now(); setRoadNow(pick.name); }
-    else if (curE && curE.d < 18) { snapName = lastRoad; snapAt = Date.now(); }
+    if (pick) { doubtT = 0; snapName = pick.name; snapAt = Date.now(); setRoadNow(pick.name); }
+    else if (curE && curE.d < onDist()) { snapName = lastRoad; snapAt = Date.now(); }
   }
   // Short history of the phone compass, to tell when you are turning right now.
   var cHist = [], rawCompass = null;
@@ -1647,7 +1691,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   function offRoadCheck(lat, lon) {
     var near = roadsNear(lat, lon, null, 150).filter(function (r) { return r.name !== '~'; });
-    var onRd = !!ramp || roadsNear(lat, lon, null, 18).length > 0 || onRamp(lat, lon);
+    var onRd = !!ramp || roadsNear(lat, lon, null, onDist()).length > 0 || onRamp(lat, lon);
     var sg = $('sign');
     if (onRd) {
       offCount = 0;
@@ -1655,15 +1699,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       offRoad = false; sg.classList.remove('off'); signLabel();
       shownRoad = '';   // back on a road: switch straight to the normal sign, no yellow flash
       sg.classList.remove('changed');
-      var pk = near.filter(function (r) { return r.d < 18; })[0];
+      var pk = near.filter(function (r) { return r.d < onDist(); })[0];
       if (pk) setRoadNow(pk.name); else if (lastRoad) setStreet(lastRoad);
       sg.classList.remove('changed');
       return;
     }
     // 1.14: driving along beside your own road at speed is GPS drifting wide, not you leaving it
     if (!offRoad && fix && fix.v >= 5 && fix.h != null && lastRoad &&
-        roadsNear(lat, lon, fix.h, 35).some(function (r) { return r.ok && rkey(r.name) === rkey(lastRoad); })) { offCount = 0; return; }
-    if (++offCount < 2) return;
+        roadsNear(lat, lon, fix.h, 35).some(function (r) { return r.ok && baseRoad(r.name) === baseRoad(lastRoad); })) { offCount = 0; return; }
+    if (++offCount < (fix && fix.acc > 20 ? 6 : fix && fix.acc > 12 ? 4 : 2)) return;   // 1.18: a poor GPS has to say so for longer
     offRoad = true; shownRoad = ''; sg.classList.remove('changed'); sg.classList.add('off');
     ramp = null; signLabel();
     if (near.length) { say('Near ' + shortRoad(near[0].name)); $('offDist').textContent = Math.round(near[0].d) + ' m'; }
@@ -1738,7 +1782,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     else e.next.forEach(function (n) { rampDests(n.r, n.r.len[n.i], out, seen, dep + 1); });
     return out;
   }
-  function rampFam(r, f) { if (f[r.id]) return; f[r.id] = 1; rampOuts(r).forEach(function (o) { rampFam(o.r, f); }); rampEnd(r).next.forEach(function (n) { rampFam(n.r, f); }); }
+  function rampFam(r, f, s) {   // this ramp and every one still to come from s metres along it
+    if (f[r.id]) return; f[r.id] = 1;
+    rampOuts(r).forEach(function (o) { if (o.s > s - 5) rampFam(o.r, f, 0); }); rampEnd(r).next.forEach(function (n) { rampFam(n.r, f, n.r.len[n.i]); });
+  }
   function rampWhere(q) {
     var out = [];
     q.near.forEach(function (n) { rampDests(n.r, n.s, [], {}, 0).forEach(function (e) { if (!out.some(function (x) { return baseRoad(x.name) === baseRoad(e.name); })) out.push(e); }); });
@@ -1755,9 +1802,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     rgOf().L.forEach(function (r) {
       if (lat < r.b[0] || lat > r.b[1] || lon < r.b[2] || lon > r.b[3]) return;
       for (var i = 1; i < r.g.length; i++) {
-        var d = segD(lat, lon, r.g[i - 1], r.g[i], kx), sc = d + (ramp && !ok[r.id] ? 6 : 0);
-        if (d > 25 || Math.abs(diff(brg(r.g[i - 1], r.g[i]), hd)) > 40) continue;
-        if (!all[r.id] || sc < all[r.id].sc) all[r.id] = { r:r, i:i - 1, d:d, sc:sc };
+        var d = segD(lat, lon, r.g[i - 1], r.g[i], kx), sc = d + (ramp && !ok[r.id] ? 6 : 0), ha;
+        if (d > 25 || (ha = Math.abs(diff(brg(r.g[i - 1], r.g[i]), hd))) > 40) continue;
+        if (!all[r.id] || sc < all[r.id].sc) all[r.id] = { r:r, i:i - 1, d:d, sc:sc, a:ha };
         if (!best || sc < best.sc) best = all[r.id];
       }
     });
@@ -1767,7 +1814,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     }
     if (best) {
       spot(best); best.near = [best];
-      for (var q in all) if (all[q] !== best && all[q].sc < best.sc + 9) { spot(all[q]); best.near.push(all[q]); }   // side by side just after a split: GPS can't tell yet
+      for (var q in all) if (all[q] !== best && all[q].sc < best.sc + Math.max(9, Math.min(16, (fix && fix.acc || 6) * 1.4)) && (!ramp || ok[q])) { spot(all[q]); best.near.push(all[q]); }   // side by side just after a split: GPS can't tell yet
     }
     return best;
   }
@@ -1779,13 +1826,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   function rampCheck(lat, lon, hd) {   // called for every moving fix. true: you're on a ramp, so leave the road name to this
     if (!rampList.length || hd == null) return !!ramp;
-    var r = rampNear(lat, lon, hd), cur = rkey(lastRoad), road = null;
-    roadsNear(lat, lon, hd, 30).forEach(function (q) { if (!road && (q.ok || (!ramp && rkey(q.name) === cur))) road = q; });
+    var r = rampNear(lat, lon, hd), cur = rkey(lastRoad), road = null, fwy = !ramp && (roadRank[lastRoad] || 0) >= 4;
+    // 1.18: you can only leave a freeway by a ramp, so a street or service road that just runs beside it doesn't count
+    roadsNear(lat, lon, hd, 30).forEach(function (q) { if (!road && (q.ok || (!ramp && rkey(q.name) === cur)) && !(fwy && r && rkey(q.name) !== cur && (roadRank[q.name] || 0) < 4 && !connected(cur, rkey(q.name), lat, lon))) road = q; });
     var dr = road ? road.d : 30, ds, to;
     if (!ramp) {
-      var x = r && r.d < 14 ? dr - r.d : -9;
-      rampE = x >= 12 ? rampE + 1.5 : x >= 7 ? rampE + 1 : x >= 3 ? rampE : 0;
-      if (rampE < 3) return false;
+      // 1.18: weighed against how good the GPS is. A poor signal drifting towards the exit for a few seconds isn't you taking it.
+      var sg = Math.max(4, (fix && fix.acc || 6) * 0.8), dm = Math.max(0, dr - 4), x = -1;
+      if (r && r.d < Math.max(14, sg * 2)) x = Math.min(2.5, (dm * dm - r.d * r.d) / (2 * sg * sg) + (road ? Math.max(-1, Math.min(1, (road.a * road.a - r.a * r.a) / 72)) : 0.5));
+      rampE = x > 0.3 ? rampE * 0.95 + x : x > -0.2 ? rampE * 0.7 : 0;
+      if (rampE < 3.6 || x < 0.6) return false;
       if (rampLeft(r.r, r.s) < 60) { rampE = 0; return false; }
       ds = rampWhere(r);
       // a slip lane at an ordinary intersection isn't worth a mention: a freeway has to be at one end or the other
@@ -1793,10 +1843,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (ds.length !== 1 && !lastRoad) return false;
       np = npW = npTurn = null; offT = onT = 0; rampMiss = rampOff = 0;   // what was showing belongs to the road you've left
     } else {
-      if (!r || r.d > 22) { if (++rampMiss >= 2) { rampLeave(); return false; } return true; }
+      if (!r || r.d > 22) { if (++rampMiss >= (fix && fix.acc > 15 ? 8 : fix && fix.acc > 8 ? 4 : 2)) { rampLeave(); return false; } return true; }
       rampMiss = 0;
-      if (road && road.name !== '~' && road.d + 6 < r.d) { if (++rampOff >= 3) { rampLeave(); return false; } } else rampOff = 0;
-      ds = rampWhere(r);
+      ds = ramp.amb && ramp.one < 2 && r.near.length === 1 && ramp.ds ? ramp.ds : rampWhere(r);   // 1.18: just past a split, both names stay until it has been clear for 3 fixes
+      if (road && road.name !== '~' && road.d + 6 < r.d) {   // a road beside the ramp that it doesn't lead to has to be nearer for longer
+        rampOff += ramp.from === rkey(road.name) || ds.some(function (e) { return baseRoad(e.name) === baseRoad(road.name); }) ? 1 : 0.4;
+        if (rampOff >= (fix && fix.acc > 15 ? 6 : 3)) { rampLeave(); return false; }
+      } else rampOff = 0;
     }
     if (ds.length > 1) { var nd = ds.filter(function (d) { return d.name; }); if (nd.length === ds.length - 1 && nd.length === 1 && nd[0].fw) ds = nd; }   // an unnamed service track off a freeway ramp doesn't count
     to = ds.length === 1 ? ds[0].name : '';
@@ -1806,8 +1859,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var fs = ds.length === 3 ? ds.filter(function (d) { return d.fw; }) : ds;   // two freeways and a street exit: name the freeways
     var two = fs.length === 2 && fs[0].name && fs[1].name ? fs.map(function (d) { return fwyShort(d.name); }).sort() : null; two = two && (two[0] + two[1]).length <= 32 ? two.join(' / ') : '';
     if (ramp && ramp.to !== to) np = npW = null;
-    var fam = ramp ? ramp.fam : {}; if (!ramp) rampFam(r.r, fam);   // every ramp you could reach from where you got on
-    ramp = { fam:fam, r:r.r, i:r.i, s:r.s, to:to, two:two, fw:!!(ds.length === 1 && ds[0].fw), amb:ds.length > 1 && r.near.length > 1 };
+    // every ramp you could reach from here. Clear of a split for 2 fixes, the other branch no longer counts (it used to come and go)
+    var one = ramp && r.near.length === 1 && (ramp.r === r.r || ramp.one > 0) ? ramp.one + 1 : 0, fam = ramp ? ramp.fam : {};
+    if (!ramp) r.near.forEach(function (n) { rampFam(n.r, fam, n.s); }); else if (one === 3) { fam = {}; rampFam(r.r, fam, r.s); }
+    ramp = { from:ramp ? ramp.from : cur, one:one, fam:fam, r:r.r, i:r.i, s:r.s, to:to, two:two, fw:!!(ds.length === 1 && ds[0].fw), amb:ds.length > 1 && (r.near.length > 1 || (!!ramp && ramp.amb && one < 3)), ds:ds, near:r.near.map(function (q) { return { r:q.r, i:q.i, s:q.s }; }) };
     signLabel();
     if (to && (rkey(to) !== cur || signWant !== shortRoad(to))) setRoadNow(to);
     else if (two && signWant !== two) { say(two); shownRoad = two; }
@@ -1818,20 +1873,53 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var RW = { ramp:true }, inRW = false;
   // The road follower, on a ramp: along it to its end and on down the freeway it joins. It stops where the ramp splits or
   // meets a street, because which way you'll go from there isn't known.
+  // 1.18: most exits split just before the street (left turn, right turn). If every way off comes out at the same set of lights, those
+  // lights are what's next whichever side you take. Before, following the ramp stopped at the split and they never showed.
+  var litKey = '', litVal = null;
+  function rampLeaves(r, s, path, out, dep) {
+    if (dep > 10 || out.length > 8) return;
+    path = path.concat([r]);
+    rampOuts(r).forEach(function (o) { if (o.s > s + 8) rampLeaves(o.r, 0, path, out, dep + 1); });
+    var e = rampEnd(r);
+    if (e.name || e.end) out.push({ path:path, r:r, e:e }); else e.next.forEach(function (n) { rampLeaves(n.r, n.r.len[n.i], path, out, dep + 1); });
+  }
+  function litLeaf() {
+    var st = ramp.near || [ramp], key = rampKey + '|' + ctlList.length + '|' + st.map(function (q) { return q.r.id + ':' + Math.round(q.s / 10); }).join('/');
+    if (key === litKey) return litVal;
+    litKey = key; litVal = null;
+    var L_ = [], best = 60;
+    st.forEach(function (q) { rampLeaves(q.r, q.s, [], L_, 0); });
+    if (L_.length < 2 || L_.some(function (x) { return x.e.fw || dist(x.e.p.lat, x.e.p.lon, L_[0].e.p.lat, L_[0].e.p.lon) > 130; })) return null;
+    L_.forEach(function (x) {
+      var g = x.r.g, kx = 111320 * Math.cos(x.e.p.lat * Math.PI / 180);
+      ctlList.forEach(function (c) {
+        if (c.k !== 'L' || c.p) return;
+        var d = dist(c.lat, c.lon, x.e.p.lat, x.e.p.lon); if (d > 60) return;
+        if (d > 25) { var on = false; for (var i = 1; i < g.length; i++) if (segD(c.lat, c.lon, g[i - 1], g[i], kx) < 8) on = true; if (!on) return; }
+        if (d < best) { best = d; litVal = x; }
+      });
+    });
+    return litVal;
+  }
   function rampWalk(lat, lon, hd, maxD, visit, anyRoad) {
-    if (ramp.amb) return 0;   // just past a split: which side you took isn't clear yet
-    var r = ramp.r, s = ramp.s, i = ramp.i, acc = 0, n = 0, g = r.g, kx = 111320 * Math.cos(lat * Math.PI / 180);
+    var lit = litLeaf(), st = ramp, pi = 0;
+    if (lit && ramp.near) ramp.near.forEach(function (q) { if (q.r === lit.path[0]) st = q; });
+    if (lit && st.r !== lit.path[0]) lit = null;
+    if (ramp.amb && !lit) return 0;   // just past a split: which side you took isn't clear yet
+    var r = st.r, s = st.s, i = st.i, acc = 0, n = 0, g = r.g, kx = 111320 * Math.cos(lat * Math.PI / 180);
     // where you are along it now (the arrow glides between fixes)
     var bd = 40; for (var k = Math.max(1, i); k < Math.min(g.length, i + 5); k++) { var d = segD(lat, lon, g[k - 1], g[k], kx); if (d < bd) { bd = d; i = k - 1; } }
     var a = g[i], b = g[i + 1], qx = (b.lon - a.lon) * kx, qy = (b.lat - a.lat) * 111320, q2 = qx * qx + qy * qy, t = q2 ? Math.max(0, Math.min(1, ((lon - a.lon) * kx * qx + (lat - a.lat) * 111320 * qy) / q2)) : 0;
     var prev = { lat:a.lat + (b.lat - a.lat) * t, lon:a.lon + (b.lon - a.lon) * t }; s = r.len[i] + t * Math.sqrt(q2);
     while (n++ < 16) {
-      var sp = 1e9; rampOuts(r).forEach(function (o) { if (o.s > s + 8) sp = Math.min(sp, o.s); });
+      var sp = 1e9, off = null, nx = lit ? lit.path[pi + 1] : null; rampOuts(r).forEach(function (o) { if (o.s > s + 8) { if (!lit) sp = Math.min(sp, o.s); else if (o.r === nx && !off) { off = o; sp = o.s; } } });
       for (k = i + 1; k < r.g.length; k++) {
-        if (r.len[k] > sp + 1 || acc > maxD) return acc;
+        if (acc > maxD) return acc;
+        if (r.len[k] > sp + 1) { if (off) break; return acc; }
         if (visit(prev, r.g[k], acc, RW)) return acc;
         acc += dist(prev.lat, prev.lon, r.g[k].lat, r.g[k].lon); prev = r.g[k];
       }
+      if (off) { r = off.r; i = 0; s = 0; pi++; if (visit(prev, r.g[0], acc, RW)) return acc; acc += dist(prev.lat, prev.lon, r.g[0].lat, r.g[0].lon); prev = r.g[0]; continue; }
       var e = rampEnd(r);
       if (e.name) {
         if (!e.fw || acc >= maxD) return acc;
@@ -1839,8 +1927,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         try { more = walkAlong(e.p.lat, e.p.lon, e.h, maxD - acc, function (p, q, ac, w) { return visit(p, q, acc + ac, w); }, anyRoad, true); } finally { lastRoad = keep; inRW = false; }
         return acc + more;
       }
-      if (e.next.length !== 1) return acc;
-      r = e.next[0].r; i = e.next[0].i; s = r.len[i];
+      var go_ = e.next.length === 1 ? e.next[0] : null; if (lit) e.next.forEach(function (q) { if (q.r === nx) go_ = q; });
+      if (!go_) return acc;
+      r = go_.r; i = go_.i; s = r.len[i]; pi++;
     }
     return acc;
   }
@@ -1853,7 +1942,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       return dist(j.lat, j.lon, c.lat, c.lon) < 45 && j.names.some(function (n) { return baseRoad(n) === me; }) && j.names.some(function (n) { return baseRoad(n) !== me && (roadRank[n] || 0) < 4; });
     });
   }
+  var roadSince = 0;
   function setRoadNow(name) {
+    if (rkey(name) !== rkey(lastRoad)) roadSince = Date.now();
     lastRoad = name; pendingRoad = ''; pendingRoadCount = 0; aheadSaid = '';
     setStreet(name); announce(name);
   }
@@ -1878,6 +1969,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     return out.map(function (o) { return [o.la, o.lo]; });
   }
   var localZ = 0, reloadWanted = false;
+  // 1.18: tells saved road pieces apart. Start point and number of points weren't enough: where a divided road splits, two pieces can
+  // share both, and one was thrown away as a copy (about 2,800 pieces across Victoria, which then read as OFF ROAD).
+  function pieceId(f) { var n = f.length, m = (n >> 2) << 1; return f[0] + '|' + f[1] + '|' + n + '|' + f[m] + '|' + f[m + 1] + '|' + f[n - 2] + '|' + f[n - 1]; }
+  function passes(f, lat, lon, da, dn) {   // does this line come into the box round you? Tests the line, not just its points
+    for (var i = 0; i < f.length; i += 2) {
+      if (Math.abs(f[i] - lat) < da && Math.abs(f[i + 1] - lon) < dn) return true;
+      if (i && Math.min(f[i], f[i - 2]) < lat + da && Math.max(f[i], f[i - 2]) > lat - da && Math.min(f[i + 1], f[i - 1]) < lon + dn && Math.max(f[i + 1], f[i - 1]) > lon - dn) return true;
+    }
+    return false;
+  }
   function maybeLoadLocal(lat, lon) {
     if (localBusy) return;
     var R = Math.max(viewR(lat), demo && demo.tour ? 2800 : 2200);   // 1.08: at least 2.2 km around, so lights and roundabouts 1.5 km ahead can be named
@@ -1895,11 +1996,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         c.m.forEach(function (w) {
           var wide = zoom <= 12 && w[0] === 0;   // widest zoom: smaller main roads aren't drawn, but those near you are kept to name your road
           var f = w[2], i, inView = false, da = wide ? 0.02 : dLat, dn = wide ? 0.025 : dLon;
-          for (i = 0; i < f.length; i += 2) {
-            if (Math.abs(f[i] - lat) < da && Math.abs(f[i + 1] - lon) < dn) { inView = true; break; }
-          }
+          inView = passes(f, lat, lon, da, dn);
           if (!inView) return;
-          var id = w[0] + '|' + w[1] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          var id = w[0] + '|' + w[1] + '|' + pieceId(f);
           if (seen[id]) return; seen[id] = 1;
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
@@ -1907,19 +2006,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           if (w[1]) rk[w[1]] = Math.max(rk[w[1]] || 0, w[0] + 1);
         });
         (c.s || []).forEach(function (w) {   // snap-only side streets: used to name the road you're on, never drawn
-          var f = w[1], i, near = false;
-          for (i = 0; i < f.length; i += 2) {
-            if (Math.abs(f[i] - lat) < 0.02 && Math.abs(f[i + 1] - lon) < 0.025) { near = true; break; }
-          }
-          if (!near) return;
-          var id = 's|' + w[0] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          var f = w[1], i;
+          if (!passes(f, lat, lon, 0.02, 0.025)) return;
+          var id = 's|' + w[0] + '|' + pieceId(f);
           if (seen[id]) return; seen[id] = 1;
           var g = [];
           for (i = 0; i < f.length; i += 2) g.push({ lat:f[i], lon:f[i + 1] });
           minor.push({ name:w[0], g:g, tert:w[2] === 1, sp:w[3] || 0 });
         });
         (c.u || []).forEach(function (u) {   // named tunnels and bridges: used only to label the road sign
-          var f = u[2], id = 'u|' + u[0] + '|' + f[0] + '|' + f[1] + '|' + f.length;
+          var f = u[2], id = 'u|' + u[0] + '|' + pieceId(f);
           if (seen[id]) return; seen[id] = 1;
           var g = [], la = [], lo = [], i;
           for (i = 0; i < f.length; i += 2) { g.push({ lat:f[i], lon:f[i + 1] }); la.push(f[i]); lo.push(f[i + 1]); }
@@ -2160,7 +2256,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   try { new MutationObserver(function () { fitNextName(); }).observe($('nextRoadName'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
   try { new MutationObserver(fitSign).observe($('street'), { childList:true, characterData:true, subtree:true }); } catch (e) {}
   try { new MutationObserver(fitSign).observe($('sign'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
-  window.addEventListener('resize', function () { fitNextName(); fitSign(); setSuburb(subT); });
+  function fitAll() { fitNextName(); fitSign(); setSuburb(subT); try { fitTag(); stateSize(stateSn); } catch (e) {} }
+  window.addEventListener('resize', fitAll);
+  // 1.18: a colour way brings its own lettering, and that is wider or narrower: fit every label again
+  try { new MutationObserver(function () { fitAll(); setTimeout(fitAll, 250); }).observe(document.body, { attributes:true, attributeFilter:['data-skin'] }); } catch (e) {}
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { fitAll(); });
   // 1.17: a label used to be fitted once, when its words changed. Its neighbour could then grow ("80 m" to "AT ROUNDABOUT") and
   // squeeze it. Now the space itself is watched, so everything is fitted again whenever it changes.
   var nrCls = ''; try { new MutationObserver(function () { var c = $('nextRoad').className; if (c !== nrCls) { nrCls = c; fitNextName(); } }).observe($('nextRoad'), { attributes:true, attributeFilter:['class'] }); } catch (e) {}
@@ -2299,9 +2399,25 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     stateFor = (sn ? '1' : '0') + el.textContent + '|' + el.clientWidth;
   }
   function keptSides(c, lat, lon, hd) {   // left/right names stay put once found
-    if (np && np.sn && np.k === pkey(c)) return np.sn;
-    var s = sideNames(c, lat, lon, hd); if (np && np.k === pkey(c)) np.sn = s;
+    var mine = np && np.k === pkey(c), now = Date.now();
+    if (mine && np.sn) return np.sn;
+    if (mine && now - (np.snT || 0) < 800) return null;
+    // 1.18: left and right as you'll meet them: from the way the road runs into that junction, not the way you're pointing now
+    var h = dist(lat, lon, c.lat, c.lon) < 40 ? hd : approachHd(c, lat, lon, hd), s = h == null ? null : sideNames(c, lat, lon, h);
+    if (mine) { np.sn = s; np.snT = now; }
     return s;
+  }
+  function approachHd(c, lat, lon, hd) {   // which way you'll be heading when you reach c, or null if the road can't be followed that far
+    var kx = 111320 * Math.cos(c.lat * Math.PI / 180), P = [{ lat:lat, lon:lon }], out = null;
+    walkAlong(lat, lon, hd, 1700, function (a, b, acc) {
+      P.push(b);
+      if (segD(c.lat, c.lon, a, b, kx) > 14) return false;
+      var e = dist(b.lat, b.lon, c.lat, c.lon) < dist(a.lat, a.lon, c.lat, c.lon) + 5 ? c : a, i = P.length - 2;
+      while (i > 0 && dist(P[i].lat, P[i].lon, e.lat, e.lon) < 18) i--;
+      if (dist(P[i].lat, P[i].lon, e.lat, e.lon) > 4) out = brg(P[i], e);
+      return true;
+    });
+    return out == null && dist(lat, lon, c.lat, c.lon) < 120 ? hd : out;
   }
   function showControl(ctl, lat, lon, hd) {
     var at = ctl.d < 50, near = !at && ctl.d < 120, isR = ctl.c.k === 'R';
@@ -2319,6 +2435,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     $('ahead').style.display = 'none';
   }
   // Walks along the main road you're on, in your direction of travel, and reports the next roads that cross it.
+  var longSt = {};   // street: where you were when it counted
+  function longStreet(k) { var q = longSt[k]; if (q && dist(q[0], q[1], vm.lat, vm.lon) < 2500) return true; if ((vm.len[k] || 0) < 700) return false; longSt[k] = [vm.lat, vm.lon]; return true; }   // 1.18: once it counts as a long street it stays one (its loaded length changes as you move)
   function streetAhead(lat, lon, hd) {
     var cur = rkey(lastRoad), me = baseRoad(cur), f = null, jx = null, major = isMajorRoad(cur);
     if (!cur) return null;
@@ -2334,7 +2452,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       }
       if (f || !major) return false;
       // main roads, collector roads and long through streets only
-      (vm.m[vkey(pt)] || []).forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && baseRoad(n) !== me && (!e.w.minor || e.w.tert || (vm.len[rkey(n)] || 0) >= 700)) nm = n; });
+      (vm.m[vkey(pt)] || []).forEach(function (e) { var n = e.w.name; if (!nm && n !== '~' && baseRoad(n) !== me && (!e.w.minor || e.w.tert || longStreet(rkey(n)))) nm = n; });
       if (nm && d >= 8 && !isGone(pt, nm)) f = { n:nm, d:d, pt:pt };
       return d > 450 && !!f;
     });
@@ -2381,8 +2499,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // 1.16: rewritten and checked on real Melbourne roads. At the end of each piece it takes the one that carries on
   // straightest, so it can't turn back down the other side of a divided road; it bridges short unnamed pieces in the middle
   // of intersections, and goes round roundabouts to the same road on the far side. Returns the metres it managed to follow.
+  // 1.18: it remembers the pieces of road it was following and which way. On a hairpin, or a divided road, the piece beside yours
+  // that runs back the other way can be the nearer one for a moment.
+  var wkMem = null;
+  function wayKey(w) { return w.pk || (w.pk = vkey(w.g[0]) + '|' + vkey(w.g[w.g.length - 1]) + '|' + w.g.length); }
   function walkAlong(lat, lon, hd, maxD, visit, anyRoad, force) {
-    var cur = rkey(lastRoad);
+    var cur = rkey(lastRoad), now_ = Date.now(), mem = wkMem && wkMem.cur === cur && now_ - wkMem.t < 8000 ? wkMem : null, trust = mem ? Math.min(1, (now_ - mem.t0) / 5000) : 0, raw = 40, bs = 0, bkey;
     if (ramp && !inRW) return offRoad && !force ? 0 : rampWalk(lat, lon, hd, maxD, visit, anyRoad);
     if (!cur || (offRoad && !force) || !snapWays.length || hd == null) return 0;
     if (!vm || vm.src !== snapWays || dist(lat, lon, vm.lat, vm.lon) > 200) buildVm(lat, lon);
@@ -2391,13 +2513,20 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (rkey(w.name) !== cur || lat < w.b[0] - 0.0002 || lat > w.b[1] + 0.0002 || lon < w.b[2] - 0.0002 || lon > w.b[3] + 0.0002) return;
       for (var i = 1; i < w.g.length; i++) {
         var d = segD(lat, lon, w.g[i - 1], w.g[i], kx);
-        if (d >= bd + 8 || d >= 40) continue;
+        if (d >= 40) continue;
         var sb = norm(Math.atan2((w.g[i].lon - w.g[i - 1].lon) * kx, (w.g[i].lat - w.g[i - 1].lat) * 111320) * 180 / Math.PI), dir = Math.abs(diff(sb, hd)) <= 90 ? 1 : -1;
         var sc = d + (dir < 0 ? 8 : 0) + (Math.abs(diff(dir > 0 ? sb : sb + 180, hd)) > 50 ? 15 : 0);   // divided roads: the side drawn your way
-        if (sc < bd) { bd = sc; bw = w; bi = i; bdir = dir; }
+        if (sc >= 40) continue;
+        raw = Math.min(raw, sc);
+        var md = mem ? mem.m[wayKey(w)] : 0, rk_ = sc + (!mem ? 0 : md === undefined ? 4 : md === dir ? 0 : 15) * trust;
+        if (!bw || rk_ < bd) { bd = rk_; bs = sc; bw = w; bi = i; bdir = dir; }
       }
     });
     if (!bw) return 0;
+    var bad = mem && bs > raw + 6 ? mem.bad || now_ : 0;
+    if (bad && now_ - bad > 5000) { wkMem = null; return walkAlong(lat, lon, hd, maxD, visit, anyRoad, force); }   // clearly somewhere else: forget it
+    var trk = {}; bkey = wayKey(bw); trk[bkey] = bdir;
+    wkMem = { cur:cur, t:now_, t0:mem && mem.m[bkey] === bdir ? mem.t0 : now_, bad:bad, m:trk };
     var a0 = bw.g[bi - 1], b0 = bw.g[bi];
     if (Math.abs(diff(bdir > 0 ? brg(a0, b0) : brg(b0, a0), hd)) > 60) return 0;   // across it: mid-turn
     // set off from the point on the road beside the car, so being a few metres to one side doesn't matter
@@ -2419,7 +2548,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       off = rkey(w.name) === cur || anyRoad ? 0 : off + dist(trail[trail.length - 2].lat, trail[trail.length - 2].lon, pt.lat, pt.lon);
       if (off > 140) break;             // wandered off along something unnamed
       var ni = idx + dir, ends = ni < 0 || ni >= w.g.length, inB = heading_(), nx = null;
-      if (ends || w.ring) {
+      // 1.18: where the two sides of a divided road join, the saved line can turn back down the other side: go straight on instead
+      var bent = !ends && !w.ring ? Math.abs(diff(brg(pt, w.g[ni]), inB)) : 0;
+      if (ends || w.ring || bent > 40) {
         (vm.m[vkey(pt)] || []).forEach(function (e) {
           var same = rkey(e.w.name) === cur, un = e.w.name === '~';
           if (!same && !un && !anyRoad) return;
@@ -2427,7 +2558,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
             var q = e.w.g[e.i + s]; if (!q || (e.w === w && !w.ring && s === -dir)) return;
             var dv = Math.abs(diff(brg(pt, q), inB));
             if (dv > (same ? 80 : un ? 65 : 40)) return;
-            dv += (same ? 0 : 30) + (e.w.ring ? 20 : 0);
+            dv += (same ? 0 : 30) + (e.w.ring ? 20 : 0) + (s < 0 ? 6 : 0);   // of two sides of a road, the one drawn your way
+            if (bent && (!same || dv > bent - 30)) return;
             if (!nx || dv < nx.dv) nx = { w:e.w, i:e.i, dir:s, dv:dv };
           });
         });
@@ -2445,8 +2577,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           if (go(ex.p)) return acc;
           nx = ex;
         } else if (w.ring && !ends && (!nx || nx.w.ring)) nx = { w:w, i:idx, dir:dir };
+        if (!nx && bent) { if (bent > 130 && dist(prev.lat, prev.lon, w.g[ni].lat, w.g[ni].lon) > 5) break; nx = { w:w, i:idx, dir:dir }; }
         if (!nx) break;
         w = nx.w; dir = nx.dir; ni = nx.i + dir;
+        if (acc < 400 && trk[wayKey(w)] === undefined) trk[wayKey(w)] = dir;
         if (ni < 0 || ni >= w.g.length) break;
       }
       idx = ni;
@@ -2502,12 +2636,16 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // (the far side of a big intersection). Anything already passed is left out.
   function pickAhead(lat, lon, hd) {
     // Lights and roundabouts come first, up to 1.5 km ahead along your road; other junctions only when there are none.
+    var c = lightsAhead(lat, lon, hd);
+    return c || (ramp ? null : streetAhead(lat, lon, hd) || crossAhead(lat, lon, hd));
+  }
+  function lightsAhead(lat, lon, hd) {
     pedAhead = null;
     var ctl = controlAhead(lat, lon, hd, 1500), ped = pedAhead;
     if (!ctl && !ramp && walked < 450) ctl = nextControl(lat, lon, hd, 450);   // the road couldn't be followed: straight ahead will do
-    // Pedestrian lights show when they come first by a clear margin (an intersection within 150 m past them wins).
+    // Pedestrian lights show when they come first by a clear margin (lights within 100 m past them, or a roundabout within 50 m, win).
     // 1.14: at any distance, so everything ahead is shown in the order you'll reach it and nothing has to be shown twice.
-    if (ped && (!ctl || ctl.d > ped.d + 150)) {
+    if (ped && (!ctl || ctl.d > ped.d + (ctl.c.k === 'R' ? 50 : 100))) {
       var e = ped.all[ped.all.length - 1].c;
       return { k:pkey(ped.c), kind:'ped', name:'', lat:e.lat, lon:e.lon, all:ped.all, d:ped.d, show:function (d) { showPed({ c:ped.c, d:d }); } };
     }
@@ -2515,18 +2653,28 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var z = ctl.all ? ctl.all[ctl.all.length - 1].c : ctl.c;
       return { k:pkey(ctl.c), kind:'ctl', name:ctl.name, lat:z.lat, lon:z.lon, all:ctl.all, d:ctl.d, show:function (d, la, lo, h) { showControl({ c:ctl.nc || ctl.c, d:d, name:this.name }, la, lo, h); } };
     }
-    if (ramp) return null;
-    var s = streetAhead(lat, lon, hd);
-    if (s) return s;
-    // A side street that doesn't meet a main road itself: the main road roughly straight ahead.
-    var cur = rkey(lastRoad), me = baseRoad(cur), best = null, bestD = 450;
+    return null;
+  }
+  function crossAhead(lat, lon, hd) {
+    // A side street that doesn't meet a main road itself: the first main road your way would cross. 1.18: followed to the end of
+    // your street and straight on from there. It used to be any main-road corner within 20 degrees of ahead, which could be on a
+    // road running alongside that you'd never meet.
+    var cur = rkey(lastRoad), me = baseRoad(cur), best = null, e = { lat:lat, lon:lon }, eh = hd, L_ = 0;
     if (isMajorRoad(cur)) return null;
-    junctions.forEach(function (j) {
-      var d = dist(lat, lon, j.lat, j.lon);
-      if (d >= bestD || (d < 70 && inFront(lat, lon, hd, j) < 1) || (d > 25 && Math.abs(diff(brg({ lat:lat, lon:lon }, j), hd)) > 20)) return;
-      var target = j.major.filter(function (n) { return baseRoad(n) !== me && !isRouteCode(n); }).sort(function (a, b) { return (roadRank[b] || 0) - (roadRank[a] || 0); })[0];
-      if (!target || isGone(j, target)) return;
-      best = { j:j, name:target, d:d }; bestD = d;
+    walkAlong(lat, lon, hd, 450, function (a, pt, acc) { e = pt; if (dist(a.lat, a.lon, pt.lat, pt.lon) > 1) eh = brg(a, pt); L_ = acc + dist(a.lat, a.lon, pt.lat, pt.lon); return false; });
+    var far = 450 - L_; if (far < 30) return null;
+    var kx = 111320 * Math.cos(e.lat * Math.PI / 180), ux = Math.sin(eh * Math.PI / 180), uy = Math.cos(eh * Math.PI / 180), pad = 0.0045;
+    snapWays.forEach(function (w) {
+      if (w.minor || w.fw || w.name === '~' || !(roadRank[w.name] >= 1) || roadRank[w.name] >= 4 || baseRoad(w.name) === me || e.lat < w.b[0] - pad || e.lat > w.b[1] + pad || e.lon < w.b[2] - pad * 1.3 || e.lon > w.b[3] + pad * 1.3) return;
+      for (var i = 1; i < w.g.length; i++) {
+        var ax = (w.g[i - 1].lon - e.lon) * kx, ay = (w.g[i - 1].lat - e.lat) * 111320, dx = (w.g[i].lon - w.g[i - 1].lon) * kx, dy = (w.g[i].lat - w.g[i - 1].lat) * 111320;
+        var den = ux * dy - uy * dx; if (Math.abs(den) < 0.35 * Math.sqrt(dx * dx + dy * dy)) continue;   // running alongside, not across
+        var t = (ax * dy - ay * dx) / den, u = (ax * uy - ay * ux) / den;
+        if (t < 0 || t > far || u < 0 || u > 1 || (best && L_ + t >= best.d)) continue;
+        var p = { lat:e.lat + uy * t / 111320, lon:e.lon + ux * t / kx };
+        if (isGone(p, w.name)) continue;
+        best = { j:{ lat:p.lat, lon:p.lon, names:[w.name, lastRoad], major:[w.name] }, name:w.name, d:L_ + t };
+      }
     });
     return best ? jctPick(best) : null;
   }
@@ -2566,10 +2714,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function keepPanel(lat, lon, hd, v, exits) {
     var now = Date.now(), k, g, pick, tries = 0, road = baseRoad(lastRoad);
     for (k in npGone) { g = npGone[k]; if (dist(lat, lon, g.lat, g.lon) > 300 || inFront(lat, lon, hd, g) > 40) delete npGone[k]; }   // left it behind, or turned round for it
-    if (np && np.d < 70 && inFront(lat, lon, hd, np) < -(v >= 4 ? 4 : 14)) { markGone(np); npTurn = { r:road, t:now }; np = npW = null; }
+    if (np && np.d < 70 && inFront(lat, lon, hd, np) < -(v >= 4 ? 4 : 14)) { markGone(np); npTurn = { r:road, t:now, lat:lat, lon:lon }; np = npW = null; }
     // your position jumped (app reopened, tunnel, GPS catching up): start again from where you are now
     var dt = np ? Math.min(10, (now - np.t) / 1000) : 0;   // real time since the last look, so a stuttering screen can't make the distance fall behind
-    if (np && (dist(lat, lon, kpAt.lat, kpAt.lon) > 20 + v * dt * 1.3 || (np.fz && dist(lat, lon, np.fz.lat, np.fz.lon) > 30))) np = npW = null;
+    if (np && (dist(lat, lon, kpAt.lat, kpAt.lon) > 20 + v * dt * 1.3 || (np.fz && dist(lat, lon, np.fz.lat, np.fz.lon) > 30))) {
+      pick = np.kind === 'exit' ? exitAhead(lat, lon, hd) : pickAhead(lat, lon, hd); npW = null;   // 1.18: still the next thing from here? Then it stays up, with the distance put right
+      if (pick && sameSpot(np, pick)) { np.e = np.d = pick.d; np.min = dist(lat, lon, np.lat, np.lon); np.up = 0; np.fz = null; } else np = null;
+    }
     kpAt = { lat:lat, lon:lon };
     if (np) { np.e = Math.max(1, np.e - v * dt); np.t = now; }
     if (np && v < 1 && travH != null && np.road === road) {   // stopped: keep showing the same thing. Only a distance that's clearly out of date gets put right
@@ -2591,11 +2742,18 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       clearAhead(); return;
     }
     do {
-      pick = (exits && !ramp && exitAhead(lat, lon, hd)) || pickAhead(lat, lon, hd);
+      pick = exits && !ramp ? exitAhead(lat, lon, hd) : null;
+      if (pick) {   // 1.18: lights before the exit come first (Dingley Bypass and the like have both)
+        var before = lightsAhead(lat, lon, hd);
+        if (before && before.d < pick.d - 40) pick = before;
+      } else pick = pickAhead(lat, lon, hd);
       // too close to be worth a flash as you drive past it: skip to the one after
       if (pick && !(np && sameSpot(np, pick)) && v >= 4 && pick.d < v * 2.2) markGone(pick); else break;
     } while (++tries < 5);
-    if (np && pick && sameSpot(np, pick)) {
+    // 1.18: a cross road you meet twice within 130 m (both sides of a divided one): stay with the nearer until you've passed it
+    if (np && pick && !np.all && !pick.all && np.kind !== 'exit' && pick.d > np.e + 45 && sameSpot(np, pick) && inFront(lat, lon, hd, np) > 5) {
+      np.road = road; np.h = hd; npW = null;
+    } else if (np && pick && sameSpot(np, pick)) {
       // distance: counted off from your speed and steadied against the map, so GPS wobble doesn't show
       if (Math.abs(pick.d - np.e) > 45) { if ((np.up += dt) > 1.5) { np.e = np.d = pick.d; np.up = 0; } } else { np.up = 0; np.e += (pick.d - np.e) * (1 - Math.exp(-dt / 2)); }
       if (KRANK[pick.kind] >= KRANK[np.kind] && (pick.kind !== 'road' || np.kind === 'road')) {
@@ -2619,7 +2777,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     // mid-turn at the intersection you've just reached: nothing until it's clear which road you've taken
     if (!np && npTurn && npTurn.r === road && now - npTurn.t < 7000 &&
         turning()) { clearAhead(); return; }
+    if (!np && npTurn && npTurn.r === road && now - npTurn.t < 5000 && v < 8 && dist(lat, lon, npTurn.lat, npTurn.lon) < 13) { clearAhead(); return; }   // 1.18: crawling through it: not clear yet which way
     npTurn = null;
+    if (!np && doubtT && !ramp && now - doubtT < 2500) { clearAhead(); return; }   // 1.18: it would be looking along the road you've just left
     if (!np && now - onT < 700) { clearAhead(); return; }   // just straightened up on a new road: let it settle first
     var fresh = !np && !!pick, box = $('nextRoad');
     if (np) np.min = Math.min(np.min, dist(lat, lon, np.lat, np.lon));
@@ -2678,17 +2838,25 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var exitList = [];
   function exitAhead(lat, lon, hd) {
     // 1.16: only when the road you're on is that freeway. A tunnel or freeway under the street used to count (Swan St, over CityLink).
-    var best = null, bestD = 2000, cur = rkey(lastRoad);
+    // 1.18: found and measured along the freeway itself. In a straight line, an exit round a bend came up short or went missing.
+    var best = null, bestD = 2000, cur = rkey(lastRoad), c = [], kx = 111320 * Math.cos(lat * Math.PI / 180), e = { lat:lat, lon:lon }, eh = hd, L_ = 0;
     if (!cur || offRoad) return null;
-    for (var i = 0; i < exitList.length; i++) {
-      var x = exitList[i], d = dist(lat, lon, x.lat, x.lon);
-      if (d >= bestD || isGone(x)) continue;
-      if (Math.abs(diff(x.brg, hd)) > 35) continue;
-      if (inFront(lat, lon, hd, x) < 1) continue;   // 1.14: an exit behind you is finished with (it used to stay up for another 150 m)
-      if (d > 150 && Math.abs(diff(brg({ lat:lat, lon:lon }, x), hd)) > 25) continue;
-      if (!x.fw || rkey(x.fw) !== cur) continue;
-      best = x; bestD = d;
-    }
+    exitList.forEach(function (x) { if (x.fw && rkey(x.fw) === cur && dist(lat, lon, x.lat, x.lon) < 2000 && !isGone(x) && Math.abs(diff(x.brg, hd)) < 130) c.push(x); });
+    if (!c.length) return null;
+    walkAlong(lat, lon, hd, 2000, function (a, b, acc) {
+      var l = dist(a.lat, a.lon, b.lat, b.lon), h = l > 0.5 ? brg(a, b) : eh;
+      c.forEach(function (x) {
+        if (Math.abs(diff(x.brg, h)) > 40 || segD(x.lat, x.lon, a, b, kx) > 32) return;
+        var t = l ? ((x.lon - a.lon) * kx * (b.lon - a.lon) * kx + (x.lat - a.lat) * (b.lat - a.lat) * 111320 * 111320) / (l * l) : 0, d = acc + Math.max(0, Math.min(1, t)) * l;
+        if (d < bestD && (d > 60 || inFront(lat, lon, hd, x) >= 1)) { best = x; bestD = d; }
+      });
+      e = b; eh = h; L_ = acc + l; return !!best;
+    });
+    if (!best && L_ < 1900) c.forEach(function (x) {   // beyond where the line runs out: straight on from there
+      var d = dist(e.lat, e.lon, x.lat, x.lon);
+      if (L_ + d >= bestD || Math.abs(diff(x.brg, eh)) > 35 || inFront(e.lat, e.lon, eh, x) < 1 || (d > 150 && Math.abs(diff(brg(e, x), eh)) > 25)) return;
+      best = x; bestD = L_ + d;
+    });
     if (!best) return null;
     return { k:pkey(best), kind:'exit', lat:best.lat, lon:best.lon, d:bestD, show:function (d) {
       var panel = $('nextRoad');
@@ -3015,7 +3183,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           (cl.s || []).forEach(function (w) {
             var name = w[0], f = w[1];
             if (!name || isRouteCode(name) || hidden(name) || f.length < 4) return;
-            var id = name + '|' + f[0] + '|' + f[1] + '|' + f.length; if (seen[id]) return; seen[id] = 1;
+            var id = name + '|' + pieceId(f); if (seen[id]) return; seen[id] = 1;
             Array.prototype.push.apply(feats, streetLabel(name, f, w[2] === 1));
           });
         });
@@ -3319,10 +3487,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (d.sub[whole]) res.subs.push(sub(whole));
     else if (whole.length >= 3) Object.keys(d.sub).filter(function (k) { return k.indexOf(whole) === 0; }).map(sub).sort(function (a, b) { return dist(at.lat, at.lon, a.lat, a.lon) - dist(at.lat, at.lon, b.lat, b.lon); }).filter(function (x) { return whole.length >= 5 || dist(at.lat, at.lon, x.lat, x.lon) < 80000; }).slice(0, 2).forEach(function (x) { res.subs.push(x); });
     // "mcdonalds balwyn", "balwyn mcdonalds"
-    for (n = d.sub[whole] ? 0 : Math.min(3, toks.length - 1); n > 0 && !where; n--) {   // "balwyn north" is a suburb, not a north in Balwyn
-      if ((s = sub(toks.slice(-n).join(' ')))) { where = s; what = toks.slice(0, -n); }
-      else if ((s = sub(toks.slice(0, n).join(' ')))) { where = s; what = toks.slice(n); }
-    }
+    // 1.18: a suburb at the end is tried before one at the start, and one that leads to nothing is passed over ("St James Terrace Aged
+    // Care Cheltenham" was looked for in St James, near Benalla)
+    var opt = [];
+    for (n = d.sub[whole] ? 0 : Math.min(3, toks.length - 1); n > 0; n--) if ((s = sub(toks.slice(-n).join(' ')))) opt.push([s, toks.slice(0, -n)]);   // "balwyn north" is a suburb, not a north in Balwyn
+    for (n = d.sub[whole] ? 0 : Math.min(3, toks.length - 1); n > 0; n--) if ((s = sub(toks.slice(0, n).join(' ')))) opt.push([s, toks.slice(n)]);
+    opt.sort(function (a, b) { return (a[1].length ? 0 : 1) - (b[1].length ? 0 : 1); });
+    for (n = 0; n < opt.length && !where; n++) if (opt.length === 1 || matchPlaces(d, opt[n][1], opt[n][0], 7000).length) { where = opt[n][0]; what = opt[n][1]; }
+    if (!where && opt.length) { where = opt[0][0]; what = opt[0][1]; }
     var seen = {}, A = matchPlaces(d, toks, at, 1e9), B = [];
     if (!where && toks.length > 1 && !A.some(function (x) { return x.r < 2; })) {   // still typing the suburb: "mcdonalds balw"
       for (n = Math.min(2, toks.length - 1); n > 0 && !where; n--) {
@@ -3350,6 +3522,9 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       x.s = kind ? (x.k ? 0 : 1) : chain != null ? (x.r === 0 && x.b && String(x.c) === chain ? 0 : x.r === 2 ? 2 : 1) : x.e && exacts.length <= 4 && x.d < close0 + 15000 ? -1 : x.r === 2 ? 2 : 0;
       x.w = x.d - (!kind && chain == null && PBIG[d.c[x.c]] ? 3000 : 0);
     });
+    // 1.18: typed the whole name of one particular place, "The Local Cafe": it leads, even though "cafe" is also a kind of place
+    var full = base.filter(function (x) { var q_ = d.nn[x.n].trim(); return q_ === raw || (where && (q_ + ' ' + nz(where.name)) === raw); });
+    if (full.length && full.length <= 3 && raw.indexOf(' ') > 0) full.forEach(function (x) { x.s = -2; });
     function order(L) { return L.sort(function (a, b) { return a.s - b.s || a.w - b.w; }); }
     // the name including the suburb ("Eltham Library") comes first, then the same thing round that suburb
     var own = where ? A.filter(function (x) { return x.r === 0; }).sort(function (a, b) { return (b.e ? 1 : 0) - (a.e ? 1 : 0) || a.d - b.d; }).slice(0, 3) : [];
@@ -3791,7 +3966,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var el = $('limit');
     if (!S.limit) { el.style.display = 'none'; return; }
     var sp = 0;
-    if (fix && lastRoad && snapWays.length) {
+    if (ramp) limVal = 0;   // 1.18: a ramp's own limit isn't in the saved data, so none is shown rather than the freeway's
+    else if (fix && lastRoad && snapWays.length) {
       var rn = roadsNear(fix.lat, fix.lon, fix.v >= 2 ? fix.h : null, 22), cur = rkey(lastRoad);
       for (var i = 0; i < rn.length; i++) if (rn[i].ok && rn[i].sp && rkey(rn[i].name) === cur) { sp = rn[i].sp; break; }
     }
@@ -4459,8 +4635,29 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     demo.tour = null; localLast = null; applySlot(); if (!S.nextRoad) clearAhead();
     if (localBusy) reloadWanted = true; else if (fix) maybeFetchGaps(fix.lat, fix.lon);
   }
+  // 1.18: tidies each position before anything uses it. A sudden jump you couldn't have driven, that the GPS itself isn't sure of,
+  // is left out (for 4 in a row at most); a missing speed or direction is worked out from where you've just been.
+  var gpsTrail = [], jumpN = 0;
+  function steadyFix(p) {
+    var c = p.coords, now = Date.now(), q = gpsTrail[gpsTrail.length - 1], acc = c.accuracy == null ? 30 : c.accuracy, v = c.speed, h = c.heading, i, s, here = { lat:c.latitude, lon:c.longitude };
+    if (q && now - q.t < 8000 && jumpN < 4 && acc > Math.max(15, q.acc * 1.6) &&
+        dist(q.lat, q.lon, here.lat, here.lon) > Math.max(q.v, v > 0 ? v : 0, 3) * Math.max(0.5, (now - q.t) / 1000) * 1.3 + 12) { jumpN++; return null; }
+    jumpN = 0;
+    if (v == null || isNaN(v) || v < 0) {
+      v = null;
+      for (i = 0; i < gpsTrail.length && v == null; i++) { s = gpsTrail[i]; if (now - s.t >= 1500 && now - s.t < 6000) { var m = dist(s.lat, s.lon, here.lat, here.lon); v = m > Math.max(4, acc * 0.7) ? m / ((now - s.t) / 1000) : 0; } }
+      if (v == null && q && now - q.t < 3000) v = q.v;
+    }
+    if ((h == null || isNaN(h) || h < 0) && v >= 3) {
+      h = null;
+      for (i = gpsTrail.length - 1; i >= 0 && h == null; i--) { s = gpsTrail[i]; if (now - s.t < 8000 && dist(s.lat, s.lon, here.lat, here.lon) >= Math.max(12, acc * 0.8)) h = brg(s, here); }
+    }
+    gpsTrail.push({ t:now, lat:here.lat, lon:here.lon, v:v > 0 ? v : 0, acc:acc }); while (gpsTrail.length > 12 || now - gpsTrail[0].t > 8000) gpsTrail.shift();
+    return { timestamp:p.timestamp, coords:{ latitude:c.latitude, longitude:c.longitude, accuracy:c.accuracy, speed:v, heading:h, altitude:c.altitude } };
+  }
   function onReal(p) {
     if (demo) { realPos = p; return; }   // a demo drive is running: just remember where you really are
+    p = steadyFix(p); if (!p) return;
     var c = p.coords;
     if (c.accuracy != null && c.accuracy > 100 && lastReal && lastReal.v >= 5) return;   // iOS keeps sending stale, wildly inaccurate fixes in tunnels: ignore them
     realAt = Date.now(); drActive = false;
