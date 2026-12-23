@@ -26,28 +26,37 @@ jobs:
 
       - name: Download Victoria map data
         run: |
-          # Victoria only (a few hundred MB, a few minutes). If that file can't be had, the whole of Australia
-          # is the backup; the steps below cut Victoria out of either. Geofabrik sometimes refuses GitHub,
-          # so it waits between rounds instead of failing straight away.
-          URLS="https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia.osm.pbf"
+          # Victoria only (about 240 MB), never the whole of Australia. Both addresses are the same file: Geofabrik moved its
+          # downloads in November 2026 and the second is where it used to be. It sometimes refuses GitHub for a while, so this waits
+          # between rounds. If it can't be had at all the build stops here and last month's data stays as it is.
+          URLS="https://download.geofabrik.de/australia-oceania/australia/victoria/victoria-latest.osm.pbf https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf"
           for round in 1 2 3 4 5 6 7; do
             for u in $URLS; do
               echo "Round $round: $u"
-              rm -f src.osm.pbf
+              rm -f src.osm.pbf src.md5
               if curl -L --fail --connect-timeout 30 --retry 2 --retry-delay 10 --retry-all-errors -o src.osm.pbf "$u"; then
-                if [ "$(stat -c%s src.osm.pbf)" -gt 30000000 ]; then echo "Downloaded OK from $u"; ls -lh src.osm.pbf; exit 0; fi
-                echo "File too small, ignoring"
+                size=$(stat -c%s src.osm.pbf)
+                if [ "$size" -lt 150000000 ]; then echo "File too small ($size), ignoring"; continue; fi
+                # Geofabrik publishes a checksum beside each file: a download that was cut short or mixed up is thrown away
+                if curl -L --fail --silent --show-error --connect-timeout 30 -o src.md5 "$u.md5"; then
+                  want=$(cut -c1-32 src.md5); got=$(md5sum src.osm.pbf | cut -c1-32)
+                  if echo "$want" | grep -Eq '^[0-9a-f]{32}$' && [ "$want" != "$got" ]; then echo "Checksum doesn't match, ignoring"; continue; fi
+                fi
+                echo "Downloaded OK from $u"; ls -lh src.osm.pbf; exit 0
               fi
             done
-            echo "No luck this round; waiting 5 minutes"
-            sleep 300
+            if [ "$round" -lt 7 ]; then echo "No luck this round; waiting 5 minutes"; sleep 300; fi
           done
-          echo "Could not download the map data from any source"
+          echo "Could not download Victoria. Nothing has been changed: last month's data stays."
           exit 1
 
       - name: Keep roads, cut out Victoria
         run: |
-          osmium tags-filter src.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o roads.osm.pbf
+          osmium tags-filter src.osm.pbf w/highway=motorway,trunk,primary,secondary,tertiary,unclassified,residential,living_street,motorway_link,trunk_link -o streets.osm.pbf
+          # Laneways and malls that have a name ("Little Lithgow Street"): tagged as service roads, so the line above misses them
+          osmium tags-filter src.osm.pbf w/highway=service,pedestrian -o lanes_all.osm.pbf
+          osmium tags-filter lanes_all.osm.pbf w/name -o lanes.osm.pbf
+          osmium merge streets.osm.pbf lanes.osm.pbf -o roads.osm.pbf
           osmium extract -b 140.9,-39.3,150.1,-33.9 roads.osm.pbf -o victoria.osm.pbf
           osmium tags-filter victoria.osm.pbf n/highway=traffic_signals n/crossing=traffic_signals n/crossing:signals=yes n/traffic_signals=pedestrian_crossing,pedestrian,crossing -o signals.osm.pbf
           osmium tags-filter src.osm.pbf n/highway=speed_camera n/enforcement -o cams_all.osm.pbf
@@ -63,24 +72,40 @@ jobs:
           # Shops, food, parks, schools and so on, for the place search
           osmium tags-filter src.osm.pbf nwr/amenity nwr/shop nwr/leisure nwr/tourism nwr/healthcare nwr/craft=winery,brewery nwr/railway=station nwr/natural=beach,peak,cave_entrance nwr/waterway=waterfall nwr/boundary=national_park nwr/landuse=recreation_ground,cemetery,winter_sports nwr/aeroway=aerodrome nwr/office=government -o poi_all.pbf || true
           osmium extract -b 140.9,-39.3,150.1,-33.9 poi_all.pbf -o pois.osm.pbf || rm -f pois.osm.pbf
-          ls -lh paths.osm.pbf pois.osm.pbf || true
+          # Suburb and locality boundaries, so the suburb shown is the one you're really in
+          osmium tags-filter src.osm.pbf r/boundary=administrative -o bounds.osm.pbf || rm -f bounds.osm.pbf
+          ls -lh paths.osm.pbf pois.osm.pbf bounds.osm.pbf || true
           ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf
 
       - name: Build road data
         run: |
-          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf paths.osm.pbf pois.osm.pbf
+          python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf paths.osm.pbf pois.osm.pbf bounds.osm.pbf
           cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
           du -sh data
 
+      - name: Save data to the repo
+        id: save
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data
+          git commit -m "Update Victoria road data" || echo "No changes"
+          # if you upload a file while this is running, fit in behind it
+          for try in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 15; done
+          exit 1
+
       # ---- Melbourne map (about 115 km across), made from the same download as the road data ----
+      # From here on nothing can lose the road data: if any of it fails, last month's map stays.
       - uses: actions/setup-java@v5
+        continue-on-error: true
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Build the Melbourne map file
         id: map
-        continue-on-error: true   # if this fails, the road data still saves and last month's map stays
+        continue-on-error: true
+        timeout-minutes: 75
         run: |
           # Worked on in a scratch folder outside the repo: the map builder downloads about 1 GB of coastline and
           # lake files into its own data/sources folder, which must never be saved with the road data.
@@ -91,25 +116,21 @@ jobs:
           java -Xmx5g -jar planetiler.jar --download --force --osm-path=melb.osm.pbf \
             --bounds=144.40,-38.35,145.70,-37.35 --maxzoom=14 --output=melb.pmtiles
           ls -lh melb.pmtiles
+          [ "$(stat -c%s melb.pmtiles)" -gt 30000000 ]   # a half-finished map doesn't count
 
       - name: Publish the map file
         if: steps.map.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 20
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view map-latest >/dev/null 2>&1 || gh release create map-latest --title "Melbourne map (latest)" --notes "Made by the monthly build and used by the site. Replaced each month."
-          gh release upload map-latest /tmp/mapwork/melb.pmtiles --clobber
-
-      - name: Save data to the repo
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add data
-          git commit -m "Update Victoria road data" || echo "No changes"
-          git pull --rebase origin main
-          git push
+          for try in 1 2 3 4; do gh release upload map-latest /tmp/mapwork/melb.pmtiles --clobber && exit 0; sleep 20; done
+          exit 1
 
       - name: Publish the site
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-site.yml --ref main
