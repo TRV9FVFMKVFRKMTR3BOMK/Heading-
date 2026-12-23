@@ -27,15 +27,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/configure-pages@v5
+        id: pages
+
       - name: Melbourne map file (from the latest monthly build)
         env:
           GH_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.pages.outputs.base_url }}
         run: |
-          gh release download map-latest -p melb.pmtiles -D . --clobber \
-            && ls -lh melb.pmtiles \
-            || echo "No map file yet. The app uses OpenFreeMap until the monthly build makes one."
+          ok() { [ -f melb.pmtiles ] && [ "$(stat -c%s melb.pmtiles)" -gt 30000000 ] && ls -lh melb.pmtiles; }
+          for try in 1 2 3; do gh release download map-latest -p melb.pmtiles -D . --clobber && ok && exit 0; sleep 10; done
+          # Not there (an upload that failed part-way takes the old one with it): keep the copy that's on the site now
+          echo "No map file in the release; trying the one on the site"
+          curl -L --fail --retry 3 -o melb.pmtiles "$SITE/melb.pmtiles" && ok && exit 0
+          rm -f melb.pmtiles
+          echo "No map file yet. The app uses OpenFreeMap until the monthly build makes one."
 
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
