@@ -1,6 +1,7 @@
 import collections, json, math, os, re, shutil, sys, time
 import osmium
 
+import heapq
 SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
@@ -8,6 +9,7 @@ CAMERAS = sys.argv[4] if len(sys.argv) > 4 else None
 PLACES = sys.argv[5] if len(sys.argv) > 5 else None
 BUMPS = sys.argv[6] if len(sys.argv) > 6 else None
 LMARKS = sys.argv[7] if len(sys.argv) > 7 else None
+BOUNDS = sys.argv[10] if len(sys.argv) > 10 else None   # suburb and locality boundaries
 PATHS = sys.argv[8] if len(sys.argv) > 8 else None    # footpaths and driveways: used to tell what kind of lights a set is
 POIS = sys.argv[9] if len(sys.argv) > 9 else None     # shops, parks, schools and so on, for the place search
 RC = re.compile(r'^[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?(\s*[;,/]\s*[A-Za-z]{0,3}\s?\d{1,3}[A-Za-z]?)*$')   # route numbers like 46, M80, B37
@@ -16,6 +18,32 @@ MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 ARTERIAL = {'trunk', 'primary', 'secondary', 'tertiary'}
 COLOUR = {'secondary': 0, 'primary': 1, 'trunk': 2, 'motorway': 3}
 PER_DEG = 10
+# Named laneways ("Little Lithgow Street"), service roads and malls: real street names, but not tagged as streets, so they
+# used to be left out. Kept only when the name reads like a street's: car parks, drive-throughs, gates and so on don't count.
+LANES = {'service', 'pedestrian'}
+STREETY = re.compile(r'\b(street|st|road|rd|lane|laneway|place|avenue|ave|court|ct|way|drive|close|crescent|grove|mews|alley|parade|walk|terrace|circuit|boulevard|highway|rise|square|esplanade|gardens?|row|loop|arcade|passage|chase|link|quay|promenade|green|views?|vista|glade|glen|heights|hill|retreat|circle|cove|parkway|outlook|ridge|bend|strand|mall|nook|corner|common|spur|plaza|run|edge|cutting|circus|quadrant|turn|pass|haven|point|lookout|grange|reach|crest|broadway)(\s+(north|south|east|west|n|s|e|w|upper|lower|central))?$', re.I)
+NOTLANE = re.compile(r'^\d+(?!\d*(st|nd|rd|th)\b)|#|\bno\.?\s*\d|\b(private|car ?park|carpark|parking|drive.?thro?ugh|drive.?thru|gate \w|deliver\w*|loading|taxi|bus|busway|pick.?up|drop.?off|no access|staff|emergency|weighbridge|corporation lane|corporate lane|unnamed|airside|fire access)\b|^(the )?(lane ?way|lane|service road|service lane|road|access road|square|walk|loop|court)$', re.I)
+
+def lane_name(t):
+    n = (t.get('name') or '').strip()
+    if not n or not (STREETY.search(n) or re.match(r'the [a-z]', n, re.I)) or NOTLANE.search(n):
+        return ''
+    if t.get('area') == 'yes' or t.get('service') in ('parking_aisle', 'drive-through', 'emergency_access', 'bus'):
+        return ''
+    if t.get('service') == 'driveway' and t.get('access') in ('no', 'private'):
+        return ''
+    return n
+
+def thin(pts):   # a line with its points at least 12 m apart, ends kept
+    keep = [pts[0]]
+    for p_ in pts[1:-1]:
+        if hav(keep[-1][1], keep[-1][2], p_[1], p_[2]) >= 12:
+            keep.append(p_)
+    keep.append(pts[-1])
+    fl = []
+    for _, la, lo in keep:
+        fl.append(round(la, 5)); fl.append(round(lo, 5))
+    return fl
 ALLCAMS = []   # every camera, for the zoomed-out map (data/cams.json)
 
 def speed_of(t):
@@ -70,6 +98,7 @@ class PassB(osmium.SimpleHandler):
         self.rbs = []
         self.ramps = []     # freeway ramps and slip lanes, geometry only
         self.structs = []   # named tunnels and bridges: (name, kind, flat)
+        self.nlane = 0
     def way(self, w):
         t = w.tags
         hw = t.get('highway')
@@ -85,6 +114,17 @@ class PassB(osmium.SimpleHandler):
                         keep.append(q)
                 keep.append(pl[-1])
                 self.ramps.append([round(v, 5) for q in keep for v in q])
+            return
+        if hw in LANES:
+            nm = lane_name(t)
+            if nm:
+                try:
+                    pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+                except Exception:
+                    return
+                if len(pts) >= 2 and not (hw == 'pedestrian' and pts[0][0] == pts[-1][0]):
+                    self.minor.append((nm, pts, 2, speed_of(t)))   # 2: a laneway
+                    self.nlane += 1
             return
         if hw not in CARRD:
             return
@@ -119,24 +159,16 @@ class PassB(osmium.SimpleHandler):
                 fl_.append(round(la, 5)); fl_.append(round(lo, 5))
             self.structs.append((sname, skind, fl_))
         if roundabout and len(pts) >= 3:
-            self.rbs.append((sum(p_[1] for p_ in pts) / len(pts), sum(p_[2] for p_ in pts) / len(pts)))
+            cla_, clo_ = sum(p_[1] for p_ in pts) / len(pts), sum(p_[2] for p_ in pts) / len(pts)
+            self.rbs.append((cla_, clo_, sum(hav(cla_, clo_, p_[1], p_[2]) for p_ in pts) / len(pts) if pts[0][0] == pts[-1][0] else 0))
         if hw in COLOUR:
             flat = []
             for _, la, lo in pts:
                 flat.append(round(la, 5)); flat.append(round(lo, 5))
             self.lines.append((COLOUR[hw], name or '', flat, speed_of(t)))
-        elif name and hw in ('tertiary', 'unclassified', 'residential'):
+        elif name and hw in ('tertiary', 'unclassified', 'residential', 'living_street'):
             # Snap-only lines (not drawn): lets the current-road sign switch instantly on any named street.
-            keep = [pts[0]]
-            for p_ in pts[1:-1]:
-                if hav(keep[-1][1], keep[-1][2], p_[1], p_[2]) >= 12:
-                    keep.append(p_)
-            keep.append(pts[-1])
-            if len(keep) >= 2:
-                fl = []
-                for _, la, lo in keep:
-                    fl.append(round(la, 5)); fl.append(round(lo, 5))
-                self.minor.append((name, fl, 1 if hw == 'tertiary' else 0, speed_of(t)))
+            self.minor.append((name, pts, 1 if hw == 'tertiary' else 0, speed_of(t)))
         if name:
             for ref, la, lo in pts:
                 if ref in self.majornodes:
@@ -175,7 +207,7 @@ A = PassA(); A.apply_file(SRC)
 print('major nodes', len(A.major), flush=True)
 print('pass B', flush=True)
 B = PassB(A.major); B.apply_file(SRC, locations=True)
-print('lines', len(B.lines), 'short ways', len(B.short), flush=True)
+print('lines', len(B.lines), 'short ways', len(B.short), 'side streets', len(B.minor) - B.nlane, 'named laneways', B.nlane, flush=True)
 
 cells = {}
 def bucket(k):
@@ -196,14 +228,187 @@ for cls, name, flat, sp in B.lines:
 
 # ---- Roundabout centres (a roundabout drawn as two halves is merged into one) ----
 rb_done = []
-for la, lo in B.rbs:
-    if any(abs(la - a) < 0.0004 and abs(lo - o) < 0.0005 and hav(la, lo, a, o) < 30 for a, o in rb_done):
+for la, lo, rad in sorted(B.rbs, key=lambda q: -q[2]):
+    if any(abs(la - a) < 0.0004 and abs(lo - o) < 0.0005 and hav(la, lo, a, o) < 35 for a, o in rb_done):
         continue
     rb_done.append((la, lo))
-    bucket(cell(la, lo))['r'].append([round(la, 5), round(lo, 5)])
+    bucket(cell(la, lo))['r'].append([round(la, 5), round(lo, 5), int(rad)] if rad > 24 else [round(la, 5), round(lo, 5)])
 print('roundabouts', len(rb_done), flush=True)
 
-for name, flat, tert, sp in B.minor:
+# ---------------- Streets that go through, back streets and dead ends (for how strongly each is drawn) ----------------
+class Net(osmium.SimpleHandler):
+    """Every road as pieces between junctions."""
+    def __init__(self):
+        super().__init__()
+        self.ways, self.use = [], collections.Counter()
+    def way(self, w):
+        t = w.tags
+        hw = t.get('highway') or ''
+        if hw not in CARRD and not hw.endswith('_link') and not (hw in LANES and lane_name(t)):
+            return
+        try:
+            pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+        except Exception:
+            return
+        if len(pts) < 2:
+            return
+        ow = 1 if t.get('oneway') == 'yes' or t.get('junction') == 'roundabout' or hw == 'motorway' else -1 if t.get('oneway') == '-1' else 0
+        self.ways.append((hw in MAJOR or hw.endswith('_link'), ow, pts, hw == 'motorway' or hw.endswith('_link')))
+        for p in pts:
+            self.use[p[0]] += 1
+        self.use[pts[0][0]] += 1
+        self.use[pts[-1][0]] += 1
+
+ROADNX = {}                         # ordinary roads as a one-way-aware network: junction -> [(junction, metres)]
+JN = set()                          # points where roads meet: never thinned out, so the app can tell that they do
+def thin2(pts):
+    keep = [pts[0]]
+    for p_ in pts[1:-1]:
+        if p_[0] in JN or hav(keep[-1][1], keep[-1][2], p_[1], p_[2]) >= 12:
+            keep.append(p_)
+    keep.append(pts[-1])
+    return [v for p_ in keep for v in (round(p_[1], 5), round(p_[2], 5))]
+
+def street_kinds():
+    t0 = time.time()
+    G = Net(); G.apply_file(SRC, locations=True)
+    ed, nb, at = [], {}, {}          # ed: [a, b, metres, major, oneway, first ref, second ref]
+    piece = {}                       # (ref, next ref) -> piece number, both ways round
+    for major, ow, pts, fwy in G.ways:
+        i0, L = 0, 0.0
+        for i in range(1, len(pts)):
+            L += hav(pts[i - 1][1], pts[i - 1][2], pts[i][1], pts[i][2])
+            if i == len(pts) - 1 or G.use[pts[i][0]] > 1:
+                a, b, k = pts[i0][0], pts[i][0], len(ed)
+                ed.append((a, b, L, major, ow, fwy))
+                nb.setdefault(a, []).append((b, k)); nb.setdefault(b, []).append((a, k))
+                at[a], at[b] = pts[i0][1:], pts[i][1:]
+                for j in range(i0 + 1, i + 1):
+                    piece[(pts[j - 1][0], pts[j][0])] = k
+                i0, L = i, 0.0
+    G.ways = None
+    JN.update(x for x, c in G.use.items() if c > 1)
+    # no way out: beyond a bridge (a piece whose removal cuts the network) with only a small patch of ordinary streets behind it
+    disc, low, up, order, n_ = {}, {}, {}, [], 0
+    size, big = {}, {}
+    for root in nb:
+        if root in disc:
+            continue
+        disc[root] = low[root] = n_; n_ += 1; up[root] = None; order.append(root)
+        st = [(root, iter(nb[root]))]
+        while st:
+            u, it = st[-1]
+            for v, k in it:
+                if k == up[u]:
+                    continue
+                if v in disc:
+                    if disc[v] < low[u]: low[u] = disc[v]
+                else:
+                    disc[v] = low[v] = n_; n_ += 1; up[v] = k; order.append(v)
+                    st.append((v, iter(nb[v])))
+                    break
+            else:
+                st.pop()
+                if st and low[u] < low[st[-1][0]]:
+                    low[st[-1][0]] = low[u]
+    kids, tot = {}, {}
+    par = {v: (ed[k][0] if ed[k][1] == v else ed[k][1]) for v, k in up.items() if k is not None}
+    own, maj = {}, {}
+    for k, e in enumerate(ed):       # each piece counted at whichever end was reached later
+        x = e[0] if disc[e[0]] > disc[e[1]] else e[1]
+        own[x] = own.get(x, 0.0) + e[2]
+        if e[3]: maj[x] = True
+    for v in reversed(order):
+        p = par.get(v)
+        if p is not None:
+            own[p] = own.get(p, 0.0) + own.get(v, 0.0)
+            if maj.get(v): maj[p] = True
+    dead, tops = set(), []
+    for v in order:
+        k = up[v]
+        if k is None or low[v] != disc[v] or ed[k][3]:
+            continue
+        if own.get(v, 0.0) - 0.0 < 4000 and not maj.get(v):
+            tops.append((v, k))
+    for v, k in tops:
+        if k in dead:
+            continue
+        todo, seen_ = [v], {v, par[v]}
+        dead.add(k)
+        while todo:
+            x = todo.pop()
+            for y, j in nb[x]:
+                if j != k: dead.add(j)
+                if y not in seen_:
+                    seen_.add(y); todo.append(y)
+    t1 = time.time()
+    # useful ways through: from one bigger road to another without a silly detour
+    fw = {}
+    for k, (a, b, L, major, ow, fwy) in enumerate(ed):
+        if ow >= 0: fw.setdefault(a, []).append((b, L, major, k))
+        if ow <= 0: fw.setdefault(b, []).append((a, L, major, k))
+        if not fwy:
+            if ow >= 0: ROADNX.setdefault(a, []).append((b, L))
+            if ow <= 0: ROADNX.setdefault(b, []).append((a, L))
+    gate = {x for x, l in nb.items() if any(ed[k][3] for _, k in l) and any(not ed[k][3] for _, k in l)}
+    thru = set()
+    for g in gate:
+        D, pv, H, hit = {g: 0.0}, {}, [(0.0, g)], []
+        while H:
+            c, u = heapq.heappop(H)
+            if c > D[u]: continue
+            if u != g and u in gate:
+                if c > 70: hit.append((c, u))
+                continue
+            for v, L, major, k in fw.get(u, ()):
+                if major or k in dead: continue
+                w = c + L
+                if w < 1300 and w < D.get(v, 1e9):
+                    D[v] = w; pv[v] = (u, k); heapq.heappush(H, (w, v))
+        if not hit: continue
+        want, lim = {u: c for c, u in hit}, max(c for c, u in hit)
+        M, H, far = {g: 0.0}, [(0.0, g)], {}
+        while H and want:
+            c, u = heapq.heappop(H)
+            if c > M[u]: continue
+            if u in want:
+                if want.pop(u) > c * 1.12 + 30: far[u] = 1      # quicker to stay on the big roads
+            if c > lim: break                                   # everything left is further by the big roads: a real short cut
+            for v, L, major, k in fw.get(u, ()):
+                if major and c + L < M.get(v, 1e9):
+                    M[v] = c + L; heapq.heappush(H, (c + L, v))
+        for c, u in hit:
+            if u in far: continue
+            while u != g:
+                u, k = pv[u]; thru.add(k)
+    print('streets: pieces', len(ed), 'dead ends', len(dead), 'ways through', len(thru), 'in %.0f + %.0f s' % (t1 - t0, time.time() - t1), flush=True)
+    return piece, dead, thru
+
+try:
+    PIECE, DEADK, THRUK = street_kinds()
+except Exception as e:
+    print('Street kinds step failed (streets are all drawn the same):', repr(e), flush=True)
+    PIECE, DEADK, THRUK = {}, set(), set()
+def split_kinds(pts):
+    """A street cut where it changes kind (a through street whose last block is a dead end): [(points, kind)]"""
+    out = []
+    for i in range(1, len(pts)):
+        k = PIECE.get((pts[i - 1][0], pts[i][0]))
+        v = 0 if k is None or k in THRUK else 2 if k in DEADK else 1
+        if out and out[-1][1] == v:
+            out[-1][0].append(pts[i])
+        else:
+            out.append(([pts[i - 1], pts[i]], v))
+    return out
+MINOR = []
+for name, pts, tert, sp in B.minor:
+    if not PIECE or tert == 1:
+        MINOR.append((name, thin2(pts), tert, sp, 0))
+    else:
+        MINOR.extend((name, thin2(p), tert, sp, v) for p, v in split_kinds(pts))
+B.minor = MINOR
+
+for name, flat, tert, sp, kind in B.minor:
     seen = set()
     for i in range(0, len(flat), 2):
         seen.add(cell(flat[i], flat[i + 1]))
@@ -214,7 +419,7 @@ for name, flat, tert, sp in B.minor:
                 f = s_ / n
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
-        bucket(k)['s'].append([name, flat, 1 if tert else 0, sp] if sp else ([name, flat, 1] if tert else [name, flat]))
+        bucket(k)['s'].append([name, flat, tert, sp, kind] if kind else [name, flat, tert, sp] if sp else ([name, flat, tert] if tert else [name, flat]))   # tert: 1 collector road, 2 laneway
 
 for name, kind, flat in B.structs:
     seen = set()
@@ -435,18 +640,138 @@ except Exception as e:
     print('Camera step failed (road data is unaffected):', e, flush=True)
     cam_report.append('Camera step failed: %s' % e)
 
+# ---------------- Suburbs: the real boundaries, as a grid of 50 m squares in each data square ----------------
+# q: {n: [names], r: [one entry per row from the south: [name number, squares, name number, squares ...] or how many times the row before repeats]}
+SG = 200                                   # squares along each side of a 0.1 degree data square
+class Bounds(osmium.SimpleHandler):
+    def __init__(self):
+        super().__init__()
+        self.out = []
+    def area(self, a):
+        t = a.tags
+        if t.get('boundary') != 'administrative' or t.get('admin_level') not in ('9', '10'):
+            return
+        nm = (t.get('name') or '').strip()
+        if not nm:
+            return
+        try:
+            rings = []
+            for o in a.outer_rings():
+                rings.append([(n.lat, n.lon) for n in o])
+                for q in a.inner_rings(o):
+                    rings.append([(n.lat, n.lon) for n in q])
+        except Exception:
+            return
+        size = abs(sum(r_[i][1] * r_[i + 1][0] - r_[i + 1][1] * r_[i][0] for r_ in rings for i in range(len(r_) - 1)))
+        self.out.append((size, nm, rings))
+
+SUBROWS, SUBCEN = {}, {}                  # data square -> 200 rows of [(from, to, name)];  name -> a point inside
+def suburb_grid():
+    t0 = time.time()
+    BO = Bounds(); BO.apply_file(BOUNDS, locations=True)
+    step = 1.0 / PER_DEG / SG
+    BO.out.sort(key=lambda q: -q[0])       # where two overlap, the smaller one is laid on top
+    for size, nm, rings in BO.out:
+        rows = {}
+        for r_ in rings:
+            for (la0, lo0), (la1, lo1) in zip(r_, r_[1:]):
+                if la0 == la1:
+                    continue
+                if la0 > la1:
+                    la0, lo0, la1, lo1 = la1, lo1, la0, lo0
+                i0, i1 = int(math.ceil((la0 + 90) / step - 0.5)), int(math.ceil((la1 + 90) / step - 0.5))
+                for i in range(i0, i1):    # rows whose middle this side crosses
+                    y = (i + 0.5) * step - 90
+                    rows.setdefault(i, []).append(lo0 + (lo1 - lo0) * (y - la0) / (la1 - la0))
+        mid = sorted(rows)
+        for i in mid:
+            xs = sorted(rows[i])
+            for a, b in zip(xs[::2], xs[1::2]):
+                j0, j1 = int(math.ceil((a + 180) / step - 0.5)), int(math.ceil((b + 180) / step - 0.5))   # squares whose middle is inside
+                while j0 < j1:
+                    c = j0 // SG
+                    e = min(j1, (c + 1) * SG)
+                    SUBROWS.setdefault((c, i // SG), {}).setdefault(i % SG, []).append((j0 - c * SG, e - c * SG, nm))
+                    j0 = e
+        if mid:
+            i = mid[len(mid) // 2]; xs = sorted(rows[i])
+            SUBCEN.setdefault(nm, []).append(((i + 0.5) * step - 90, (xs[0] + xs[1]) / 2 if len(xs) > 1 else xs[0]))
+    print('suburb boundaries', len(BO.out), 'in %.0f s' % (time.time() - t0), flush=True)
+    return len(BO.out)
+
+def suburb_at(la, lo):                     # '' where no boundary covers it
+    k = cell(la, lo)
+    rows = SUBROWS.get(k)
+    if not rows:
+        return ''
+    i, j = int((la + 90) * PER_DEG * SG) % SG, int((lo + 180) * PER_DEG * SG) % SG
+    nm = ''
+    for a, b, v in rows.get(i, ()):
+        if a <= j < b:
+            nm = v
+    return nm
+
+NSUB = 0
+if BOUNDS and os.path.exists(BOUNDS):
+    try:
+        NSUB = suburb_grid()
+        if NSUB < 2000:                    # Victoria has nearly 3,000: something's wrong with the file, so leave the old way in place
+            print('Too few suburb boundaries: the nearest name is used instead', flush=True)
+            SUBROWS, SUBCEN, NSUB = {}, {}, 0
+        for k, rows in SUBROWS.items():
+            if k not in cells:
+                continue
+            names_, out, last = [], [], None
+            for i in range(SG):
+                line = [-1] * SG
+                for a, b, v in rows.get(i, ()):
+                    if v not in names_:
+                        names_.append(v)
+                    line[a:b] = [names_.index(v)] * (b - a)
+                run = []
+                for v in line:
+                    if run and run[-2] == v:
+                        run[-1] += 1
+                    else:
+                        run += [v, 1]
+                if run == last:
+                    if isinstance(out[-1], int): out[-1] += 1
+                    else: out.append(1)
+                else:
+                    out.append(run); last = run
+            if names_:
+                cells[k]['q'] = {'n': names_, 'r': out}
+    except Exception as e:
+        print('Suburb boundary step failed (the nearest name is used instead):', repr(e), flush=True)
+        SUBROWS, SUBCEN, NSUB = {}, {}, 0
+
 # ---------------- Freeway exits and whether an on-ramp lets you re-enter ----------------
 FW = {'motorway', 'trunk'}
 LINKS = {'motorway_link', 'trunk_link'}
-FWNAME = re.compile(r'freeway|fwy|ring road|tollway|motorway|bypass|expressway', re.I)   # trunk roads only count as freeways if named like one
+RAMPNM = re.compile(r'(?:\b(?:on|off|in|out)[ -]?ramp|\bramp of{0,2})$', re.I)   # some ramps are drawn as motorways: "Hoddle Street Offramp"
+def is_link(t):
+    hw = t.get('highway')
+    return hw in LINKS or (hw in FW and bool(RAMPNM.search(t.get('name') or '')))
+FWNAME = re.compile(r'freeway|fwy|ring road|tollway|motorway|expressway|greensborough bypass', re.I)   # trunk roads only count as freeways if named like one
 
+def clean_dest(n):
+    n = re.sub(r'[_\s]+', ' ', n or '').strip()
+    n = re.sub(r'\bFwy\b', 'Freeway', n)
+    m = re.match(r'^.+?\s+(?:in|out)\s*-\s*(.+?)(?:\s+(?:in|out))?\s+ramp(?:\s+off?)?$', n, re.I)
+    if m:
+        n = m.group(1)
+    n = re.sub(r'[\s-]*\b(?:off|on)?[\s-]*ramp(?:\s+off?)?$', '', n, flags=re.I).strip()
+    if re.match(r'^(rest area|service centre|truck parking)', n, re.I):
+        n = n[:1].upper() + n[1:].lower() if n.islower() else n
+        n = re.sub(r'^rest area', 'Rest Area', re.sub(r'^service centre', 'Service Centre', n, flags=re.I), flags=re.I)
+    return n
 class LinkPass(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.links = []
     def way(self, w):
         t = w.tags
-        if t.get('highway') not in LINKS:
+        if not is_link(t):
             return
         try:
             pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
@@ -456,7 +781,7 @@ class LinkPass(osmium.SimpleHandler):
             return
         if t.get('oneway') == '-1':
             pts.reverse()
-        dest = (t.get('destination') or t.get('destination:street') or t.get('name') or '').split(';')[0].strip()
+        dest = clean_dest((t.get('destination') or t.get('destination:street') or t.get('name') or '').split(';')[0])
         self.links.append({'pts': pts, 'dest': dest})
 
 class NodePass(osmium.SimpleHandler):
@@ -467,7 +792,7 @@ class NodePass(osmium.SimpleHandler):
         self.info = {}
     def way(self, w):
         t = w.tags
-        hw = t.get('highway')
+        hw = 'motorway_link' if is_link(t) else t.get('highway')
         if hw not in CARRD and hw not in LINKS:
             return
         if not any(n.ref in self.wanted for n in w.nodes):
@@ -491,6 +816,31 @@ class NodePass(osmium.SimpleHandler):
                 b = (b + 180) % 360
             self.info.setdefault(ref, []).append((hw, name, b, fwd_ok, rf))
 
+class FwyPass(osmium.SimpleHandler):
+    """The freeways themselves, point to point the way the traffic runs: what's further along the one you've just left."""
+    def __init__(self):
+        super().__init__()
+        self.nx = {}
+        self.at = {}
+    def way(self, w):
+        t = w.tags
+        hw = t.get('highway')
+        if hw not in FW or is_link(t):
+            return
+        try:
+            pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+        except Exception:
+            return
+        ow = t.get('oneway')
+        if ow == '-1':
+            pts.reverse()
+        for r_, la, lo in pts:
+            self.at[r_] = (la, lo)
+        for a, b in zip(pts, pts[1:]):
+            self.nx.setdefault(a[0], []).append(b[0])
+            if hw == 'trunk' and ow not in ('yes', '-1'):
+                self.nx.setdefault(b[0], []).append(a[0])
+
 nexit = 0
 exit_report = []
 try:
@@ -506,6 +856,96 @@ try:
     NP = NodePass(wanted); NP.apply_file(SRC, locations=True)
     def fw_at(ref):
         return [(n, b, rf) for hw, n, b, ok, rf in NP.info.get(ref, []) if hw in FW and ok and n]
+    FP = FwyPass(); FP.apply_file(SRC, locations=True)
+    def fwy_ahead(ref, limit=2500):   # every point of the freeway up to that far past here, whatever its name is by then
+        dist_, todo = {ref: 0.0}, [ref]
+        while todo:
+            a = todo.pop()
+            for b in FP.nx.get(a, ()):
+                q = dist_[a] + hav(*FP.at[a], *FP.at[b])
+                if q <= limit and q < dist_.get(b, 1e9):
+                    dist_[b] = q
+                    todo.append(b)
+        return dist_
+    def on_road(ref):
+        return any(x[0] in CARRD and x[0] != 'motorway' and not x[3] for x in NP.info.get(ref, []))   # a highway like Sydney Rd is a cross road too
+    def ramp_ends(L):     # every place an exit can bring you out
+        out, seen, todo = [], set(), [L]
+        while todo:
+            c = todo.pop()
+            if id(c) in seen or len(seen) > 40:
+                continue
+            seen.add(id(c))
+            e = c['pts'][-1]
+            nxt = [x for x in by_start.get(e[0], []) if x is not c]
+            if on_road(e[0]) or not nxt:
+                out.append(e)
+            for p in c['pts'][1:]:
+                todo += [x for x in by_start.get(p[0], []) if x is not c]
+        return out
+    def fw_reach(L, fname, fref):   # another freeway this exit can put you on, without going out onto a street first
+        out, seen, todo = [], set(), [L]
+        stay = {n for v in fwy_ahead(L['pts'][0][0]) for hw, n, b, ok, rf in NP.info.get(v, [])}   # where staying on takes you anyway
+        while todo:
+            c = todo.pop(0)
+            if id(c) in seen or len(seen) > 40:
+                continue
+            seen.add(id(c))
+            for p in c['pts'][1:]:
+                I = NP.info.get(p[0], [])
+                fw = [n for hw, n, b, ok, rf in I if hw == 'motorway' and n and not RC.match(n)]
+                if fw:
+                    out += [n for hw, n, b, ok, rf in I if hw == 'motorway' and n in fw and n != fname and n not in stay and not (fref and rf == fref)]
+                    break
+                todo += [x for x in by_start.get(p[0], []) if x is not c] if not on_road(p[0]) else []
+        return out[0] if out else ''
+    def ramp_starts(L):   # every place you can get onto an on-ramp from
+        out, seen, todo = [], set(), [L]
+        while todo:
+            c = todo.pop()
+            if id(c) in seen or len(seen) > 40:
+                continue
+            seen.add(id(c))
+            u = c['pts'][0]
+            if any(x[0] == 'motorway' or (x[0] == 'trunk' and x[3]) for x in NP.info.get(u[0], [])):
+                continue                       # comes off a freeway: not an on-ramp
+            prv = [x for x in by_end.get(u[0], []) if x is not c]
+            if on_road(u[0]) or not prv:
+                out.append(u)
+            for p in c['pts'][:-1]:
+                todo += [x for x in by_end.get(p[0], []) if x is not c]
+        return out
+    joins = {}   # freeway point an on-ramp joins at -> where that ramp can be entered
+    for L in links:
+        v = L['pts'][-1]
+        if fw_at(v[0]) or any(x[0] == 'motorway' for x in NP.info.get(v[0], [])):
+            joins.setdefault(v[0], []).extend(ramp_starts(L))
+    def reentry(L):
+        """Metres from where this exit brings you out to an on-ramp that rejoins the same freeway further along. None if there isn't one."""
+        ends, best = ramp_ends(L), None
+        for v in fwy_ahead(L['pts'][0][0]):
+            for u in joins.get(v, ()):
+                for e in ends:
+                    if abs(u[1] - e[1]) < 0.006 and abs(u[2] - e[2]) < 0.008:
+                        q = hav(u[1], u[2], e[1], e[2])
+                        if q <= 400 and (best is None or q < best):
+                            best = q
+        return best if best is not None else drive_back(L, ends)
+    def drive_back(L, ends, limit=1300):
+        want = {u[0] for v in fwy_ahead(L['pts'][0][0]) for u in joins.get(v, ())}
+        H, D = [(0.0, e[0]) for e in ends], {e[0]: 0.0 for e in ends}
+        heapq.heapify(H)
+        while H:
+            c, u = heapq.heappop(H)
+            if u in want:
+                return c
+            if c > D[u]:
+                continue
+            for v, m in ROADNX.get(u, ()):
+                if c + m <= limit and c + m < D.get(v, 1e9):
+                    D[v] = c + m
+                    heapq.heappush(H, (c + m, v))
+        return None
     def chain_end(L):
         cur, seen = L, 0
         while seen < 6:
@@ -556,7 +996,10 @@ try:
             others.sort(key=lambda x: -rank.get(x[0], 0))
             cross = others[0][1]
         else:
-            cross = last['dest'] or L['dest']
+            alt = [({'trunk': 4, 'primary': 3, 'secondary': 2, 'tertiary': 1}.get(hw, 0), n) for e in ramp_ends(L) for hw, n, b, ok, rf in NP.info.get(e[0], [])
+                   if hw in CARRD and hw != 'motorway' and not ok and n and n != fname and not RC.match(n)]
+            cross = max(alt)[1] if alt else next((q for q in (last['dest'], L['dest']) if q and q != fname), '')
+        also = '' if leads else fw_reach(L, fname, fref)
         reent = -1
         if leads:
             reent = -2
@@ -575,13 +1018,19 @@ try:
                     continue
                 if best is None or du < best:
                     best = du
+            if best is None:
+                best = reentry(L)   # the freeway has changed its name by then, or the ramps fork
             if best is not None:
                 reent = int(round(best / 10.0) * 10)
-        key = (round(s[1], 4), round(s[2], 4), cross)
-        if key in done:
+            if also and also != cross:
+                cross = also + ' / ' + cross if cross else also
+                if reent == -1:
+                    reent = -2
+        key = (round(s[1], 4), round(s[2], 4))
+        if key in done:                    # two ramps leave from the same spot (one each way): the better-known one is kept
             old = done[key]
-            if reent >= 0 and old[4] < 0:
-                old[4] = reent
+            if (reent >= 0 and old[4] == -1) or (old[4] == -1 and reent == -2) or (cross and not old[3]):
+                old[3], old[4] = cross or old[3], reent if reent != -1 else old[4]
             continue
         ent = [round(s[1], 5), round(s[2], 5), int(round(fb)), cross, reent, fname]
         done[key] = ent
@@ -645,6 +1094,27 @@ class SigPaths(osmium.SimpleHandler):
                 if n.ref in self.ids:
                     to.add(n.ref)
 
+class NearLights(osmium.SimpleHandler):
+    """Which lone lights have another road joining within 40 m, and the road points near them (to look for driveways at)."""
+    def __init__(self, lone, names):
+        super().__init__()
+        self.lone, self.names, self.at, self.road, self.seen = lone, names, {}, set(), set()
+    def way(self, w):
+        hw = w.tags.get('highway') or ''
+        if hw not in CARRD and not hw.endswith('_link') and hw not in LANES:
+            return
+        nm = norm_road(w.tags.get('name') or '')
+        for n in w.nodes:
+            try:
+                la, lo = n.lat, n.lon
+            except Exception:
+                continue
+            for q in self.lone.find(la, lo, 40):
+                self.seen.add(q[2])
+                self.at.setdefault(n.ref, set()).add(q[2])
+                if nm not in self.names[q[2]] or hw.endswith('_link'):
+                    self.road.add(q[2])
+
 nsig = nped = 0
 if SIGNALS:
     S = Sig(); S.apply_file(SIGNALS)
@@ -653,6 +1123,22 @@ if SIGNALS:
         SP = SigPaths([p[0] for p in S.pts]); SP.apply_file(PATHS)
         S.pts = [(i, la, lo, ped or (i in SP.foot and i not in SP.drive and len(R.names[i]) < 2)) for i, la, lo, ped in S.pts]
         print('signal points with a footpath through them', len(SP.foot), 'a driveway', len(SP.drive), flush=True)
+        # Lights with no other road or driveway within 40 m can't be an intersection: they're pedestrian lights without the tag
+        lone = Near()
+        for i, la, lo, ped in S.pts:
+            if not ped and len(R.names[i]) < 2:
+                lone.add(la, lo, i)
+        NL = NearLights(lone, R.names); NL.apply_file(SRC, locations=True)
+        SP2 = SigPaths(NL.at.keys()); SP2.apply_file(PATHS)
+        joined = set(NL.road)
+        for ref in SP2.drive:
+            joined.update(NL.at[ref])
+        S.pts = [(i, la, lo, ped or (i in NL.seen and not any(q[2] in joined for q in lone.find(la, lo, 45)))) for i, la, lo, ped in S.pts]
+        print('lights with nothing joining within 40 m (pedestrian)', sum(1 for i in NL.seen if i not in joined), flush=True)
+    MJ = Near()
+    for r_, ns in A.major.items():
+        if r_ in B.coords and len({norm_road(x) for x in ns}) > 1:
+            MJ.add(B.coords[r_][0], B.coords[r_][1], None)
     junction, legs = Near(), []
     for nid, la, lo, ped in S.pts:
         if ped and len(R.names[nid]) < 2:
@@ -681,7 +1167,7 @@ if SIGNALS:
                     todo.append(x)
         roads = set().union(*[R.names[q[2]] for q in group])
         cla, clo = sum(q[0] for q in group) / len(group), sum(q[1] for q in group) / len(group)
-        if len(roads) >= 2:                     # crossings on two different roads: an intersection mapped only by its legs
+        if len(roads) >= 2 or MJ.find(cla, clo, 20):   # crossings on two different roads, or right where two main roads meet: an intersection mapped only by its legs
             bucket(cell(cla, clo))['t'].append([round(cla, 5), round(clo, 5)])
             nsig += 1
         else:
@@ -766,7 +1252,7 @@ try:
         by_class.setdefault(cls, []).append(pts)
         if name and cls >= 1:
             by_name.setdefault(name, []).append(pts)
-    for name, flat, tert, sp in B.minor:
+    for name, flat, tert, sp, kind in B.minor:
         if tert:
             by_class.setdefault(4, []).append([(flat[i], flat[i + 1]) for i in range(0, len(flat), 2)])
     def km(line):
@@ -921,8 +1407,14 @@ if POIS and os.path.exists(POIS):
         for la, lo, nm in sub:
             subs.append([nm, int(round((la + 39.3) * 1e4)), int(round((lo - 140.9) * 1e4))])
             sgrid.setdefault((int(la * 10), int(lo * 10)), []).append((la, lo, len(subs) - 1))
+        for nm, l_ in SUBCEN.items():           # suburbs with a boundary but no name-point of their own
+            for la, lo in l_:
+                if not any(q[2] < len(subs) and subs[q[2]][0] == nm for i in (-1, 0, 1) for j in (-1, 0, 1) for q in sgrid.get((int(la * 10) + i, int(lo * 10) + j), ())):
+                    subs.append([nm, int(round((la + 39.3) * 1e4)), int(round((lo - 140.9) * 1e4))])
+                    sgrid.setdefault((int(la * 10), int(lo * 10)), []).append((la, lo, len(subs) - 1))
         def suburb(la, lo, want):
             best, bd, near = -1, 1e9, []
+            want = want or suburb_at(la, lo).lower()
             for r in (1, 3):
                 for i in range(-r, r + 1):
                     for j in range(-r, r + 1):
@@ -978,6 +1470,7 @@ if POIS and os.path.exists(POIS):
 COUNTS = {'cells': len(cells), 'main roads': sum(len(c['m']) for c in cells.values()), 'streets': sum(len(c['s']) for c in cells.values()),
           'lights': sum(len(c['t']) for c in cells.values()), 'roundabouts': sum(len(c['r']) for c in cells.values()), 'cameras': sum(len(c['c']) for c in cells.values()),
           'suburbs': sum(len(c['p']) for c in cells.values())}
+COUNTS.update({'suburb squares': sum(1 for c in cells.values() if 'q' in c), 'exits': nexit, 'ramps': len(B.ramps), 'junctions': njunc, 'pedestrian lights': nped})
 if places_out:
     COUNTS['search places'] = n
 def old_counts():
@@ -986,7 +1479,7 @@ def old_counts():
             m = json.load(f)
         if m.get('counts'):
             return m['counts']
-        c = {k: 0 for k in COUNTS if k != 'search places'}    # data from before 1.16: count it
+        c = {k: 0 for k in ('cells', 'main roads', 'streets', 'lights', 'roundabouts', 'cameras', 'suburbs')}    # data from before 1.16: count it
         c['cells'] = len(m['cells'])
         for k in m['cells']:
             with open(os.path.join(OUT, 'c', k + '.json'), encoding='utf-8') as f:
@@ -999,7 +1492,7 @@ def old_counts():
 OLD = old_counts()
 print('counts now ', COUNTS, flush=True)
 print('counts last', OLD, flush=True)
-short_ = ['%s %d -> %d' % (k, OLD[k], COUNTS.get(k, 0)) for k in OLD if OLD[k] >= 50 and COUNTS.get(k, 0) < 0.7 * OLD[k]]
+short_ = ['%s %d -> %d' % (k, OLD[k], COUNTS.get(k, 0)) for k in OLD if OLD[k] >= 50 and COUNTS.get(k, 0) < (0.7 if k in ('cameras', 'search places', 'pedestrian lights') else 0.88) * OLD[k]]
 if short_ and os.environ.get('FORCE_DATA') != '1':
     print('STOPPED: the new data is missing too much, so last month\'s data stays: ' + '; '.join(short_), flush=True)
     sys.exit(1)

@@ -54,8 +54,10 @@ async function roadCell(e) {
     const res = await fetch(req);
     if (res && res.ok) {
       const copy = res.clone();
-      await cache.delete(req, { ignoreSearch: true });
-      await cache.put(req, copy);
+      try {   // the new copy goes in first: if the phone is full, the old one is still there
+        await cache.put(req, copy);
+        for (const k of await cache.keys(req, { ignoreSearch: true })) if (k.url !== req.url) await cache.delete(k);
+      } catch (x) {}
     }
     return res;
   })().catch(() => null);
