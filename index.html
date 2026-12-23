@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.22</title>
+<title>Heading · 1.23</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -76,7 +76,8 @@
   /* small round buttons: map direction and Camera Alert. The finger area is bigger than the button; a word or two says what a tap did */
   #orient, #mapwrap #voice { position:relative; box-sizing:border-box; width:36px; height:36px; min-width:0; padding:0; border:0; border-radius:50%; background:rgba(8,17,31,.86); color:#fff; font-size:0; line-height:0; box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 1px 4px rgba(0,0,0,.32); }
   #orient::before, #voice::before { content:''; position:absolute; inset:-8px -5px; border-radius:50%; }
-  #orient svg, #voice svg { width:22px; height:22px; display:block; margin:0 auto; pointer-events:none; }
+  #gear svg { width:62%; height:62%; display:block; margin:auto; }
+  #orient svg, #voice svg, #gear2 svg { width:22px; height:22px; display:block; margin:0 auto; pointer-events:none; }
   #orient .hu, #orient.up .nu, #voice[aria-pressed=true] .no { display:none; } #orient.up .hu { display:block; }
   #mapwrap #voice[aria-pressed=true] { background:#12883a; color:#fff; box-shadow:0 0 0 2px #fff, 0 1px 5px rgba(0,0,0,.4); }
   :is(#orient, #voice)[data-tip]::after { content:attr(data-tip); position:absolute; right:0; top:calc(100% + 7px); padding:7px 10px; border-radius:9px; background:rgba(8,17,31,.9); color:#fff; font:700 13px/1 "Helvetica Neue",Arial,sans-serif; white-space:nowrap; pointer-events:none; }
@@ -457,17 +458,21 @@
     body.lefty #mapwrap #gpsStatus { left:auto; right:var(--ir); }
     #settings { padding-left:calc(var(--il) + 18px); padding-right:calc(var(--ir) + 18px); }
   }
-  /* ==== More map (1.22): one slim road sign over a full-height map. Upright only; sideways keeps its own layout. ==== */
+  /* ==== More map: one slim road sign under a map that fills the rest of the screen (1.23: moved to the bottom, because iOS blurs a strip under the clock). Upright only; sideways keeps its own layout. ==== */
   @media (orientation:portrait) {
-    body.big, body.big.tall { padding-bottom:0; }
-    body.big #top { height:90px; z-index:3; }
-    body.big #readout { top:0; height:100%; padding:0; }
+    body.big { --bb:max(4px, calc(env(safe-area-inset-bottom,0px) - 18px)); --tc:calc(env(safe-area-inset-top,0px) + 8px); }   /* --bb: clear of the home bar.  --tc: how far down things on the map start */
+    :is(html.app, html.app-short) body.big { --tc:calc(env(safe-area-inset-top,0px) + 36px); }   /* below the strip iOS blurs */
+    body.big, body.big.tall { position:relative; padding:0; }
+    body.big #top { position:absolute; left:0; right:0; bottom:0; height:calc(96px + var(--bb)); z-index:3; background:var(--bg); box-shadow:0 -2px 12px rgba(0,0,0,.35); }
+    :is(html.app, html.app-short) body.big #mapwrap::after { content:''; position:absolute; left:0; right:0; top:0; height:calc(env(safe-area-inset-top,0px) + 14px); z-index:3; pointer-events:none;
+      background:linear-gradient(rgba(13,27,46,.9), rgba(13,27,46,.62) 65%, rgba(13,27,46,0)); }   /* so the clock can be read over the map */
+    body.big #readout { position:absolute; left:0; right:0; top:6px; height:90px; padding:0; }
     body.big #mid { position:absolute; left:3px; top:0; width:56px; height:64px; justify-content:center; }
     body.big #dir { font-size:50px; text-shadow:none; }
     body.big .side { position:absolute; bottom:0; height:24px; line-height:24px; font-size:20px; min-width:0; color:var(--ink); opacity:.86; white-space:nowrap; }
     body.big #lft { left:9px; } body.big #rgt { right:9px; }
-    body.big #compass { left:48px; width:calc(100% - 96px); top:auto; bottom:1px; height:23px; }
-    body.big #main { position:fixed; left:62px; right:8px; top:env(safe-area-inset-top,0px); height:64px; padding:0; gap:0; box-sizing:border-box; z-index:4;
+    body.big #compass { left:48px; width:calc(100% - 96px); top:73px; bottom:auto; height:23px; }
+    body.big #main { position:absolute; left:62px; right:8px; bottom:calc(26px + var(--bb)); height:64px; padding:0; gap:0; box-sizing:border-box; z-index:4;
       border:2.5px solid var(--edge); border-radius:11px; overflow:hidden; background:var(--sign); }
     body.big #sign { flex:1; min-height:0; display:flex; align-items:center; justify-content:space-between; gap:9px; padding:0 10px; border:0; border-radius:0; text-align:left; box-shadow:none !important; }
     body.big #currentLabel { display:none; }
@@ -498,16 +503,22 @@
     body.big :is(#speed, #voice, #orient, #gear2) { opacity:0; visibility:hidden; pointer-events:none !important; transition:opacity .25s, visibility 0s .25s; }
     body.big.tools :is(#voice, #orient, #gear2) { opacity:1; visibility:visible; pointer-events:auto !important; transition:opacity .2s; }
     body.big #speed { display:none; }
-    body.big #mapwrap #gear2 { top:8px; width:36px; height:36px; line-height:36px; font-size:20px; background:rgba(8,17,31,.86); box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 1px 4px rgba(0,0,0,.32); } body.big #gear2::before { content:''; position:absolute; inset:-8px; } body.big.camon #mapwrap #gear2 { opacity:0; }
+    body.big #mapwrap #gear2 { top:var(--tc); width:36px; height:36px; background:rgba(8,17,31,.86); box-shadow:0 0 0 1px rgba(255,255,255,.3), 0 1px 4px rgba(0,0,0,.32); } body.big #gear2::before { content:''; position:absolute; inset:-8px; } body.big.camon #mapwrap #gear2 { opacity:0; }
     /* one row along the top, clear of your arrow whichever way you're heading: settings on one side, Camera Alert and map direction on the other */
-    body.big #mapwrap #meta { bottom:auto; top:8px; left:auto; right:55px; display:block; }
+    body.big #mapbtns { top:var(--tc); }
+    body.big #mapwrap #meta { bottom:auto; top:var(--tc); left:auto; right:55px; display:block; }
     body.big.lefty #mapwrap #meta { left:55px; right:auto; }
     body.big #mapwrap #gpsStatus.ready { opacity:0; }
-    body.big.tools #mapwrap #gpsStatus { left:52px; top:21px; } body.big.lefty.tools #mapwrap #gpsStatus { left:auto; right:44px; }
-    body.big #recentre { bottom:calc(env(safe-area-inset-bottom,0px) + 68px); }
-    body.big #limit { top:86px; } body.big #mapwrap #arBtn { top:86px; }
+    body.big #mapwrap #gpsStatus { top:calc(var(--tc) + 2px); }
+    body.big.tools #mapwrap #gpsStatus { left:52px; top:calc(var(--tc) + 13px); } body.big.lefty.tools #mapwrap #gpsStatus { left:auto; right:44px; }
+    body.big #recentre { bottom:calc(110px + var(--bb)); }
+    body.big #limit, body.big #radar, body.big #spider { margin-top:calc(var(--tc) - 8px); }
+    body.big #mapwrap #arBtn, body.big #hlLock { top:calc(var(--tc) + 46px); } body.big #srchMsg { top:calc(var(--tc) + 48px); } body.big #credit { top:var(--tc); }
+    body.big #srch { top:var(--tc); }
+    body.big #demoBar { position:absolute; top:auto; bottom:calc(106px + var(--bb)); } body.big:has(#demoBar[style*="flex"]) #recentre { bottom:calc(166px + var(--bb)); }
+    html.app body.big #camGlow { bottom:auto; height:100vh; }
     /* the camera alert flashes like it always has, a little smaller */
-    body.big #camalert { padding:5px 12px 6px; left:8px; top:8px; }
+    body.big #camalert { padding:5px 12px 6px; left:8px; top:var(--tc); }
     body.big #camalert b { font-size:14px; } body.big #camalert span { font-size:32px; line-height:1; }
   }
 </style>
@@ -529,7 +540,7 @@
     <div id="meta"><span id="speed">0 km/h</span><span id="suburb"></span><button id="voice" aria-pressed="false" aria-label="Camera Alert Off" title="A buzzer when a fixed traffic camera is ahead. Plays over your music without pausing it."><svg viewBox="0 0 24 24"><path d="M4.2 7.6h3l1.7-2.4h6.2l1.7 2.4h3a1.7 1.7 0 0 1 1.7 1.7v8.2a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7V9.3a1.7 1.7 0 0 1 1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13.1" r="3.3" fill="none" stroke="currentColor" stroke-width="1.9"/><g class="no"><path d="M3.4 2.6l18 19" stroke="#0a1424" stroke-width="5"/><path d="M3.4 2.6l18 19" stroke="#ff5147" stroke-width="2.3" stroke-linecap="round"/></g></svg></button></div>
     <div id="credit">© OpenStreetMap contributors</div>
     <div id="limit"></div>
-    <button id="gear2" aria-label="Settings">&#9881;&#xFE0E;</button><button id="arBtn" aria-label="AR view">AR</button><canvas id="radar" width="224" height="224"></canvas><div id="spider"></div>
+    <button id="gear2" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" stroke-width="3.6"/><g stroke-width="3.5"><path d="M12 5.4V2.2M12 21.800v-3.200M18.600 12h3.200M2.200 12h3.200M16.670 7.330l2.260-2.260M5.070 18.930l2.260-2.260M16.670 16.670l2.260 2.260M5.070 5.070l2.260 2.260"/></g></g></svg></button><button id="arBtn" aria-label="AR view">AR</button><canvas id="radar" width="224" height="224"></canvas><div id="spider"></div>
   </div>
   <div id="main">
     <div id="sign">
@@ -554,7 +565,7 @@
   <button id="go">Start</button>
   <button id="upGo" hidden></button>
   <button id="bkDue" hidden>Monthly backup due · tap to save</button>
-  <button id="gear" aria-label="Settings">&#9881;&#xFE0E;</button>
+  <button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" stroke-width="3.6"/><g stroke-width="3.5"><path d="M12 5.4V2.2M12 21.800v-3.200M18.600 12h3.200M2.200 12h3.200M16.670 7.330l2.260-2.260M5.070 18.930l2.260-2.260M16.670 16.670l2.260 2.260M5.070 5.070l2.260 2.260"/></g></g></svg></button>
 </div>
 <div id="ar" hidden><video id="arVid" playsinline muted autoplay></video><canvas id="arCv"></canvas><div id="arTop"><div id="arRoad"></div><div id="arSpd"></div></div><div id="arMsg"></div><div id="arBar"><button id="arClose" class="x">Close</button><button data-ar="z-">Zoom &minus;</button><button data-ar="z+">Zoom +</button><button data-ar="h-">Horizon &uarr;</button><button data-ar="h+">Horizon &darr;</button></div></div>
 <div id="demoBar"><span id="demoTxt">DEMO DRIVE</span><button id="demoSlow">Slower</button><button id="demoFast">Faster</button><button id="demoStop" class="x">Stop</button></div>
@@ -589,7 +600,7 @@
     </details>
     <details class="sub"><summary>Layout<small>More map, left-handed</small></summary>
       <div class="card">
-    <label class="row"><span>More map<small>One slim road sign over a full-height map. Settings, Camera Alert and the map direction button show for a few seconds when you tap the map. Off: the earlier layout</small></span><input type="checkbox" data-k="big"></label>
+    <label class="row"><span>More map<small>One slim road sign under a map that fills the screen. Settings, Camera Alert and the map direction button show for a few seconds when you tap the map. Off: the earlier layout</small></span><input type="checkbox" data-k="big"></label>
     <label class="row"><span>Left-handed layout<small>Moves the map buttons, junction diagram and alerts to the other side and swaps the speed and camera buttons</small></span><input type="checkbox" data-k="lefty"></label>
       </div>
     </details>
@@ -970,7 +981,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var g = map && map.gl, src = g && dirOn && g.getSource('hd-names'); if (!src || !g.getLayer('rname-pt3') || !g.getLayer('rname-minor')) return;
     if (src !== spareSrc) { spareSrc = src; spare = {}; }
     var on = {}, fb = {};
-    g.queryRenderedFeatures({ layers:['rname-minor', 'rname-pt3'] }).forEach(function (f) { (f.layer.id === 'rname-minor' ? on : fb)[f.properties.i] = 1; });
+    g.queryRenderedFeatures(bigOn() ? [[0, 40], [g.getContainer().clientWidth, g.getContainer().clientHeight - bigView().bar]] : undefined, { layers:['rname-minor', 'rname-pt3'] }).forEach(function (f) { (f.layer.id === 'rname-minor' ? on : fb)[f.properties.i] = 1; });
     Object.keys(fb).forEach(function (i) { if (on[i]) return; spare[i] = (spare[i] || 0) + 1; if (spare[i] === 2) g.setFeatureState({ source:'hd-names', id:i }, { v:true }); });
     Object.keys(spare).forEach(function (i) { if (on[i] || !fb[i]) { if (spare[i] > 1) g.removeFeatureState({ source:'hd-names', id:i }, 'v'); delete spare[i]; } });
   }
@@ -3506,7 +3517,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         var L = streetLabel(shortRoad(name), f, sg.t, lane), zd = 0, me = [], co = L[0].geometry.coordinates, pr = L[0].properties;
         if (kept.length) {   // not the first: only from the zoom where it's well clear of the names that street already has
           for (zd = 12; zd < 20; zd++) {
-            var m_ = 78271.5 * cos / Math.pow(2, zd), far = 115 * m_, sp = me[zd] = labelSpots(co, sg.l, pr.n, zd, pr.zf, cos);
+            var m_ = 78271.5 * cos / Math.pow(2, zd), far = 150 * m_, sp = me[zd] = labelSpots(co, sg.l, pr.n, zd, pr.zf, cos);
             if (kept.every(function (q) {
               if (q.z > zd) return true;
               var qs = q.s[zd] || (q.s[zd] = labelSpots(q.co, q.l, pr.n, zd, q.zf, cos));
@@ -3692,7 +3703,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (tg && tg.closest && tg.closest('.hd-mk')) return;
     var la = e.lngLat.lat, lo = e.lngLat.lng, mpp = 156543.03 * Math.cos(la * Math.PI / 180) / Math.pow(2, zoomView);
     identifyAt(la, lo, Math.max(12, 24 * mpp)).then(function (r) {
-      var tip = $('tapTip'), y = Math.max(40, e.point.y);
+      var tip = $('tapTip'), y = Math.max(bigOn() ? 120 : 40, e.point.y);
       if (S.big && !(r && r.name)) return;   // tapping open map is how you bring up the buttons: nothing to say
       tip.textContent = r && r.name ? shortRoad(r.name) : 'No street here';
       tip.style.left = Math.min(Math.max(e.point.x, 90), (map.getContainer().clientWidth || 300) - 90) + 'px'; tip.style.top = y + 'px';
@@ -5328,7 +5339,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function bigOn() { return !!S.big && upright(); }
   function applyBig(restyle) {
     var on = bigOn(), sb = $('suburb');
-    document.body.classList.toggle('big', on);
+    document.body.classList.toggle('big', on); bigV = null;
     if (on && sb.parentNode !== $('sign')) $('sign').appendChild(sb);
     else if (!on && sb.parentNode === $('sign')) { sb.style.cssText = ''; $('meta').insertBefore(sb, $('voice')); }
     if (!on) { $('street').style.cssText = ''; $('nextRoadState').style.fontSize = ''; stateFor = null; }
@@ -5339,6 +5350,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     if (S.suburb) { sb.style.display = subT ? 'block' : 'none'; setSuburb(subT); }
     fitAll(); sideFor = 0; lastView = ''; if (map) map.invalidateSize();
   }
+  // What's left of the map between the clock and the sign: how far your arrow may go up or down in it, and where its middle is.
+  // Worked out again only when something changes size.
+  var bigV = null;
+  function bigView() {
+    var dm = $('demoBar').style.display === 'flex'; if (bigV && bigV.dm === dm) return bigV;
+    var H = $('map').clientHeight || 700, bar = ($('top').offsetHeight || 100) + (dm ? 58 : 0), tc = $('gear2').offsetTop || 8, a = tc + 88, b = H - bar - 58;   // clear of the camera alert, clear of the sign
+    return bigV = { dm:dm, bar:bar, half:Math.max(60, (b - a) / 2), mid:(a + b) / 2 - H / 2 };
+  }
+  window.addEventListener('resize', function () { bigV = null; });
   function showTools(ms) {
     if (!bigOn()) return;
     document.body.classList.add('tools'); clearTimeout(toolTm); toolTm = setTimeout(function () { document.body.classList.remove('tools'); }, ms);
@@ -5410,24 +5430,31 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     src['hd-back'] = { type:'geojson', data:backData };
     var bg = night ? '#0b1626' : '#fff';
     layers.splice(at + 1, 0,
-      { id:'back0', type:'line', source:'hd-back', filter:['==', ['geometry-type'], 'LineString'], minzoom:12, layout:LC, paint:{ 'line-color':bg, 'line-width':W(1.7, 5, 8.8) } },
+      { id:'back0', type:'line', source:'hd-back', filter:['==', ['geometry-type'], 'LineString'], minzoom:12, layout:{ 'line-cap':'butt', 'line-join':'round' }, paint:{ 'line-color':bg, 'line-width':W(2.6, 8, 14) } },
       { id:'back1', type:'line', source:'hd-back', filter:['==', ['geometry-type'], 'LineString'], minzoom:12, layout:LC, paint:{ 'line-color':['match', ['get', 'u'], 2, night ? '#4f4a38' : '#d9cb98', night ? '#6d6240' : '#c5ad5c'], 'line-width':['interpolate', ['exponential', 1.4], ['zoom'], 12, ['match', ['get', 'u'], 2, 0.7, 0.9], 16, ['match', ['get', 'u'], 2, 1.9, 2.8], 19, ['match', ['get', 'u'], 2, 4, 5.4]] } },
       { id:'back2', type:'circle', source:'hd-back', filter:['==', ['geometry-type'], 'Point'], minzoom:14, paint:{ 'circle-radius':['interpolate', ['linear'], ['zoom'], 14, 1.4, 17, 4], 'circle-color':night ? '#6d6240' : '#cbb978' } });
   }
   var backData = { type:'FeatureCollection', features:[] };
   function fillBack(cells) {   // back streets (1) and dead ends (2) from the road data, with a dot at each closed end
-    var fs = [], seen = {}, ends = {}, tips = [];
+    var fs = [], seen = {}, ends = {}, solid = {}, pale = [], tips = [];
     function key(a, b) { return a.toFixed(5) + ',' + b.toFixed(5); }
     cells.forEach(function (c) {
       if (!c) return;
       [[c.s, 0, 1], [c.m, 1, 2]].forEach(function (q) { (q[0] || []).forEach(function (w) {
-        var f = w[q[2]], n = f.length, id = w[q[1]] + '|' + key(f[0], f[1]) + '|' + key(f[n - 2], f[n - 1]) + '|' + n; if (n < 4 || seen[id]) return; seen[id] = 1;
-        for (var i = 0; i < n; i += 2) if (i === 0 || i === n - 2 || q[1]) { var k = key(f[i], f[i + 1]); ends[k] = (ends[k] || 0) + 1; }
-        if (q[1] || !w[4]) return;
-        var co = []; for (i = 0; i < n; i += 2) co.push([f[i + 1], f[i]]);
-        fs.push({ type:'Feature', properties:{ u:w[4] }, geometry:{ type:'LineString', coordinates:co } });
-        if (w[4] === 2) tips.push(f[0], f[1], f[n - 2], f[n - 1]);
+        var f = w[q[2]], n = f.length, id = w[q[1]] + '|' + key(f[0], f[1]) + '|' + key(f[n - 2], f[n - 1]) + '|' + n, light = !q[1] && w[4]; if (n < 4 || seen[id]) return; seen[id] = 1;
+        for (var i = 0; i < n; i += 2) { var k = key(f[i], f[i + 1]); ends[k] = (ends[k] || 0) + 1; if (!light) solid[k] = 1; }
+        if (light) { pale.push(w); if (w[4] === 2) tips.push(f[0], f[1], f[n - 2], f[n - 1]); }
       }); });
+    });
+    // where one meets a street that's drawn in full it stops at that street's edge, so it doesn't bite a piece out of it
+    function trim(co) {
+      var a = co[0], b = co[1], kx = Math.cos(a[1] * Math.PI / 180), l = Math.hypot((b[0] - a[0]) * kx, b[1] - a[1]) * 111320, m = 3.5;
+      if (l > m * 1.5) co[0] = [a[0] + (b[0] - a[0]) * m / l, a[1] + (b[1] - a[1]) * m / l]; else if (co.length > 2) co.shift();
+    }
+    pale.forEach(function (w) {
+      var f = w[1], n = f.length, co = []; for (var i = 0; i < n; i += 2) co.push([f[i + 1], f[i]]);
+      if (solid[key(f[0], f[1])]) trim(co); if (solid[key(f[n - 2], f[n - 1])]) { co.reverse(); trim(co); co.reverse(); }
+      fs.push({ type:'Feature', properties:{ u:w[4] }, geometry:{ type:'LineString', coordinates:co } });
     });
     for (var i = 0; i < tips.length; i += 2) if (ends[key(tips[i], tips[i + 1])] === 1) fs.push({ type:'Feature', properties:{}, geometry:{ type:'Point', coordinates:[tips[i + 1], tips[i]] } });
     backData = { type:'FeatureCollection', features:fs };
@@ -5563,7 +5590,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var look = { t:0, x:null }, movedT = 0, camOn = false, glide = null;
   function lookReach(a) {   // how far from the middle of the map the arrow sits, in pixels, heading that way (north up)
     var H = $('map').clientHeight || 400, W = $('map').clientWidth || 300, sn = Math.max(0.01, Math.abs(Math.sin(a))), cn = Math.max(0.01, Math.abs(Math.cos(a)));
-    if (bigOn()) return Math.max(40, Math.min((W / 2 - 60) / sn, (H / 2 - 72) / cn));
+    if (bigOn()) return Math.max(40, Math.min((W / 2 - 60) / sn, bigView().half / cn));
     // 1.16: never more than a quarter of the way from the middle, whichever way you're heading (matters on a wide screen)
     return Math.min(0.2 * (cn * H + sn * W), 0.25 * W / sn, 0.2 * H / cn);
   }
@@ -5618,7 +5645,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           look.x += look.u * ds; look.y += look.v * ds;
         }
         lookS = Math.hypot(look.x, look.y) * mpp;
-        off.la = look.y * mpp / 111320; off.lo = look.x * mpp / (111320 * Math.cos(disp.lat * Math.PI / 180));
+        off.la = (look.y - (bigOn() ? bigView().mid : 0)) * mpp / 111320; off.lo = look.x * mpp / (111320 * Math.cos(disp.lat * Math.PI / 180));
       }
       // One camera move per frame: centre (when following), smooth zoom and, in Heading up, the turn.
       var brg = headingUp ? (shown != null ? shown : 0) : 0, gm = map.gl;
