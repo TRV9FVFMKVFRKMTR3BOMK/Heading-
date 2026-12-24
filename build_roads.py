@@ -603,16 +603,24 @@ for a, b, la, lo in B.short:
 
 
 # ---------------- Traffic cameras: OpenStreetMap + optional my_cameras.csv ----------------
+NOT_CAMS = {'toll', 'maxweight', 'maxheight', 'maxlength', 'weight', 'parking', 'no_parking', 'access', 'bus_lane', 'hov', 'check', 'mindistance', 'permit'}
 class Cam(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.pts = []
+        self.kinds = collections.Counter()
     def node(self, n):
         t = n.tags
         enf = t.get('enforcement')
-        if not (t.get('highway') == 'speed_camera' or (enf and enf != 'no')):
+        speed = t.get('highway') == 'speed_camera'
+        if not (speed or (enf and enf != 'no')):
             return
         if not n.location.valid():
+            return
+        kind = 'speed_camera' if speed and not enf else enf
+        self.kinds[kind] += 1
+        # 1.26: only cameras that watch drivers' speed and red lights. Toll points, truck weigh points, parking and bus lane cameras aren't warned about.
+        if not speed and any(w in NOT_CAMS for w in re.split(r'[;, ]+', enf)) and not re.search(r'speed|signal|light', enf):
             return
         label = t.get('name') or t.get('description') or ''
         self.pts.append((n.location.lat, n.location.lon, label[:80]))
@@ -625,6 +633,7 @@ try:
         C = Cam(); C.apply_file(CAMERAS)
         cams += C.pts
         cam_report.append('OpenStreetMap cameras read: %d' % len(C.pts))
+        cam_report.append('Kinds in the map: ' + ', '.join('%s %d' % kv for kv in C.kinds.most_common()))
     else:
         cam_report.append('No OpenStreetMap camera file given')
     nuser = 0
@@ -1528,7 +1537,7 @@ def old_counts():
 OLD = old_counts()
 print('counts now ', COUNTS, flush=True)
 print('counts last', OLD, flush=True)
-short_ = ['%s %d -> %d' % (k, OLD[k], COUNTS.get(k, 0)) for k in OLD if OLD[k] >= 50 and COUNTS.get(k, 0) < (0.7 if k in ('cameras', 'search places', 'pedestrian lights') else 0.88) * OLD[k]]
+short_ = ['%s %d -> %d' % (k, OLD[k], COUNTS.get(k, 0)) for k in OLD if OLD[k] >= 50 and COUNTS.get(k, 0) < (0.5 if k == 'cameras' else 0.7 if k in ('search places', 'pedestrian lights') else 0.88) * OLD[k]]
 if short_ and os.environ.get('FORCE_DATA') != '1':
     print('STOPPED: the new data is missing too much, so last month\'s data stays: ' + '; '.join(short_), flush=True)
     sys.exit(1)

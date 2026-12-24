@@ -18,6 +18,33 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// 1.26: saving something on a phone that's full. Old map pictures go first, then the oldest map pieces outside Melbourne, and
+// it's tried once more, so road names and the app itself always win over a map you once looked at.
+let roomAt = 0, room = null;
+function makeRoom() {   // one clear-out at a time: anything else waiting to be saved waits for the same one
+  if (!room || Date.now() - roomAt > 30000) { roomAt = Date.now(); room = clearOut(); }
+  return room;
+}
+async function clearOut() {
+  await caches.delete(TILES);
+  const cache = await caches.open('heading-map-v1');
+  const far = (await cache.keys()).filter(k => {
+    const m = /(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(k.url);
+    if (!m || +m[1] < 8) return false;
+    const n = 2 ** m[1], lon = (+m[2] + .5) / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (+m[3] + .5) / n))) * 180 / Math.PI;
+    return lon < 144.4 || lon > 145.7 || lat < -38.35 || lat > -37.35;
+  });
+  for (const k of far.slice(0, 1000)) await cache.delete(k);
+}
+async function keep(cache, req, res) {   // give it a copy nobody has read yet
+  const again = res.clone();
+  try { await cache.put(req, res); return true; }
+  catch (x) {
+    if (!x || x.name !== 'QuotaExceededError') return false;   // a download that broke off isn't a full phone
+    try { await makeRoom(); await cache.put(req, again); return true; } catch (y) { return false; }
+  }
+}
+
 const wait = ms => new Promise(ok => setTimeout(() => ok(null), ms));
 
 async function fetchPage(cache) {
@@ -38,7 +65,7 @@ async function openPage(e) {
 // The app's own files (map engine, fonts, icons, list of road squares): same idea.
 async function savedFirst(e) {
   const cache = await caches.open(APP), hit = await cache.match(e.request);
-  const net = fetch(e.request).then(res => { if (res && res.ok) cache.put(e.request, res.clone()); return res; });
+  const net = fetch(e.request).then(res => { if (res && res.ok) { const p = keep(cache, e.request, res.clone()); try { e.waitUntil(p); } catch (x) {} } return res; });
   if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
   return net;
 }
@@ -55,8 +82,7 @@ async function roadCell(e) {
     if (res && res.ok) {
       const copy = res.clone();
       try {   // the new copy goes in first: if the phone is full, the old one is still there
-        await cache.put(req, copy);
-        for (const k of await cache.keys(req, { ignoreSearch: true })) if (k.url !== req.url) await cache.delete(k);
+        if (await keep(cache, req, copy)) for (const k of await cache.keys(req, { ignoreSearch: true })) if (k.url !== req.url) await cache.delete(k);
       } catch (x) {}
     }
     return res;
@@ -73,7 +99,7 @@ async function cacheFirst(name, request, trim) {
   if (hit) return hit;
   const res = await fetch(request);
   if (res && res.ok) {
-    cache.put(request, res.clone());
+    cache.put(request, res.clone()).catch(() => {});
     if (trim && Math.random() < 0.02) {
       const keys = await cache.keys();
       for (let i = 0; i < keys.length - trim; i++) await cache.delete(keys[i]);
@@ -86,7 +112,7 @@ async function networkFirst(name, request) {
   const cache = await caches.open(name);
   try {
     const res = await Promise.race([fetch(request), new Promise((_, rej) => setTimeout(rej, 4000))]);
-    if (res && res.ok) cache.put(request, res.clone());
+    if (res && res.ok) keep(cache, request, res.clone());
     else { const old = await cache.match(request); if (old) return old; }   // server hiccup: use the saved copy
     return res;
   } catch (e) {
@@ -95,23 +121,21 @@ async function networkFirst(name, request) {
   }
 }
 
-// OpenFreeMap vector tiles are stored under a version-free key, so a saved Melbourne keeps working when the
-// map server publishes a new tile version. Saved tiles are never trimmed.
+// OpenFreeMap map pieces. The app itself keeps the ones you look at (and limits how many), so since 1.26 they're no longer kept
+// a second time here. Copies left from before are only used when there's no signal, or it's too weak to answer in 2.5 seconds.
 const OFM = /^\/planet\/[^/]+\/(\d+\/\d+\/\d+)\.pbf$/;
 async function ofmTile(req, key) {
-  const cache = await caches.open(OFF), k = new Request(key);
-  const hit = await cache.match(k);
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res && res.ok) cache.put(k, res.clone());
-  return res;
+  const cache = await caches.open(OFF), old = await cache.match(new Request(key)), net = fetch(req);
+  if (!old) return net;
+  const res = await Promise.race([net.catch(() => null), wait(2500)]);
+  return res && res.ok ? res : old;
 }
 async function offFirst(req, ignoreSearch) {
   const cache = await caches.open(OFF);
   const hit = await cache.match(req, { ignoreSearch: !!ignoreSearch });
   if (hit) return hit;
   const res = await fetch(req);
-  if (res && res.ok) cache.put(req, res.clone());
+  if (res && res.ok) keep(cache, req, res.clone());
   return res;
 }
 
