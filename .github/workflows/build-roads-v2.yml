@@ -114,11 +114,13 @@ jobs:
           cd /tmp/mapwork
           curl -L --fail --retry 3 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
           java -Xmx5g -jar planetiler.jar --download --force --osm-path=melb.osm.pbf \
-            --bounds=144.40,-38.35,145.70,-37.35 --maxzoom=14 --output=melb.pmtiles
+            --bounds=144.40,-38.35,145.70,-37.35 --maxzoom=14 --output=melb.pmtiles \
+            --archive_description="Melbourne map made $(TZ=Australia/Melbourne date +%F)"   # the date shows in the app's Settings
           ls -lh melb.pmtiles
           [ "$(stat -c%s melb.pmtiles)" -gt 30000000 ]   # a half-finished map doesn't count
 
       - name: Publish the map file
+        id: mapup
         if: steps.map.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 20
@@ -129,8 +131,102 @@ jobs:
           for try in 1 2 3 4; do gh release upload map-latest /tmp/mapwork/melb.pmtiles --clobber && exit 0; sleep 20; done
           exit 1
 
+      # ---- The rest of Victoria (since 1.27), from the same download. Cut into strips so one bad file can't take the others with it.
+      # The Melbourne map above doesn't depend on any of this.
+      - name: Build the map of the rest of Victoria
+        id: vic
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 75
+        run: |
+          mkdir -p /tmp/mapwork
+          pip install pmtiles==3.8.2
+          SRC="$PWD/src.osm.pbf"
+          cd /tmp/mapwork
+          [ -s planetiler.jar ] || curl -L --fail --retry 3 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          java -Xmx6g -jar planetiler.jar --download --force --osm-path="$SRC" \
+            --bounds=140.9,-39.3,150.1,-33.9 --maxzoom=14 --output=vic-all.pmtiles
+          ls -lh vic-all.pmtiles
+          [ "$(stat -c%s vic-all.pmtiles)" -gt 90000000 ]   # a half-finished map doesn't count
+          rm -rf vic; mkdir vic
+          python3 - <<'PY'
+          # Every map tile goes into the strip it's in: columns of the map at zoom 8, about 125 km wide each, and one small file for
+          # zoomed right out. Tiles that are all inside the Melbourne map are left out, because the app takes those from melb.pmtiles.
+          import json, math, os, time
+          from pmtiles.reader import Reader, MmapSource, all_tiles
+          from pmtiles.writer import Writer
+          from pmtiles.tile import zxy_to_tileid
+          MELB = (144.40, -38.35, 145.70, -37.35)   # the same as --bounds for melb.pmtiles and MELB in index.html
+          def lat(j, n): return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * j / n))))
+          def in_melb(z, x, y):
+              n = 2 ** z
+              return x / n * 360 - 180 >= MELB[0] and (x + 1) / n * 360 - 180 <= MELB[2] and lat(y + 1, n) >= MELB[1] and lat(y, n) <= MELB[3]
+          src = MmapSource(open('vic-all.pmtiles', 'rb'))
+          head, meta = Reader(src).header(), Reader(src).metadata()
+          out, zooms, n = {}, {}, {}
+          for (z, x, y), data in all_tiles(src):
+              if in_melb(z, x, y):
+                  continue
+              k = 'low' if z < 8 else str(x >> (z - 8))
+              if k not in out:
+                  out[k] = Writer(open('vic/vic-%s.pmtiles' % k, 'wb'))
+                  zooms[k] = [z, z]; n[k] = 0
+              out[k].write_tile(zxy_to_tileid(z, x, y), data)
+              zooms[k] = [min(z, zooms[k][0]), max(z, zooms[k][1])]; n[k] += 1
+          keep = ('tile_type', 'tile_compression', 'min_lon_e7', 'min_lat_e7', 'max_lon_e7', 'max_lat_e7', 'center_zoom', 'center_lon_e7', 'center_lat_e7')
+          sizes = {}
+          for k in sorted(out):
+              h = {q: head[q] for q in keep if q in head}
+              h['min_zoom'], h['max_zoom'] = zooms[k]
+              out[k].finalize(h, meta)
+              sizes[k] = os.path.getsize('vic/vic-%s.pmtiles' % k)
+              print('vic-%s.pmtiles  %d tiles, zoom %d-%d, %.1f MB' % (k, n[k], zooms[k][0], zooms[k][1], sizes[k] / 1e6))
+          assert 'low' in out and len(out) >= 7 and sum(sizes.values()) > 40e6, 'too little map'
+          os.environ['TZ'] = 'Australia/Melbourne'; time.tzset()
+          json.dump({'id': int(time.time()), 'made': time.strftime('%Y-%m-%d'), 'files': sorted(out), 'sizes': sizes}, open('vic/vic.json', 'w'))
+          PY
+          cat vic/vic.json
+
+      - name: Publish the Victoria map files
+        id: vicup
+        if: steps.vic.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view map-latest >/dev/null 2>&1 || gh release create map-latest --title "Heading maps (latest)" --notes "Made by the monthly build and used by the site. Replaced each month."
+          cd /tmp/mapwork/vic
+          for f in vic-*.pmtiles vic.json; do   # the list goes up last
+            ok=0
+            for try in 1 2 3 4; do gh release upload map-latest "$f" --clobber && ok=1 && break; sleep 20; done
+            [ $ok = 1 ] || exit 1
+          done
+
       - name: Publish the site
         if: ${{ !cancelled() && steps.save.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy-site.yml --ref main
+
+      # The alarm. By now the road data is saved and on its way to the site whatever happened to the maps, so this can't hold
+      # anything up. It only turns the run red (GitHub emails you about a red run) when a map couldn't be made or sent up.
+      - name: Are the maps new too?
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}
+        env:
+          MADE: ${{ steps.map.outcome }}
+          SENT: ${{ steps.mapup.outcome }}
+          VMADE: ${{ steps.vic.outcome }}
+          VSENT: ${{ steps.vicup.outcome }}
+        run: |
+          BAD=0
+          check() {   # name, made, sent
+            if [ "$2" = success ] && [ "$3" = success ]; then echo "$1: new." | tee -a "$GITHUB_STEP_SUMMARY"; return; fi
+            if [ "$2" = success ]; then WHAT="made, but it couldn't be uploaded"; else WHAT="not made"; fi
+            echo "::error title=$1 not updated::It was $WHAT. The road data IS updated and live. The app keeps using the last good map. Run this workflow again to retry."
+            { echo "### $1 not updated"; echo "It was $WHAT, so the app keeps using the last good one. **The road data is updated and live.** Run this workflow again to retry."; } >> "$GITHUB_STEP_SUMMARY"
+            BAD=1
+          }
+          check "Melbourne map" "$MADE" "$SENT"
+          check "Victoria map" "$VMADE" "$VSENT"
+          exit $BAD
