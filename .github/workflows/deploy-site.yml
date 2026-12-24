@@ -1,7 +1,7 @@
 name: Deploy site
 
-# Publishes the app to GitHub Pages: every file in the repo plus the Melbourne map file from the latest
-# monthly build (kept as a release, not in the repo, so the repo doesn't grow by 70 MB a month).
+# Publishes the app to GitHub Pages: every file in the repo plus the map files (Melbourne, and the rest of Victoria) from the
+# latest monthly build. They're kept as a release, not in the repo, so the repo doesn't grow by 200 MB a month.
 # Runs on every upload, and is started by the monthly build and by "Get map library and fonts".
 # Needs Settings > Pages > Source set to "GitHub Actions" (a one-time switch).
 on:
@@ -42,6 +42,45 @@ jobs:
           curl -L --fail --retry 3 -o melb.pmtiles "$SITE/melb.pmtiles" && ok && exit 0
           rm -f melb.pmtiles
           echo "No map file yet. The app uses OpenFreeMap until the monthly build makes one."
+
+      - name: Rest of Victoria map files (from the latest monthly build)
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          rm -f vic.json vic-*.pmtiles
+          for try in 1 2 3; do gh release download map-latest -p 'vic*' -D . --clobber && break; sleep 10; done
+          python3 - <<'PY' || rm -f vic.json vic-*.pmtiles
+          # Every file on the list has to be here and whole. One that isn't (an upload that failed part-way takes the old one with
+          # it) comes from the site as it is now. If that's not possible either it's taken off the list, and the app uses OpenFreeMap there.
+          import glob, json, os, subprocess
+          site = os.environ['SITE'].rstrip('/')
+          def get(f): return subprocess.run(['curl', '-L', '--fail', '--silent', '--show-error', '--retry', '3', '-o', f, site + '/' + f]).returncode == 0
+          def good(f, size=None):
+              if not os.path.isfile(f) or os.path.getsize(f) < 200: return False
+              return open(f, 'rb').read(7) == b'PMTiles' and (size is None or os.path.getsize(f) == size)
+          def read():
+              try: return json.load(open('vic.json'))
+              except Exception: return None
+          m = read()
+          if not m and get('vic.json'): m = read()
+          if not m:
+              print('No Victoria map yet. The app uses OpenFreeMap outside Melbourne until the monthly build makes one.')
+              raise SystemExit(1)
+          have = []
+          for k in m['files']:
+              f = 'vic-%s.pmtiles' % k
+              if good(f, m['sizes'].get(k)) or (get(f) and good(f)): have.append(k)
+              else: print(f, 'is missing')
+          if not have: raise SystemExit(1)
+          m['files'] = have
+          json.dump(m, open('vic.json', 'w'))
+          for f in glob.glob('vic-*.pmtiles'):
+              if f[4:-8] not in have: os.remove(f)
+          print('Victoria map from %s: %s' % (m['made'], ', '.join('%s (%.0f MB)' % (k, os.path.getsize('vic-%s.pmtiles' % k) / 1e6) for k in have)))
+          PY
 
       - uses: actions/upload-pages-artifact@v3
         with:
