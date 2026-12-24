@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.23</title>
+<title>Heading · 1.24</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -495,6 +495,7 @@
     body.big #nextRoad:is(.sides, .exit-ok, .exit-fw, .exit-bad) #nextRoadState { display:block; margin:0; height:12px; line-height:12px; font-size:12px; font-weight:800; opacity:.95; letter-spacing:0; }
     /* a small picture says what's coming: lights, roundabout, pedestrian lights, cross road, exit */
     body.big #nextRoad.visible::before { content:''; flex:none; align-self:center; margin:0; width:22px; height:22px; background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v20M2 12h20' stroke='%23111' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M12 4v16M4 12h16' stroke='%23fff' stroke-width='1.4' stroke-dasharray='3 2.4'/%3E%3C/svg%3E"); }
+    body.big #nextRoad.tee.visible::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 6h20M12 6v16' stroke='%23111' stroke-width='7' fill='none'/%3E%3Cpath d='M3 6h18M12 9v12' stroke='%23fff' stroke-width='1.3' stroke-dasharray='2.4 2' fill='none'/%3E%3C/svg%3E"); }
     body.big #nextRoad.ctlL::before { width:13px; height:26px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 40'%3E%3Crect x='1' y='1' width='18' height='38' rx='9' fill='%23111' stroke='%23fff' stroke-width='1.6'/%3E%3Ccircle cx='10' cy='10' r='4.6' fill='%23ff3b30'/%3E%3Ccircle cx='10' cy='20' r='4.6' fill='%23ffc400'/%3E%3Ccircle cx='10' cy='30' r='4.6' fill='%2334c759'/%3E%3C/svg%3E"); }
     body.big #nextRoad.ctlR::before { width:25px; height:25px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fff'/%3E%3Ccircle cx='12' cy='12' r='7' fill='none' stroke='%23111' stroke-width='4.4'/%3E%3C/svg%3E"); }
     body.big #nextRoad.ped::before { content:'\1F6B6'; width:auto; height:auto; font-size:20px; background:none; }
@@ -626,10 +627,11 @@
     </details>
   </details>
   <details class="grp" style="--acc:#2f9e4f"><summary><i class="gi">🚗</i><b>Driving</b><small>Zoom, AR, radar, the road sign and panels</small></summary>
-    <details class="sub"><summary>Driving view<small>Auto zoom, junction zoom, AR, radar</small></summary>
+    <details class="sub"><summary>Driving view<small>Auto zoom, junction zoom, arrow position, AR, radar</small></summary>
       <div class="card">
     <label class="row"><span>Auto zoom<small>Closer when slow, wider when fast</small></span><input type="checkbox" data-k="autoZoom"></label>
     <label class="row"><span>Zoom in at junctions<small>A closer view as you approach lights and roundabouts on main roads</small></span><input type="checkbox" data-k="jzoom"></label>
+    <label class="row"><span>Arrow in the centre<small>Keeps your arrow in the middle of the map. Off: it sits further back, so you see more of the road ahead</small></span><input type="checkbox" data-k="centre"></label>
     <label class="row"><span>AR windscreen view<small>Adds an AR button on the map. It shows your camera with road, camera and junction labels floating over the road ahead. Mount the phone on the windscreen. The camera is only displayed, never recorded or sent anywhere</small></span><input type="checkbox" data-k="ar"></label>
     <label class="row"><span>Radar ring<small>A small round radar showing cameras, lights, roundabouts, junctions and landmarks around you</small></span><input type="checkbox" data-k="radar"></label>
       </div>
@@ -927,7 +929,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function meIconHtml(key) { var m = ME[key || S.me] || ME.arrow; return '<div id="meArrow"><svg viewBox="0 0 46 46">' + m[1] + '</svg></div>'; }
   function meIcon() { return L.divIcon({ className:'', iconSize:[46, 46], iconAnchor:[23, 23], html:meIconHtml() }); }
   // ---- Settings (saved on this phone) ----
-  var DEF = { big:true, panStreets:true, crosshair:false, tapName:true, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:false, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:true, ar:false, radar:false, spider:false }, S = {}, sv = {};
+  var DEF = { big:true, panStreets:true, crosshair:false, centre:false, tapName:true, sound:'buzzer', lefty:false, skin:'classic', me:'arrow', style:'dir', cams:true, lights:true, gaps:true, bumps:false, suburb:true, nextRoad:true, flash:true, autoZoom:false, night:false, limit:false, jzoom:false, bigText:false, saver:false, struct:true, stops:false, glow:true, red:false, landmarks:true, ar:false, radar:false, spider:false }, S = {}, sv = {};
   try { sv = JSON.parse(localStorage.getItem('hdgSet') || '{}') || {}; } catch (e) { sv = {}; }
   try { if (!localStorage.getItem('hdgMig75')) { if (sv.style === 'std') delete sv.style; localStorage.setItem('hdgMig75', '1'); } } catch (e) {}   // v75: Street directory becomes the default once
   try { if (!localStorage.getItem('hdgMig102')) { delete sv.bumps; delete sv.landmarks; delete sv.tapName; delete sv.spider; localStorage.setItem('hdgMig102', '1'); } } catch (e) {}   // 1.02: new defaults applied once
@@ -1018,7 +1020,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     else if (S.style !== 'dir' && (dirOn || dirLoading)) {
       if (dirAbort) dirAbort();
       dirOn = false; dirLoading = false; styleNote = ''; $('map').classList.remove('dir');
-      baseTiles.addTo(map);
+      baseTiles.addTo(map); putSigns();
       setRoadStatus('saved road data loaded'); updateGpsStatus();
       localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
     }
@@ -1044,6 +1046,26 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         x.strokeStyle = '#8e2b7f'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(21, 12); x.lineTo(27, 16); x.lineTo(27, 27); x.stroke();
       }), { pixelRatio:2 });
     };
+    // 1.24: what sits on the road: lights, railway crossings, signs, bumps. Drawn in the map itself, so street names go over them
+    function sign(w, h, draw) { return function (gm, id) { gm.addImage(id, canvas(w * 3, h * 3, function (x) { x.scale(3, 3); draw(x); }), { pixelRatio:3 }); }; }
+    HL_IMAGES['rd-L'] = sign(20, 36, function (x) {
+      x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 6; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(3, 3, 14, 30, 7); x.fill(); x.shadowBlur = 0; x.shadowColor = 'transparent';
+      x.fillStyle = '#111111'; x.beginPath(); x.roundRect(5, 5, 10, 26, 5); x.fill();
+      [['#ff3b30', 11], ['#ffc400', 18], ['#34c759', 25]].forEach(function (q) { x.fillStyle = q[0]; x.beginPath(); x.arc(10, q[1], 3, 0, 7); x.fill(); });
+    });
+    HL_IMAGES['rd-X'] = sign(18, 18, function (x) {
+      x.scale(18 / 26, 18 / 26); x.lineCap = 'round';
+      [['M7 5V21M13 5V21M19 5V21', '#ffffff', 5.6], ['M3 10H23M3 16H23', '#ffffff', 6], ['M7 5V21M13 5V21M19 5V21', '#8a5a1c', 2.4], ['M3 10H23M3 16H23', '#1a1a1a', 2.6]].forEach(function (q) { x.strokeStyle = q[1]; x.lineWidth = q[2]; x.stroke(new Path2D(q[0])); });
+    });
+    HL_IMAGES['rd-S'] = sign(20, 20, function (x) {
+      var p = new Path2D('M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z'); x.fillStyle = '#d62839'; x.fill(p); x.strokeStyle = '#ffffff'; x.lineWidth = 1.6; x.lineJoin = 'round'; x.stroke(p);
+      x.fillStyle = '#ffffff'; x.font = '800 6.2px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('STOP', 10, 12.6);
+    });
+    HL_IMAGES['rd-G'] = sign(20, 20, function (x) { var p = new Path2D('M2 3h16L10 18z'); x.fillStyle = '#ffffff'; x.fill(p); x.strokeStyle = '#d62839'; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke(p); });
+    HL_IMAGES['rd-B'] = sign(24, 15, function (x) {
+      x.fillStyle = '#1a1a1a'; x.beginPath(); x.roundRect(0, 0, 24, 15, [11, 11, 3, 3]); x.fill(); x.fillStyle = '#ffb000'; x.beginPath(); x.roundRect(2, 2, 20, 11, [9, 9, 1.5, 1.5]); x.fill();
+      x.fillStyle = '#1a1a1a'; x.beginPath(); x.roundRect(5, 7, 14, 5, [5, 5, 0, 0]); x.fill();
+    });
     HL_IMAGES['ic-dot'] = function (gm, id) { gm.addImage(id, canvas(14, 14, function (x) { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 14, 14); x.fillStyle = '#111111'; x.fillRect(2, 2, 10, 10); }), { pixelRatio:2 }); };
     HL_IMAGES['ic-town'] = HL_IMAGES['ic-town-n'] = function (gm, id) {   // small ring marking a town on the state view
       var nt = id === 'ic-town-n';
@@ -1228,9 +1250,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     layers = layers.concat(road('sec', ['secondary'], ['step', ['zoom'], P.wsec, WIDE, P.sec], [1.2, 3.8, 8.5], null));
     layers = layers.concat(road('pri', ['primary', 'trunk'], P.pri, [1.7, 4.8, 11], null));
     layers.push(
-      { id:'tram', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['transit']), paint:{ 'line-color':P.rail, 'line-width':1, 'line-dasharray':[3, 2] } },
-      { id:'rail-c', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.rail, 'line-width':W(1.6, 2.6, 3.6) } },
-      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:cls(['rail']), paint:{ 'line-color':P.railDash, 'line-width':W(0.7, 1.2, 1.8), 'line-dasharray':[3, 3] } }
+      { id:'tram', type:'line', source:sid, 'source-layer':'transportation', filter:['all', cls(['transit']), ['!', ['has', 'service']], ['!=', fc('brunnel'), 'tunnel']], paint:{ 'line-color':P.rail, 'line-width':1, 'line-dasharray':[3, 2] } },
+      { id:'rail', type:'line', source:sid, 'source-layer':'transportation', filter:['all', cls(['rail']), ['!', ['has', 'service']], ['!=', fc('brunnel'), 'tunnel']], layout:{ 'line-join':'round' }, paint:{ 'line-color':night ? '#76839a' : '#1c1c1c', 'line-width':W(0.8, 1.4, 2.2) } }
     );
     layers = layers.concat(road('mway', ['motorway'], P.mwF, [2.6, 7, 15], P.mwC, [1.4, 1.8, 2.4]));
     // ---- State view (1.13): like the Melway state map. Every main road in Victoria from your own data: green freeways,
@@ -1276,8 +1297,8 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':['match', ['get', 'class'], ['primary', 'trunk'], night ? 'ow' : 'ow-w', night ? 'ow-w' : 'ow'], 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
         paint:{ 'icon-opacity':['match', ['get', 'class'], ['primary', 'trunk'], 0.95, night ? 0.55 : 0.8] } },
       // Main-road names from your own road data where there is some (they know which side of a divided road is clear)
-      { id:'rname-own', type:'symbol', source:'hd-names', minzoom:WIDE, filter:['has', 'm'],
-        layout:{ 'symbol-placement':'line', 'symbol-sort-key':['get', 'p'], 'text-offset':BESIDE.own, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':50, 'symbol-spacing':200 },
+      { id:'rname-own', type:'symbol', source:'hd-mn', minzoom:WIDE, filter:mnFilter(),
+        layout:{ 'symbol-placement':'line-center', 'symbol-sort-key':['get', 'p'], 'text-offset':BESIDE.own, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':50 },
         paint:{ 'text-color':['match', ['get', 'c'], 3, P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:WIDE, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'visibility':ownMain ? 'none' : 'visible', 'symbol-placement':'line', 'text-offset':BESIDE.main, 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':50, 'symbol-spacing':200 },
@@ -1303,10 +1324,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var l = JSON.parse(JSON.stringify(layers.filter(function (q) { return q.id === id; })[0])); l.id = id + '2'; l.filter = nameFilter(id === 'rname-minor', true); layers.splice(i, 0, l);
       if (id === 'rname-minor') { l = JSON.parse(JSON.stringify(layers.filter(function (q) { return q.id === 'rname-pt'; })[0])); l.id = 'rname-pt3'; l.layout['text-variable-anchor-offset'] = ['bottom', [0, -0.25]]; l.paint['text-opacity'] = ['case', ['boolean', ['feature-state', 'v'], false], 1, 0]; l.filter = nameFallback(); layers.splice(i, 0, l); }
     });
+    var ow_ = layers.filter(function (l) { return l.id === 'oneway'; })[0], at_ = 0; layers.splice(layers.indexOf(ow_), 1);
+    while (at_ < layers.length && layers[at_].id.indexOf('rname-') !== 0) at_++;
+    layers.splice(at_, 0, ow_, { id:'road-signs', type:'symbol', source:'hd-sign', layout:{ 'icon-image':['concat', 'rd-', ['get', 'k']], 'icon-allow-overlap':true, 'icon-ignore-placement':true, 'symbol-sort-key':['match', ['get', 'k'], 'L', 2, 'X', 1, 0] } });
     if (part === 'labels') layers = layers.filter(function (l) { return l.type === 'symbol'; });          // street names only, drawn above your icons
     else if (part === 'base') layers = layers.filter(function (l) { return l.type !== 'symbol'; });
     src['hd-own'] = { type:'geojson', data:ownRoads, maxzoom:14 };
     src['hd-names'] = { type:'geojson', data:ownNames, promoteId:'i' };
+    src['hd-sign'] = { type:'geojson', data:signData };
+    src['hd-mn'] = { type:'geojson', data:mnData, buffer:256, tolerance:0.1 };
     src['hd-wide'] = { type:'geojson', data:wideData, maxzoom:10, tolerance:0.3 };
     if (S.big) bigStyle(layers, src, night, k);
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
@@ -1317,7 +1343,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     dirAbort = function () { done = true; clearTimeout(timer); };
     function fallback(why) {
       if (done) return; done = true; dirLoading = false;
-      dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map);
+      dirOn = false; $('map').classList.remove('dir'); baseTiles.addTo(map); putSigns();
       styleNote = 'street directory map failed, using Standard' + (why ? ' (' + why + ')' : '');
       setRoadStatus('map style unavailable, using Standard' + (why ? ' (' + why + ')' : '')); updateGpsStatus();
     }
@@ -1331,7 +1357,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         function ok() {
           if (done) return; done = true; dirLoading = false; clearTimeout(timer);
           try { if (map.hasLayer(baseTiles)) map.removeLayer(baseTiles); } catch (e) {}
-          dirOn = true; baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus();
+          dirOn = true; putSigns(); baseTilesReady = true; setRoadStatus('saved road data loaded'); updateGpsStatus();
         }
         gm.once('idle', ok); setTimeout(function () { if (!done && stage === 'tiles') ok(); }, 6000);
         gm.on('styledata', function () { stage = 'tiles'; });
@@ -2142,6 +2168,39 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     var mpp = 156543.03 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom);
     return Math.max(1500, 0.5 * Math.sqrt(w * w + h * h) * mpp * 1.25);
   }
+  // The map data marks every spot where rails cross anything at all: tracks inside rail yards, factory driveways, old sidings, one mark
+  // for each track. Only the ones on a named street (not a freeway) count, and all the tracks at one place make one crossing.
+  function roadCrossings(c) {
+    if (c._rx) return c._rx;
+    var L = (c.l || []).filter(function (q) {
+      var kx = 111320 * Math.cos(q[0] * Math.PI / 180), da = 0.0001, dn = 0.00013;
+      function on(name, f) {
+        if (!name || hidden(name)) return false;
+        for (var i = 2; i < f.length; i += 2) {
+          if (Math.min(f[i], f[i - 2]) > q[0] + da || Math.max(f[i], f[i - 2]) < q[0] - da || Math.min(f[i + 1], f[i - 1]) > q[1] + dn || Math.max(f[i + 1], f[i - 1]) < q[1] - dn) continue;
+          if (segD(q[0], q[1], { lat:f[i - 2], lon:f[i - 1] }, { lat:f[i], lon:f[i + 1] }, kx) < 7) return true;
+        }
+        return false;
+      }
+      return (c.m || []).some(function (w) { return w[0] !== 3 && on(w[1], w[2]); }) || (c.s || []).some(function (w) { return on(w[0], w[1]); });
+    });
+    return (c._rx = clusterPts(L, 45));
+  }
+  // 1.24: lights, railway crossings, signs and bumps. They were separate little pictures laid over the map, so they always covered
+  // the street names. Now the map draws them, above the roads and below the names.
+  var RS_ICON = { L:['tl', 14, 30], B:['bump', 24, 15], S:['', 20, 20], G:['', 20, 20], X:['', 26, 26] }, signData = { type:'FeatureCollection', features:[] }, signObs = [];
+  function roadSigns(list, cams) {
+    signData = { type:'FeatureCollection', features:list.map(function (q) { return { type:'Feature', properties:{ k:q[2] }, geometry:{ type:'Point', coordinates:[q[1], q[0]] } }; }) };
+    signObs = list.concat(cams); putSigns(); mnKey = ''; placeMain();
+  }
+  function putSigns() {
+    var src = map && map.gl.getSource('hd-sign'); tlLayer.clearLayers(); bumpLayer.clearLayers();
+    if (src) { src.setData(signData); return; }
+    signData.features.forEach(function (f) {   // the plain backup map can't draw them itself
+      var c = f.geometry.coordinates, k = f.properties.k, w = RS_ICON[k], h = w[0] ? '<div class="' + w[0] + '"></div>' : '<svg viewBox="0 0 20 20" width="20" height="20"><path d="' + (k === 'S' ? 'M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z" fill="#d62839" stroke="#fff"' : k === 'G' ? 'M2 3h16L10 18z" fill="#fff" stroke="#d62839"' : 'M5 2V18M10 2V18M15 2V18M1 7H19M1 13H19" stroke="#1a1a1a"') + ' stroke-width="2"/></svg>';
+      L.marker([c[1], c[0]], { icon:L.divIcon({ className:'', html:h, iconSize:[w[1], w[2]] }), interactive:false, keyboard:false }).addTo(k === 'L' ? tlLayer : bumpLayer);
+    });
+  }
   // Merge points closer than r metres into one at their centre (one symbol per intersection).
   function clusterPts(pts, r) {
     var out = [];
@@ -2221,7 +2280,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         });
         (c.t || []).forEach(function (t) { if (dist(lat, lon, t[0], t[1]) < 2500) cl.push({ lat:t[0], lon:t[1], k:'L', p:t[2] === 1 }); });   // p: tagged as pedestrian lights (1.11)
         (c.r || []).forEach(function (r) { if (dist(lat, lon, r[0], r[1]) < 2500) cl.push({ lat:r[0], lon:r[1], k:'R', rad:r[2] || 0 }); });
-        if (zoom >= 14) (c.l || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < Math.max(1000, R)) lvs.push(q); });
+        if (zoom >= 14) roadCrossings(c).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < Math.max(1000, R)) lvs.push(q); });
         if (S.landmarks) (c.v || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 1500) lms.push(q); });
         if (zoom >= 16 && S.stops) (c.k || []).forEach(function (q) { if (dist(lat, lon, q[0], q[1]) < 600) sgs.push(q); });
         if (zoom >= 14) (c.b || []).forEach(function (b) { if (dist(lat, lon, b[0], b[1]) < 1000) bs.push(b); });
@@ -2284,24 +2343,19 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
         });
       });
-      tlLayer.clearLayers();
-      var tlIcon = L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] });
-      if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { L.marker(p, { icon:tlIcon, interactive:false, keyboard:false, zIndexOffset:2 }).addTo(tlLayer); });
-      bumpLayer.clearLayers();
-      if (S.bumps && zoom >= 16) { var bIcon = L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] }); bs.forEach(function (b) { L.marker([b[0], b[1]], { icon:bIcon, interactive:false, keyboard:false }).addTo(bumpLayer); }); }
-      var lcIcon = L.divIcon({ className:'', html:'<svg viewBox="0 0 26 26" width="26" height="26"><g stroke-linecap="round" fill="none"><path d="M7 5V21M13 5V21M19 5V21" stroke="#fff" stroke-width="5.6"/><path d="M3 10H23M3 16H23" stroke="#fff" stroke-width="6"/><path d="M7 5V21M13 5V21M19 5V21" stroke="#8a5a1c" stroke-width="2.4"/><path d="M3 10H23M3 16H23" stroke="#1a1a1a" stroke-width="2.6"/></g></svg>', iconSize:[26, 26], iconAnchor:[13, 13] });
-      var stopIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z" fill="#d62839" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><text x="10" y="12.6" text-anchor="middle" font-size="6.2" font-weight="800" font-family="Arial,sans-serif" fill="#fff">STOP</text></svg>' });
-      var gwIcon = L.divIcon({ className:'', iconSize:[20, 20], iconAnchor:[10, 10], html:'<svg viewBox="0 0 20 20" width="20" height="20"><path d="M2 3h16L10 18z" fill="#fff" stroke="#d62839" stroke-width="3" stroke-linejoin="round"/></svg>' });
-      sgs.forEach(function (q) { L.marker([q[0], q[1]], { icon:(q[2] === 1 ? gwIcon : stopIcon), interactive:false, keyboard:false }).addTo(bumpLayer); });
-      lvs.forEach(function (q) { L.marker([q[0], q[1]], { icon:lcIcon, interactive:false, keyboard:false }).addTo(bumpLayer); });   // railway crossings: always shown
+      var rs = [];   // 1.24: everything that sits on a road, for the map to draw under the street names
+      if (S.lights) clusterPts(ts, zoom >= 17 ? 45 : 75).forEach(function (p) { rs.push([p[0], p[1], 'L']); });
+      if (S.bumps && zoom >= 16) bs.forEach(function (b) { rs.push([b[0], b[1], 'B']); });
+      sgs.forEach(function (q) { rs.push([q[0], q[1], q[2] === 1 ? 'G' : 'S']); });
+      lvs.forEach(function (q) { rs.push([q[0], q[1], 'X']); });   // railway crossings: always shown
       mineLayer.clearLayers();
       var mp = []; try { mp = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
       mp.forEach(function (q) {
         if (dist(lat, lon, q[0], q[1]) >= 1500) return;
         if (q[2] === 'L') cl.push({ lat:q[0], lon:q[1], k:'L' });
         if ((q[2] === 'L' && !S.lights) || (q[2] === 'B' && !S.bumps)) return;
-        var ic = q[2] === 'L' ? L.divIcon({ className:'', html:'<div class="tl"></div>', iconSize:[14, 30], iconAnchor:[7, 15] })
-                              : L.divIcon({ className:'', html:'<div class="bump"></div>', iconSize:[24, 15], iconAnchor:[12, 8] });
+        rs.push([q[0], q[1], q[2]]);
+        var ic = L.divIcon({ className:'', html:'', iconSize:q[2] === 'L' ? [18, 32] : [26, 18] });   // drawn with the rest; this is just the place to tap to remove it
         L.marker([q[0], q[1]], { icon:ic, keyboard:false }).on('click', function () {
           if (!confirm('Remove the ' + (q[2] === 'L' ? 'traffic lights' : 'speed bump') + ' you added here?')) return;
           var all = []; try { all = JSON.parse(localStorage.getItem('myPts') || '[]'); } catch (e) {}
@@ -2310,6 +2364,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon);
         }).addTo(mineLayer);
       });
+      roadSigns(rs, cs.filter(function () { return zoom >= 14; }).map(function (m) { return [m.lat, m.lon, S.lights && ts.some(function (t) { return dist(t[0], t[1], m.lat, m.lon) < 30; }) ? 'c' : 'C']; }));
       gapLayer.clearLayers();
       if (S.gaps) gs.forEach(function (p) {
         if (atControl(p[0], p[1])) return;   // a break in the median at lights or a roundabout is just the intersection
@@ -2912,27 +2967,36 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     return null;
   }
   function crossAhead(lat, lon, hd) {
-    // A side street that doesn't meet a main road itself: the first main road your way would cross. 1.18: followed to the end of
-    // your street and straight on from there. It used to be any main-road corner within 20 degrees of ahead, which could be on a
-    // road running alongside that you'd never meet.
-    var cur = rkey(lastRoad), me = baseRoad(cur), best = null, e = { lat:lat, lon:lon }, eh = hd, L_ = 0;
+    // A side street that doesn't meet a main road itself. 1.24: carry on through the streets themselves, straight ahead, as you could
+    // drive it. If that comes to a main road, that's next. If your street stops at another one first, that's next.
+    var cur = rkey(lastRoad), me = baseRoad(cur), best = null, end = null;
     if (!cur || offRoad || isMajorRoad(cur)) return null;
-    walkAlong(lat, lon, hd, 450, function (a, pt, acc) { e = pt; if (dist(a.lat, a.lon, pt.lat, pt.lon) > 1) eh = brg(a, pt); L_ = acc + dist(a.lat, a.lon, pt.lat, pt.lon); return false; });
-    var far = 450 - L_; if (far < 30 || (L_ && (vm.m[vkey(e)] || []).length < 2)) return null;
-    var kx = 111320 * Math.cos(e.lat * Math.PI / 180), ux = Math.sin(eh * Math.PI / 180), uy = Math.cos(eh * Math.PI / 180), pad = 0.0045;
-    snapWays.forEach(function (w) {
-      if (w.minor || w.fw || w.name === '~' || !(roadRank[w.name] >= 1) || roadRank[w.name] >= 4 || baseRoad(w.name) === me || e.lat < w.b[0] - pad || e.lat > w.b[1] + pad || e.lon < w.b[2] - pad * 1.3 || e.lon > w.b[3] + pad * 1.3) return;
-      for (var i = 1; i < w.g.length; i++) {
-        var ax = (w.g[i - 1].lon - e.lon) * kx, ay = (w.g[i - 1].lat - e.lat) * 111320, dx = (w.g[i].lon - w.g[i - 1].lon) * kx, dy = (w.g[i].lat - w.g[i - 1].lat) * 111320;
-        var den = ux * dy - uy * dx; if (Math.abs(den) < 0.35 * Math.sqrt(dx * dx + dy * dy)) continue;   // running alongside, not across
-        var t = (ax * dy - ay * dx) / den, u = (ax * uy - ay * ux) / den;
-        if (t < 0 || t > far || u < 0 || u > 1 || (best && L_ + t >= best.d)) continue;
-        var p = { lat:e.lat + uy * t / 111320, lon:e.lon + ux * t / kx };
-        if (isGone(p, w.name)) continue;
-        best = { j:{ lat:p.lat, lon:p.lon, names:[w.name, lastRoad], major:[w.name] }, name:w.name, d:L_ + t };
-      }
-    });
-    return best ? jctPick(best) : null;
+    function at(pt, main) {   // the most important other road through this corner
+      var b = null, br = -1;
+      (vm.m[vkey(pt)] || []).forEach(function (e) {
+        var w = e.w, n = w.name, r; if (n === '~' || w.fw || isRouteCode(n) || baseRoad(n) === me || (main && (w.minor || !(roadRank[n] >= 1) || roadRank[n] >= 4))) return;
+        r = w.minor ? (w.tert ? 0.5 : w.lane ? 0 : 0.2) : 1 + (roadRank[n] || 0); if (r > br) { br = r; b = n; }
+      });
+      return b;
+    }
+    walkAlong(lat, lon, hd, 450, function (a, pt, acc) {
+      var d = acc + dist(a.lat, a.lon, pt.lat, pt.lon), n; end = null;
+      if (d > 450) return true;
+      if (d < 70 && inFront(lat, lon, hd, pt) < 1) return false;
+      n = at(pt, true); if (n && !isGone(pt, n)) { best = { j:{ lat:pt.lat, lon:pt.lon, names:[n, lastRoad], major:[n] }, name:n, d:d }; return true; }
+      end = { pt:pt, d:d };
+      return false;
+    }, true);
+    if (best) return jctPick(best);
+    if (!end || end.d > 420) return null;
+    var tn = at(end.pt, false); if (!tn || isGone(end.pt, tn)) return null;
+    return { k:pkey(end.pt), kind:'road', name:tn, lat:end.pt.lat, lon:end.pt.lon, d:end.d, show:function (d) {
+      var here = d < 25, near = !here && d < 100, panel = $('nextRoad');
+      panel.className = 'visible tee' + (here ? ' at' : near ? ' near' : ''); panel.style.display = 'flex';
+      put('nextRoadLabel', 'YOUR ROAD ENDS AT'); put('nextRoadName', shortRoad(this.name));
+      put('nextRoadDistance', here ? 'AT INTERSECTION' : stepDist(d)); put('nextRoadState', 'T-intersection'); stateSize(null);
+      $('ahead').style.display = 'none';
+    } };
   }
   // ---- 1.14: the panel's keeper. It holds one thing at a time until you've really passed it, then moves on to the next.
   // Something you've passed can't come back (unless you turn round for it, or leave and return), nothing changes while
@@ -3592,7 +3656,100 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     });
     return out;
   }
+  // 1.24: where each main road's name goes. The map used to put it every so often along the road wherever that fell, which was often
+  // across a set of lights. Each stretch of road now has its own place for the name: the nearest spot to the middle of it that's clear of
+  // lights, cameras, crossings and tight bends. If there isn't one, it goes where it covers the least, and it's drawn on top.
+  // It's worked out for the piece of road on the screen and a bit around it, and always comes out the same for the same piece of road.
+  var mainLines = [], mnData = { type:'FeatureCollection', features:[] }, mnKey = '', mnAt = null;
+  function mnFilter() { var f = ['step', ['zoom'], ['==', ['get', 'z'], 10]]; for (var z = 11; z <= 19; z++) f.push(z, ['==', ['get', 'z'], z]); return f; }
+  var mnErr = '';
+  function placeMain() { try { placeMain_(); } catch (e) { mnErr = String(e); } }   // names are never worth stopping the rest of the map for
+  function placeMain_() {
+    if (!map || !dirOn || pinchOn) return;
+    var g = map.gl, gz = g.getZoom(), z0 = Math.max(10, Math.min(19, Math.floor(gz))), hz = gz - z0 >= 0.5 ? 0.5 : 0, c = g.getCenter(), el = g.getContainer(), kx = 111320 * Math.cos(c.lat * Math.PI / 180);
+    var half = Math.hypot(el.clientWidth, el.clientHeight) / 2 * 78271.5 * kx / 111320 / Math.pow(2, g.getZoom()), k0 = (z0 + hz) + '|' + mainLines.length + '|' + nmKey;
+    if (k0 === mnKey && mnAt && Math.hypot((c.lng - mnAt[0]) * kx, (c.lat - mnAt[1]) * 111320) < half * 0.4) return;
+    mnKey = k0; mnAt = [c.lng, c.lat];
+    var fs = [], R = half * 1.7;
+    [[z0, z0 + hz], [z0 + 1, z0 + 1], [z0 - 1, z0 - 0.5]].forEach(function (z) { if (z[0] >= 10 && z[0] <= 19) spotMain(z[0], z[1], c, R, fs, z[0] === z0); });   // the map picks by whole zoom steps; spaced out for the half step you're on
+    mnData = { type:'FeatureCollection', features:fs };
+    var src = g.getSource('hd-mn'); if (src) src.setData(mnData);
+  }
+  var SIGN_BOX = { L:[7, 15, 0], X:[9, 8, 0], S:[10, 10, 0], G:[9, 9, 0], B:[12, 8, 0], C:[15, 15, 0], c:[15, 15, 24] };   // half width, half height, how far to the right it's drawn
+  var CAPS = [16, 16, 15, 17, 13, 13, 17, 18, 9, 7, 15, 13, 22, 19, 19, 15, 19, 15, 13, 13, 18, 15, 23, 16, 14, 13];   // how wide each capital is in the map's lettering, in 24ths of its height
+  function nameWide(n) { var w = 0, u = n.toUpperCase(), c; for (var i = 0; i < u.length; i++) { c = u.charCodeAt(i) - 65; w += (c >= 0 && c < 26 ? CAPS[c] : c === -33 ? 6 : 13) / 24 + 0.06; } return w; }
+  function spotMain(zt, z, c, R, fs, full) {   // full: the zoom you're at (the ones either side only show for a moment while it changes)
+    var k = S.bigText ? 1.35 : 1, cos = Math.cos(c.lat * Math.PI / 180), mpp = 78271.5 * cos / Math.pow(2, z), size = (11 + Math.max(0, Math.min(6, z - 12)) * 7 / 6) * k, X = 111320 * cos / mpp, Y = 111320 / mpp;   // all in pixels from the middle of the map
+    var r = R / mpp, STEP = 6, grid = {}, kept = {}, th = size * 0.42 + 2;
+    if (z >= 13) signObs.forEach(function (o) {
+      var b = SIGN_BOX[o[2]], x = (o[1] - c.lng) * X + b[2], y = (o[0] - c.lat) * Y; if (Math.abs(x) > r + 60 || Math.abs(y) > r + 60) return;
+      var q = [x, y, b[0] + 2, b[1] + 1], gx = Math.floor(x / 60), gy = Math.floor(y / 60);
+      for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var kk = (gx + i) + ',' + (gy + j); (grid[kk] || (grid[kk] = [])).push(q); }
+    });
+    var RG = {}, rh = (z <= 12 ? 0.9 : z <= 16 ? 0.9 + (z - 12) * 0.375 : 2.4 + (z - 16)) + th - 1;   // the main roads themselves: a name is better off not lying across another one
+    if (full) mainLines.forEach(function (F, fi) {
+      if (F.b[0] > c.lng + r / X || F.b[2] < c.lng - r / X || F.b[1] > c.lat + r / Y || F.b[3] < c.lat - r / Y) return;
+      for (var co = F.geometry.coordinates, i = 1; i < co.length; i++) {
+        var a = [(co[i - 1][0] - c.lng) * X, (co[i - 1][1] - c.lat) * Y], b = [(co[i][0] - c.lng) * X, (co[i][1] - c.lat) * Y]; if (Math.min(a[0], b[0]) > r || Math.max(a[0], b[0]) < -r || Math.min(a[1], b[1]) > r || Math.max(a[1], b[1]) < -r) continue;
+        for (var l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(l / 8)), j = 0, lk = ''; j <= m; j++) {
+          var kk = Math.floor((a[0] + (b[0] - a[0]) * j / m) / 24) + ',' + Math.floor((a[1] + (b[1] - a[1]) * j / m) / 24); if (kk !== lk) { (RG[kk] || (RG[kk] = [])).push([fi, a, b]); lk = kk; }
+        }
+      }
+    });
+    function crosses(x, y, me) {
+      for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var o = RG[(Math.floor(x / 24) + i) + ',' + (Math.floor(y / 24) + j)]; if (o) for (var e = 0; e < o.length; e++) if (o[e][0] !== me) {
+        var a = o[e][1], dx = o[e][2][0] - a[0], dy = o[e][2][1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0; if (Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) < rh) return true;
+      } }
+      return false;
+    }
+    mainLines.forEach(function (F, fi) {
+      var n = F.properties.n, w = nameWide(n) * size, hw = w / 2, slot = Math.max(200, w + 60), co = F.geometry.coordinates, P = [], S_ = [0], i, off = (F.properties.c === 3 ? 0.88 : 0.74) * size, YL = Y * cos / Math.cos(co[0][1] * Math.PI / 180);   // lengths by the road's own latitude, so they don't change as you move
+      if (F.b[0] > c.lng + r / X || F.b[2] < c.lng - r / X || F.b[1] > c.lat + r / Y || F.b[3] < c.lat - r / Y) return;
+      for (i = 0; i < co.length; i++) { P.push([(co[i][0] - c.lng) * X, (co[i][1] - c.lat) * Y]); if (i) S_.push(S_[i - 1] + Math.hypot((co[i][0] - co[i - 1][0]) * X, (co[i][1] - co[i - 1][1]) * YL)); }
+      var len = S_[S_.length - 1]; if (len < w + size * 0.9) return;
+      function at(s) { var a = 1, b = P.length - 1; while (a < b) { var m = (a + b) >> 1; if (S_[m] < s) a = m + 1; else b = m; } var l = S_[a] - S_[a - 1], t = l ? Math.max(0, Math.min(1, (s - S_[a - 1]) / l)) : 0, A = P[a - 1], B = P[a], h = Math.hypot(B[0] - A[0], B[1] - A[1]); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, h ? (B[0] - A[0]) / h : 1, h ? (B[1] - A[1]) / h : 0, a]; }
+      var N = Math.max(1, Math.round(len / slot)), sl = len / N, done = {}, picks = {};
+      for (i = 1; i < P.length; i++) {   // the stretches that come near the screen
+        var x0 = Math.min(P[i][0], P[i - 1][0]), x1 = Math.max(P[i][0], P[i - 1][0]), y0 = Math.min(P[i][1], P[i - 1][1]), y1 = Math.max(P[i][1], P[i - 1][1]); if (x0 > r || x1 < -r || y0 > r || y1 < -r) continue;
+        for (var q = Math.floor(S_[i - 1] / sl); q <= Math.min(N - 1, Math.floor(S_[i] / sl)); q++) if (!done[q]) { done[q] = 1; one(q); }
+      }
+      // Every second stretch chooses freely; the ones between then keep clear of their neighbours. So each one's place depends only on
+      // the road itself, never on what else is on the screen, and names can't end up nose to tail.
+      function one(q) {
+        var best = pick(q); if (best && q % 2) { var a_ = q ? pick(q - 1) : null, b_ = q < N - 1 ? pick(q + 1) : null; best = [a_, b_].some(function (v) { return v && Math.abs(v.s - best.s) < w + 50; }) ? choose(q, a_, b_) : best; }
+        if (best) put_(best);
+      }
+      function pick(q) { return picks[q] === undefined ? (picks[q] = choose(q)) : picks[q]; }
+      function choose(q, n1, n2) {
+        var mid = (q + 0.5) * sl, reach = Math.max(0, Math.min(sl * 0.36, sl / 2 - 10)), edge = hw + size * 0.9 / 2, lo = Math.max(edge, mid - reach), hi = Math.min(len - edge, mid + reach); if (hi < lo) lo = hi = Math.max(edge, Math.min(len - edge, mid));
+        var from = lo - hw, m = Math.ceil((hi - lo + w) / STEP) + 1, bad, H, j, best = null, wn = Math.ceil(w / STEP);
+        [1, -1].forEach(function (sd) {   // on the road's usual side, or the other if that's where there's room (each half of a divided road has its name on the outside)
+        bad = [0]; H = [];
+        for (j = 0; j < m; j++) {
+          var p = at(from + j * STEP), cx = p[0] - p[3] * off * sd, cy = p[1] + p[2] * off * sd, hit = 0, o = grid[Math.floor(cx / 60) + ',' + Math.floor(cy / 60)];
+          if (o) for (var e = 0; e < o.length; e++) if (Math.abs(cx - o[e][0]) < o[e][2] + th * Math.abs(p[3]) && Math.abs(cy - o[e][1]) < o[e][3] + th * Math.abs(p[2])) { hit = 1; break; }
+          if (full && crosses(cx, cy, fi)) hit += 0.15;
+          H.push(Math.atan2(p[3], p[2])); if (j > 2 && Math.abs(Math.atan2(Math.sin(H[j] - H[j - 3]), Math.cos(H[j] - H[j - 3]))) > 0.7) hit += 40;   // too tight a bend for the letters
+          bad.push(bad[j] + hit);
+        }
+        for (j = 0; j + wn < bad.length; j++) {
+          var s0 = lo + j * STEP; if (s0 > hi + STEP / 2) break;
+          var cost = (bad[j + wn] - bad[j]) * 1000 + Math.abs(s0 - mid) + (sd < 0 ? 170 : 0) + ((n1 && Math.abs(n1.s - s0) < w + 45) || (n2 && Math.abs(n2.s - s0) < w + 45) ? 50000 : 0); if (!best || cost < best.cost) best = { cost:cost, s:Math.min(s0, hi), sd:sd };
+        }
+        });
+        return best && best.cost < 40000 ? best : null;
+      }
+      function put_(best) {
+        var j, C = at(best.s), near = (kept[n] || (kept[n] = [])); if (near.some(function (v) { return Math.hypot(v[0] - C[0], v[1] - C[1]) < Math.max(120, w + 30); })) return;   // the other side of a divided road says it already
+        near.push(C);
+        // the piece of road under the name, carried straight on at both ends: the map only accepts a line long enough for the name at its largest
+        var d = Math.min(hw + size * 0.45, best.s, len - best.s), x = Math.max(0, nameWide(n) * 9 * k * Math.pow(2, z - zt) + size - d), A = at(best.s - d), B = at(best.s + d), G = [[A[0] - A[2] * x, A[1] - A[3] * x], A]; for (j = A[4]; j < B[4]; j++) G.push(P[j]); G.push(B, [B[0] + B[2] * x, B[1] + B[3] * x]); if (best.sd < 0) G.reverse();
+        fs.push({ type:'Feature', properties:{ n:n, c:F.properties.c, p:F.properties.p, z:zt }, geometry:{ type:'LineString', coordinates:G.map(function (v) { return [c.lng + v[0] / X, c.lat + v[1] / Y]; }) } });
+      }
+    });
+  }
   function refreshNames() {
+    placeMain();
     if (nmTm || !map || !LOCAL || !LOCAL.set || pinchOn) return;
     nmTm = setTimeout(function () {
       nmTm = 0;
@@ -3604,7 +3761,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       });
       if (n_ > 16) {   // zoomed right out: too wide for side streets. The map's own main-road names take over, rather than leaving names over just part of it
         if (nmKey === 'wide') return;
-        nmSeq++; nmKey = 'wide'; ownNames = { type:'FeatureCollection', features:[] }; ownMain = false;
+        nmSeq++; nmKey = 'wide'; ownNames = { type:'FeatureCollection', features:[] }; ownMain = false; mainLines = []; placeMain();
         var sw = map.gl.getSource('hd-names'); if (sw) sw.setData(ownNames);
         try { if (map.gl.getLayer('rname-main')) map.gl.setLayoutProperty('rname-main', 'visibility', 'visible'); } catch (e) {}
         return;
@@ -3615,11 +3772,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var seq = ++nmSeq;
       Promise.all(kl.map(loadCell)).then(function (cells) {
         if (seq !== nmSeq) return;
-        var feats = [];
+        var feats = [], ML = [];
         var mains = 0;
         cells.forEach(function (cl, ci) {
           if (!cl) return;
-          var ml = mainLabels(cl, kl[ci]); mains += ml.length; Array.prototype.push.apply(feats, ml);
+          var ml = mainLabels(cl, kl[ci]); mains += ml.length; Array.prototype.push.apply(ML, ml);
           Array.prototype.push.apply(feats, sideLabels(cl, kl[ci]));
         });
         var extra = {}, got = {};   // 1.21: a road that runs through here but starts in a square that isn't loaded: name it too
@@ -3631,10 +3788,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           }); });
         });
         Object.keys(extra).forEach(function (k0) {
-          var ml = mainLabels(extra[k0], k0); mains += ml.length; Array.prototype.push.apply(feats, ml);
+          var ml = mainLabels(extra[k0], k0); mains += ml.length; Array.prototype.push.apply(ML, ml);
           Array.prototype.push.apply(feats, sideLabels(extra[k0], k0));
         });
         ownNames = { type:'FeatureCollection', features:feats }; nmKey = key;
+        ML.forEach(function (f) { if (!f.b) f.b = f.geometry.coordinates.reduce(function (b, q) { return [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; }, [999, 999, -999, -999]); });
+        mainLines = ML; placeMain();
         if (S.big) fillBack(cells);
         clearTimeout(lostNm); if (cells.some(function (c, i) { return !c && LOCAL.set[kl[i]]; })) lostNm = setTimeout(function () { if (nmKey === key) { nmKey = ''; refreshNames(); } }, 8000);
         var src = map.gl.getSource('hd-names'); if (src) src.setData(ownNames);
@@ -5356,7 +5515,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function bigView() {
     var dm = $('demoBar').style.display === 'flex'; if (bigV && bigV.dm === dm) return bigV;
     var H = $('map').clientHeight || 700, bar = ($('top').offsetHeight || 100) + (dm ? 58 : 0), tc = $('gear2').offsetTop || 8, a = tc + 88, b = H - bar - 58;   // clear of the camera alert, clear of the sign
-    return bigV = { dm:dm, bar:bar, half:Math.max(60, (b - a) / 2), mid:(a + b) / 2 - H / 2 };
+    return bigV = { dm:dm, bar:bar, half:Math.max(60, (b - a) / 2), mid:(a + b) / 2 - H / 2, cmid:(Math.max(0, tc - 36) + H - bar) / 2 - H / 2 };
   }
   window.addEventListener('resize', function () { bigV = null; });
   function showTools(ms) {
@@ -5627,7 +5786,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       if (fix && fix.v >= 2) movedT = now;
       var mv = now - movedT < 45000, hh = (shown != null ? shown : (heading || 0)) * Math.PI / 180;
       var tgt = 0;
-      if (mv && headingUp) tgt = 0.2 * ($('map').clientHeight || 400) * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoomView));
+      if (headingUp && (mv || S.centre)) tgt = (S.centre ? (bigOn() ? bigView().cmid : 0) : 0.2 * ($('map').clientHeight || 400)) * (156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoomView));
       if (headingUp) {
         lookS += (tgt - lookS) * 0.04; look.x = null;
         off.la = lookS * Math.cos(hh) / 111320;
@@ -5636,16 +5795,17 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         // 1.21: north up. The view leans the way you're going, but on a slow, steady idea of that: small wobbles and gentle bends
         // don't move it at all, and a real turn glides it across instead of shoving it once a second.
         var mpp = 156543.03 * Math.cos(disp.lat * Math.PI / 180) / Math.pow(2, zoomView), ld = shown != null ? shown : (heading || 0), dt_ = Math.min(0.1, Math.max(0, (now - look.t) / 1000)); look.t = now;
-        if (look.x == null) { look.s = look.d = ld; look.x = 0; look.y = 0; look.u = look.v = 0; }
+        var my = bigOn() ? S.centre ? bigView().cmid : bigView().mid : 0;   // the middle of the part of the map you can see
+        if (look.x == null) { look.s = look.d = ld; look.x = 0; look.y = my; look.u = look.v = 0; }
         look.s = norm(look.s + diff(ld, look.s) * (1 - Math.exp(-dt_ / 0.7)));
         if (Math.abs(diff(look.s, look.d)) > 14) look.d = look.s;
-        var lr = look.d * Math.PI / 180, far = mv ? lookReach(lr) : 0, tx = Math.sin(lr) * far, ty = Math.cos(lr) * far, om = 2.1, ns = Math.max(1, Math.ceil(dt_ / 0.01)), ds = dt_ / ns;
+        var lr = look.d * Math.PI / 180, far = mv && !S.centre ? lookReach(lr) : 0, tx = Math.sin(lr) * far, ty = Math.cos(lr) * far + my, om = 2.1, ns = Math.max(1, Math.ceil(dt_ / 0.01)), ds = dt_ / ns;
         for (var q_ = 0; q_ < ns; q_++) {
           look.u += (om * om * (tx - look.x) - 2 * om * look.u) * ds; look.v += (om * om * (ty - look.y) - 2 * om * look.v) * ds;
           look.x += look.u * ds; look.y += look.v * ds;
         }
         lookS = Math.hypot(look.x, look.y) * mpp;
-        off.la = (look.y - (bigOn() ? bigView().mid : 0)) * mpp / 111320; off.lo = look.x * mpp / (111320 * Math.cos(disp.lat * Math.PI / 180));
+        off.la = look.y * mpp / 111320; off.lo = look.x * mpp / (111320 * Math.cos(disp.lat * Math.PI / 180));
       }
       // One camera move per frame: centre (when following), smooth zoom and, in Heading up, the turn.
       var brg = headingUp ? (shown != null ? shown : 0) : 0, gm = map.gl;

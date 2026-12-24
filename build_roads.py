@@ -920,6 +920,28 @@ try:
         v = L['pts'][-1]
         if fw_at(v[0]) or any(x[0] == 'motorway' for x in NP.info.get(v[0], [])):
             joins.setdefault(v[0], []).extend(ramp_starts(L))
+    # A way back on only counts if it's at this interchange: you get onto the on-ramp from the road the exit brought you out on. Before,
+    # any on-ramp within 400 m counted, so CityLink's Racecourse Road exit (northbound) said re-entry OK when the only northbound
+    # on-ramp is off Mount Alexander Road, one junction further on.
+    def roads_at(ref):
+        return {n for hw, n, b, ok, rf in NP.info.get(ref, []) if n and hw in CARRD and hw != 'motorway' and not RC.match(n)}
+    def same_place(L, ends, u, near=350):
+        E, U = set().union(*[roads_at(e[0]) for e in ends]) if ends else set(), roads_at(u[0])
+        if not E or not U or E & U or any(hav(u[1], u[2], e[1], e[2]) <= 60 for e in ends):
+            return True
+        H, D = [(0.0, e[0]) for e in ends], {e[0]: 0.0 for e in ends}   # a different road: only if it's just round the corner
+        heapq.heapify(H)
+        while H:
+            c, a = heapq.heappop(H)
+            if a == u[0]:
+                return True
+            if c > D[a]:
+                continue
+            for v, m in ROADNX.get(a, ()):
+                if c + m <= near and c + m < D.get(v, 1e9):
+                    D[v] = c + m
+                    heapq.heappush(H, (c + m, v))
+        return False
     def reentry(L):
         """Metres from where this exit brings you out to an on-ramp that rejoins the same freeway further along. None if there isn't one."""
         ends, best = ramp_ends(L), None
@@ -928,11 +950,11 @@ try:
                 for e in ends:
                     if abs(u[1] - e[1]) < 0.006 and abs(u[2] - e[2]) < 0.008:
                         q = hav(u[1], u[2], e[1], e[2])
-                        if q <= 400 and (best is None or q < best):
+                        if q <= 400 and (best is None or q < best) and same_place(L, ends, u):
                             best = q
         return best if best is not None else drive_back(L, ends)
     def drive_back(L, ends, limit=1300):
-        want = {u[0] for v in fwy_ahead(L['pts'][0][0]) for u in joins.get(v, ())}
+        want = {u[0] for v in fwy_ahead(L['pts'][0][0]) for u in joins.get(v, ()) if same_place(L, ends, u)}
         H, D = [(0.0, e[0]) for e in ends], {e[0]: 0.0 for e in ends}
         heapq.heapify(H)
         while H:
@@ -973,7 +995,7 @@ try:
         u = first['pts'][0]
         if any(x[0] == 'motorway' for x in NP.info.get(u[0], [])):
             continue                       # starts on a motorway: an exit running into another ramp, not an on-ramp
-        entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0], f[0][2]))
+        entries.append((u[1], u[2], v[1], v[2], f[0][1], f[0][0], f[0][2], u[0]))
     done = {}
     for L in links:
         s = L['pts'][0]
@@ -1004,8 +1026,8 @@ try:
         if leads:
             reent = -2
         else:
-            best = None
-            for ula, ulo, vla, vlo, vb, vn, vref in entries:
+            best, ends_ = None, ramp_ends(L)
+            for ula, ulo, vla, vlo, vb, vn, vref, uid in entries:
                 if vn != fname and not (fref and vref == fref):
                     continue
                 if abs(ula - t[1]) > 0.006 or abs(ulo - t[2]) > 0.008:
@@ -1016,7 +1038,7 @@ try:
                 dv = hav(s[1], s[2], vla, vlo)
                 if dv > 1500 or abs(diff(brg(s[1], s[2], vla, vlo), fb)) > 70 or abs(diff(vb, fb)) > 60:
                     continue
-                if best is None or du < best:
+                if (best is None or du < best) and same_place(L, ends_, (uid, ula, ulo)):
                     best = du
             if best is None:
                 best = reentry(L)   # the freeway has changed its name by then, or the ramps fork
