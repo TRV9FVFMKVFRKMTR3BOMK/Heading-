@@ -1,3 +1,4 @@
 OpenStreetMap cameras read: 326
+Kinds in the map: speed_camera 320, traffic_signals 4, maxspeed 1, maxspeed/traffic_signals 1
 Cameras from your own file: 0
 Cameras saved (merged within 25 m): 297
