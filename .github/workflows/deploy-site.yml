@@ -7,6 +7,12 @@ name: Deploy site
 on:
   push:
     branches: [main]
+    # Files the site doesn't use: uploading only these doesn't publish anything
+    paths-ignore:
+      - build_roads.py
+      - .github/workflows/build-roads-v2.yml
+      - .github/workflows/build-map-test.yml
+      - .github/workflows/get-map-files.yml
   workflow_dispatch:
 
 permissions:
@@ -23,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,5 +91,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+
+      # GitHub sometimes leaves a publish waiting for good ("Timeout reached, aborting!"). A normal one takes about a minute, so after
+      # 5 minutes it's dropped and tried once more with the longest wait GitHub allows (10 minutes).
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          timeout: 300000
+
+      - name: Stuck, so give GitHub a moment before trying again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
