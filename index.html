@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.24</title>
+<title>Heading · 1.25</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -721,7 +721,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var LOCAL_RANGES = window.LOCAL_FONT_RANGES = { '0-255':1, '256-511':1, '512-767':1, '768-1023':1, '8192-8447':1, '8448-8703':1 };
   window.HL_FONTS = { local:false, base:new URL('fonts/', location.href).href };
   try { fetch(HL_FONTS.base + 'Noto%20Sans%20Bold/0-255.pbf').then(function (r) { HL_FONTS.local = r.ok; }).catch(function () {}); } catch (e) {}
+  // Street names use narrower letters, as a street directory does, so more of them fit. Open Sans (SIL Open Font Licence), capitals only.
+  var NARROW = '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fm5cRi8WKj9QXWdvc3Z2cmthU0IvGQISJTM/SE9UVlZTTUQ3JxUCABgLIBMoADAPOAsapwMIVBKYAy9BTVJSUlJSUlJSUlJSTUEvRVxscXJycnJycnJycnFsXEVXcoiRkZGRkZGRkZGRkYhyV2B/nbCysrKysrKysrKwnX9gYoGhw9XV1dXV1dXV1cOhgWJigaHE4ebm6vLq5ubhxKGBYmKBob/IyMnZ79nJyMi/oYFiXnyXpaWms9Xt1bOmpaWXfF5Ran6FhpOy1e3VspOGhX5qUT1SYGZzkbLV7dWykXNmYFI9JjdCU3KRstXt1bKRclNCNyYLGzJScpGy1e3VspFyUjIbCwASMlJykbLV7dWykXJSMhIAABIyUnKRstXt1bKRclIyEgAAEjJScpGy1e3VspFyUjISAAASMlJykbLV7dWykXJSMhIAABIyUnKRstXt1bKRclIyEgAAEjJScpGy1e3VspFyUjISAAASMlJykbLV7dWykXJSMhIAABIyUnKRstXr1bKRclIyEgAAEjJScpGyztHOspFyUjISAAARMFBvjaetra2njW9QMBEAAAspR2N7i42NjYt7Y0cpCwAAABw2TmFsbm5ubGFONhwAABgLIBIoADAPOAsa0QMIVRLCAyw/TFFSUlJPRUBMUVJSUk9FNEJZanFycnJuYFpqcXJycm5gS1NvhpGRkZGMeG+GkZGRkYx4Xlx7ma+ysrKkh3yZr7KysqSHaF5+nb/U1cupiX+dv9TVy6mJal5+nb/h6s2piX+dv+HqzamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal5+nb/h7M2piX+dv+HszamJal19nb7f682ri4Cev+HszamJalp6mbvc7dKwk4qjw+PoyaeIaVh3lrXV7tu/qqazz+rhwqKDZFFvjarJ5evXysjP4evVt5l7XUdjgJy30OPp5+fn59jBp4xwUzlVcYqgtsfS19nUzL2pknthRSpFXXOJmqiwtrazrKCRfGVONBgwRlxvfoqRlZWTjYN1ZE84IQIZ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';
+  if (window.maplibregl) maplibregl.addProtocol('hdf', function () { var b = atob(NARROW), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Promise.resolve({ data:u.buffer }); });
   function glyphFix(url) {
+    if (/HD(%20| )Narrow/.test(url)) return 'hdf://narrow';
     if (url.indexOf(HL_FONTS.base) !== 0) return url;
     var m = /\/([^\/]+)\/(\d+-\d+)\.pbf/.exec(url);
     if (HL_FONTS.local && m && LOCAL_RANGES[m[2]]) return url;
@@ -962,39 +966,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     hn:'#6f7e96', tMinor:'#c9d4e6', hMinor:'#0b1626', tMain:'#ffffff', hMain:'#0b1626', tFwy:'#7cf2a0', tPlace:'#7fb4ff', hPlace:'#0b1626', tPark:'#7fd18a', tRef:'#9cc4ff', wsec:'#d9505f', border:'#6d6420', tWater:'#7fb4ff' };
   // Melway-style short street types: Frank Street -> FRANK ST, Ridgeview Court -> RIDGEVIEW CT
   var wideData = { type:'FeatureCollection', features:[] }, WIDE = 10.6;   // state view: used below this zoom
-  var ownMain = false, ownNames = { type:'FeatureCollection', features:[] };   // side-street names from your saved road data
+  var ownMain = false;   // the names come from your saved road data
   var SHORT = [[' Street', ' St'], [' Road', ' Rd'], [' Avenue', ' Av'], [' Court', ' Ct'], [' Drive', ' Dr'], [' Close', ' Cl'], [' Place', ' Pl'], [' Crescent', ' Cr'],
     [' Grove', ' Gv'], [' Lane', ' La'], [' Parade', ' Pde'], [' Highway', ' Hwy'], [' Boulevard', ' Bvd'], [' Terrace', ' Tce'], [' Circuit', ' Cct'], [' Square', ' Sq'],
     [' Freeway', ' Fwy'], [' Parkway', ' Pkwy'], [' Esplanade', ' Esp']];
   // 1.20: named driveways that aren't streets ("Loading Dock", "Private carpark", "1051 Pascoe Vale Road"): not drawn, the same as unnamed ones
   var LCN = ['downcase', ['get', 'name']], NOT_LANE = ['any', ['in', ['slice', ['get', 'name'], 0, 1], '0123456789']].concat(['private', 'car park', 'carpark', 'parking', 'drive thr', 'drive-thr', 'drive in', 'gate ', 'deliver', 'loading', 'taxi', 'bus ', 'pick up', 'pickup',
     'drop-off', 'drop off', 'no access', 'staff', 'weighbridge', 'r.o.w', 'corporation lane', 'driveway', 'hardstand', 'terminal 1', 'truck stop'].map(function (t) { return ['in', t, LCN]; }));
-  // Which label a street gets at each zoom: along it once the name fits (zoom >= zf), across it before that.
-  function nameFilter(line, again) {   // again: repeats of a street's name (d), in a layer of their own that's placed last
-    var f = ['step', ['zoom']], z, w = again ? ['all', ['has', 'd'], ['<=', ['get', 'd'], 12]] : ['all', ['!', ['has', 'd']], ['!', ['has', 'z0']]];
-    f.push(['all', ['!', ['has', 'm']], w, ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], 11] : ['>', ['get', 'zf'], 11]]);
-    for (z = 12; z <= 19; z++) f.push(z, ['all', ['!', ['has', 'm']], again ? ['all', ['has', 'd'], ['<=', ['get', 'd'], z]] : ['all', ['!', ['has', 'd']], ['<=', ['coalesce', ['get', 'z0'], 0], z]], ['==', ['geometry-type'], line ? 'LineString' : 'Point'], line ? ['<=', ['get', 'zf'], z] : ['>', ['get', 'zf'], z]]);
-    return f;
-  }
-  // Last chance: a street whose name goes along it (it's long enough) but was blocked there by something else gets it across the
-  // street instead. Where the first one did fit, this one lands on top of it and drops out.
-  var spare = {}, spareSrc = null;
-  function spareNames() {
-    var g = map && map.gl, src = g && dirOn && g.getSource('hd-names'); if (!src || !g.getLayer('rname-pt3') || !g.getLayer('rname-minor')) return;
-    if (src !== spareSrc) { spareSrc = src; spare = {}; }
-    var on = {}, fb = {};
-    g.queryRenderedFeatures(bigOn() ? [[0, 40], [g.getContainer().clientWidth, g.getContainer().clientHeight - bigView().bar]] : undefined, { layers:['rname-minor', 'rname-pt3'] }).forEach(function (f) { (f.layer.id === 'rname-minor' ? on : fb)[f.properties.i] = 1; });
-    Object.keys(fb).forEach(function (i) { if (on[i]) return; spare[i] = (spare[i] || 0) + 1; if (spare[i] === 2) g.setFeatureState({ source:'hd-names', id:i }, { v:true }); });
-    Object.keys(spare).forEach(function (i) { if (on[i] || !fb[i]) { if (spare[i] > 1) g.removeFeatureState({ source:'hd-names', id:i }, 'v'); delete spare[i]; } });
-  }
-  setInterval(function () { try { if (!document.hidden) spareNames(); } catch (e) {} }, 450);
-  function nameFallback() {
-    var f = ['step', ['zoom'], false], z;
-    for (z = 13; z <= 19; z++) f.push(z, ['all', ['!', ['has', 'm']], ['!', ['has', 'd']], ['<=', ['coalesce', ['get', 'z0'], 0], z], ['==', ['geometry-type'], 'Point'], ['<=', ['get', 'zf'], z], ['<', ['get', 'q'], 340 * 0.47 * Math.pow(2, 17 - z)]]);
-    return f;
-  }
-  function NAME_SIZE(k) { return ['interpolate', ['linear'], ['zoom'], 12, 7 * k, 13.5, 8.5 * k, 15, 10.5 * k, 16.5, 12.5 * k, 18, 15 * k]; }
-  function nameSizeAt(zm) { var P = [[12, 7], [13.5, 8.5], [15, 10.5], [16.5, 12.5], [18, 15]]; if (zm <= P[0][0]) return P[0][1]; for (var i = 1; i < P.length; i++) if (zm <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * (zm - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return 15; }
   function melShort(n) { if (S.big && / Street$/.test(n) && n.length > 9 && n !== 'The Street') return n.slice(0, -7);   // no suffix means Street, so more names fit
     for (var i = 0; i < SHORT.length; i++) { var t = SHORT[i][0]; if (n.length > t.length && n.slice(-t.length) === t) return n.slice(0, -t.length) + SHORT[i][1]; } return n; }
   function melwayName(T2) {
@@ -1194,12 +1172,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     main:['interpolate', ['linear'], ['zoom'],
       12, ['match', ['get', 'class'], 'motorway', ['literal', [0, -0.84]], ['literal', [0, -0.72]]],
       16, ['match', ['get', 'class'], 'motorway', ['literal', [0, -0.88]], ['literal', [0, -0.74]]],
-      19, ['match', ['get', 'class'], 'motorway', ['literal', [0, -1.08]], ['literal', [0, -0.88]]]],
-    own:['interpolate', ['linear'], ['zoom'],   // main roads from your own data (c: 3 = freeway)
-      12, ['match', ['get', 'c'], 3, ['literal', [0, -0.84]], ['literal', [0, -0.72]]],
-      16, ['match', ['get', 'c'], 3, ['literal', [0, -0.88]], ['literal', [0, -0.74]]],
-      19, ['match', ['get', 'c'], 3, ['literal', [0, -1.08]], ['literal', [0, -0.88]]]],
-    side:['case', ['==', ['get', 't'], 1], ['literal', [0, -0.8]], ['literal', [0, -0.74]]]
+      19, ['match', ['get', 'class'], 'motorway', ['literal', [0, -1.08]], ['literal', [0, -0.88]]]]
   };
   function directoryStyle(base, night, big, part) {
     var P = night ? PAL_NIGHT : PAL_DAY, k = big ? 1.35 : 1;
@@ -1261,13 +1234,6 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     layers.push(wide('w-tert', [4], P.loc, 0.5, 1.2, 7.6), wide('w-sec', [0], P.wsec, 0.9, 1.9), wide('w-pri', [1, 2], P.pri, 1.5, 2.7), wide('w-mway-c', [3], P.mwC, 3.4, 5.6), wide('w-mway', [3], P.mwF, 2.1, 3.8));
     layers.push(
       { id:'hn', type:'symbol', source:sid, 'source-layer':'housenumber', minzoom:17, layout:{ 'text-field':['get', 'housenumber'], 'text-font':[bold], 'text-size':10 * k }, paint:{ 'text-color':P.hn } },
-      { id:'rname-minor', type:'symbol', source:'hd-names', minzoom:12, filter:nameFilter(true),
-        layout:{ 'symbol-sort-key':['get', 'p'], 'symbol-placement':'line', 'text-offset':BESIDE.side, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-letter-spacing':0.01, 'text-max-angle':45, 'text-padding':0, 'symbol-spacing':['interpolate', ['linear'], ['zoom'], 14, 100, 16, 165] },
-        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
-      // Streets too short for the name along them: written across the street on up to two lines, turned to its angle (as Melway does)
-      { id:'rname-pt', type:'symbol', source:'hd-names', minzoom:12.5, filter:nameFilter(false),
-        layout:{ 'symbol-sort-key':['get', 'p'], 'text-variable-anchor-offset':['bottom', [0, -0.25], 'top', [0, 0.25]], 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':NAME_SIZE(k), 'text-transform':'uppercase', 'text-max-width':5, 'text-line-height':1, 'text-rotate':['get', 'r'], 'text-rotation-alignment':'map', 'text-padding':0, 'text-letter-spacing':0.01 },
-        paint:{ 'text-color':P.tMinor, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
       { id:'park-name', type:'symbol', source:sid, 'source-layer':'park', minzoom:14, filter:['has', 'name'],
         layout:{ 'text-field':melwayName([[' Reserve', ' Res'], [' Recreation Reserve', ' Rec Res'], [' Park', ' Pk'], [' Gardens', ' Gdns']]), 'text-font':[ital], 'text-size':['interpolate', ['linear'], ['zoom'], 14, 10 * k, 18, 14 * k], 'text-max-width':7 },
         paint:{ 'text-color':P.tPark, 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
@@ -1297,9 +1263,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         layout:{ 'symbol-placement':'line', 'symbol-spacing':120, 'icon-image':['match', ['get', 'class'], ['primary', 'trunk'], night ? 'ow' : 'ow-w', night ? 'ow-w' : 'ow'], 'icon-size':['interpolate', ['linear'], ['zoom'], 16, 0.7, 19, 1.1], 'icon-rotate':['case', ['==', ['get', 'oneway'], -1], 180, 0], 'icon-rotation-alignment':'map', 'icon-allow-overlap':true, 'icon-ignore-placement':true },
         paint:{ 'icon-opacity':['match', ['get', 'class'], ['primary', 'trunk'], 0.95, night ? 0.55 : 0.8] } },
       // Main-road names from your own road data where there is some (they know which side of a divided road is clear)
-      { id:'rname-own', type:'symbol', source:'hd-mn', minzoom:WIDE, filter:mnFilter(),
-        layout:{ 'symbol-placement':'line-center', 'symbol-sort-key':['get', 'p'], 'text-offset':BESIDE.own, 'text-field':['get', 'n'], 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':50 },
-        paint:{ 'text-color':['match', ['get', 'c'], 3, P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
+      // Street names, laid out by layoutNames: collectors, streets, then courts in smaller letters
+      { id:'rname-minor', type:'symbol', source:'hd-nm', minzoom:WIDE, filter:['>', ['get', 'k'], 1],
+        layout:{ 'symbol-sort-key':['get', 'k'], 'symbol-placement':'line-center', 'text-field':['get', 't'], 'text-font':['HD Narrow'], 'text-size':['get', 's'], 'text-max-angle':360, 'text-padding':0, 'text-allow-overlap':true },
+        paint:{ 'text-color':['case', ['==', ['get', 'b'], 1], night ? '#fff' : '#000', ['==', ['get', 'k'], 4], night ? '#b9c5d9' : '#2b2b2b', night ? '#dfe7f4' : '#141414'], 'text-halo-color':P.hMinor, 'text-halo-width':1.3 } },
+      { id:'rname-own', type:'symbol', source:'hd-nm', minzoom:WIDE, filter:['<', ['get', 'k'], 2],
+        layout:{ 'symbol-placement':'line-center', 'symbol-sort-key':['get', 'k'], 'text-field':['get', 't'], 'text-font':[bold], 'text-size':['get', 's'], 'text-letter-spacing':NM_LS, 'text-max-angle':360, 'text-padding':0, 'text-allow-overlap':true },
+        paint:{ 'text-color':['match', ['get', 'k'], 0, P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
       { id:'rname-main', type:'symbol', source:sid, 'source-layer':'transportation_name', minzoom:WIDE, filter:cls(['motorway', 'trunk', 'primary', 'secondary']),
         layout:{ 'visibility':ownMain ? 'none' : 'visible', 'symbol-placement':'line', 'text-offset':BESIDE.main, 'text-field':melwayName(), 'text-font':[bold], 'text-size':['interpolate', ['linear'], ['zoom'], 12, 11 * k, 18, 18 * k], 'text-transform':'uppercase', 'text-letter-spacing':0.06, 'text-max-angle':50, 'symbol-spacing':200 },
         paint:{ 'text-color':['match', ['get', 'class'], 'motorway', P.tFwy, P.tMain], 'text-halo-color':P.hMain, 'text-halo-width':2 } },
@@ -1319,20 +1289,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       townLayer('w-place', { source:sid, 'source-layer':'place', filter:['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]] }, ['get', 'name'], ['match', ['get', 'class'], 'city', 0, 'town', 1, 2], ['coalesce', ['get', 'rank'], 20]),
       townLayer('w-town', { source:'hd-wide', filter:['all', ['has', 'k'], ['<=', ['get', 'k'], ['step', ['zoom'], 1, 7.6, 2, 9, 3]]] }, ['get', 'n'], ['get', 'k'], ['get', 'p'])
     );
-    ['rname-pt', 'rname-minor'].forEach(function (id) {   // the repeats: the same two layers again, just under them
-      var i = 0; while (i < layers.length && layers[i].id !== 'rname-minor') i++;
-      var l = JSON.parse(JSON.stringify(layers.filter(function (q) { return q.id === id; })[0])); l.id = id + '2'; l.filter = nameFilter(id === 'rname-minor', true); layers.splice(i, 0, l);
-      if (id === 'rname-minor') { l = JSON.parse(JSON.stringify(layers.filter(function (q) { return q.id === 'rname-pt'; })[0])); l.id = 'rname-pt3'; l.layout['text-variable-anchor-offset'] = ['bottom', [0, -0.25]]; l.paint['text-opacity'] = ['case', ['boolean', ['feature-state', 'v'], false], 1, 0]; l.filter = nameFallback(); layers.splice(i, 0, l); }
-    });
     var ow_ = layers.filter(function (l) { return l.id === 'oneway'; })[0], at_ = 0; layers.splice(layers.indexOf(ow_), 1);
     while (at_ < layers.length && layers[at_].id.indexOf('rname-') !== 0) at_++;
     layers.splice(at_, 0, ow_, { id:'road-signs', type:'symbol', source:'hd-sign', layout:{ 'icon-image':['concat', 'rd-', ['get', 'k']], 'icon-allow-overlap':true, 'icon-ignore-placement':true, 'symbol-sort-key':['match', ['get', 'k'], 'L', 2, 'X', 1, 0] } });
     if (part === 'labels') layers = layers.filter(function (l) { return l.type === 'symbol'; });          // street names only, drawn above your icons
     else if (part === 'base') layers = layers.filter(function (l) { return l.type !== 'symbol'; });
     src['hd-own'] = { type:'geojson', data:ownRoads, maxzoom:14 };
-    src['hd-names'] = { type:'geojson', data:ownNames, promoteId:'i' };
     src['hd-sign'] = { type:'geojson', data:signData };
-    src['hd-mn'] = { type:'geojson', data:mnData, buffer:256, tolerance:0.1 };
+    src['hd-nm'] = { type:'geojson', data:nmData, buffer:256, tolerance:0.1 }; nmFade = 1;
     src['hd-wide'] = { type:'geojson', data:wideData, maxzoom:10, tolerance:0.3 };
     if (S.big) bigStyle(layers, src, night, k);
     return { version:8, glyphs:glyphs, sources:src, layers:layers };
@@ -2191,7 +2155,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var RS_ICON = { L:['tl', 14, 30], B:['bump', 24, 15], S:['', 20, 20], G:['', 20, 20], X:['', 26, 26] }, signData = { type:'FeatureCollection', features:[] }, signObs = [];
   function roadSigns(list, cams) {
     signData = { type:'FeatureCollection', features:list.map(function (q) { return { type:'Feature', properties:{ k:q[2] }, geometry:{ type:'Point', coordinates:[q[1], q[0]] } }; }) };
-    signObs = list.concat(cams); putSigns(); mnKey = ''; placeMain();
+    signObs = list.concat(cams); putSigns(); placeMain();
   }
   function putSigns() {
     var src = map && map.gl.getSource('hd-sign'); tlLayer.clearLayers(); bumpLayer.clearLayers();
@@ -2375,7 +2339,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       var lost = keys.some(function (k, i) { return LOCAL.set[k] && !cells[i]; });   // 1.21: a square that didn't arrive: say so, and try again shortly
       clearTimeout(lostTm); if (lost) lostTm = setTimeout(function () { localLast = null; if (fix) maybeFetchGaps(fix.lat, fix.lon); }, 8000);
       keys.forEach(function (k, i) {
-        [mainLabels, sideLabels].forEach(function (f, j) { setTimeout(function () { var c = localCells[k]; if (c && dirOn) f(c, k); }, 1500 + i * 400 + j * 200); });
+        setTimeout(function () { var c = localCells[k]; if (c && dirOn) nameChains(c, k); }, 1500 + i * 400);
       });
       roadDataReady = junctionDataReady = !lost; localLast = [lat, lon]; localZ = zoom;
       setRoadStatus('saved road data loaded'); updateGpsStatus();
@@ -3447,7 +3411,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function startPanTimer() { clearTimeout(panTimer); if (searchHold) return; panTimer = setTimeout(resumeFollow, 4000); }
   function panNames(on) {   // while you look around, side-street names show from further out (Street directory map)
     on = !!(on && S.panStreets);
-    ['rname-minor', 'rname-pt', 'rname-minor2', 'rname-pt2', 'rname-pt3'].forEach(function (id) { try { if (map && map.gl.getLayer(id)) map.gl.setLayerZoomRange(id, on ? 10.5 : (/pt/.test(id) ? 12.5 : 12), 24); /* panning: names from much further out; driving: as before */ } catch (e) {} });
+if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further out; driving: as before
   }
   function restorePanZoom() { panNames(false); clearSearch(); }
   function resumeFollow() {
@@ -3502,251 +3466,464 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   // ---- Side-street names from the saved road data (every named street, Victoria-wide, offline) ----
   var nmTm = 0, nmKey = '', nmSeq = 0;
-  function labelSpots(co, len, n, z, zf, cos) {   // where along this piece MapLibre puts the name at zoom z (it starts near the west end and repeats)
-    var mpp = 78271.5 * cos / Math.pow(2, z), k = S.bigText ? 1.35 : 1, sz = nameSizeAt(z) * k, w = n.length * 0.68 * sz, gap = z <= 14 ? 100 : z >= 16 ? 165 : 132, at = [], out = [], i, run = 0, q = 0;
-    if (zf > z || w * 1.3 > len / mpp) at = [len / 2];
-    else { if (gap - w < gap / 4) gap = w + gap / 4; for (var p = w / 2 + 2 * sz; p + w / 2 <= len / mpp; p += gap) at.push(p * mpp); if (!at.length) at = [len / 2]; }
-    for (i = 1; i < co.length && q < at.length; i++) {
-      var l = dist(co[i - 1][1], co[i - 1][0], co[i][1], co[i][0]);
-      while (q < at.length && at[q] <= run + l + 0.01) { var f = l ? (at[q] - run) / l : 0; out.push([co[i - 1][1] + (co[i][1] - co[i - 1][1]) * f, co[i - 1][0] + (co[i][0] - co[i - 1][0]) * f]); q++; }
-      run += l;
-    }
-    return out;
-  }
-  function streetLabel(name, f, tert, lane) {   // both label forms for one street, with the zoom from which the name fits along it
-    var co = [], len = 0, i;
-    for (i = 0; i < f.length; i += 2) { co.push([f[i + 1], f[i]]); if (i) len += dist(f[i - 2], f[i - 1], f[i], f[i + 1]); }
-    if (co[co.length - 1][0] < co[0][0]) co.reverse();   // drawn west to east, so the name sits above it
-    var n = melShort(name), cos = Math.cos(f[0] * Math.PI / 180), zf = 99, z, uid = n + '|' + pieceId(f);
-    for (z = 11; z <= 19; z += 0.25) { if (len / (78271.5 * cos / Math.pow(2, z)) > n.length * 0.68 * nameSizeAt(z) * (S.bigText ? 1.35 : 1) * 1.3) { zf = z; break; } }
-    var pr = -Math.round(len) + (lane ? 5000 : 0);   // longer streets win when names compete for space; laneways come after every street
-    var out = [{ type:'Feature', properties:lane ? { n:n, zf:zf, p:pr, t:0, l:1 } : { n:n, zf:zf, p:pr, t:tert ? 1 : 0 }, geometry:{ type:'LineString', coordinates:co } }];
-    if (zf > 11) {   // short street: label at its middle, turned to the street's angle (never upside down)
-      var half = len / 2, run = 0, j = 1;
-      for (; j < co.length; j++) { var sl = dist(co[j - 1][1], co[j - 1][0], co[j][1], co[j][0]); if (run + sl >= half) break; run += sl; }
-      j = Math.min(j, co.length - 1);
-      var A = co[j - 1], B = co[j], ang = -Math.atan2(B[1] - A[1], (B[0] - A[0]) * cos) * 180 / Math.PI;
-      if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      out.push({ type:'Feature', properties:lane ? { n:n, zf:zf, p:pr, r:Math.round(ang), q:Math.round(len), l:1 } : { n:n, zf:zf, p:pr, r:Math.round(ang), q:Math.round(len) }, geometry:{ type:'Point', coordinates:[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2] } });
-    }
-    out.forEach(function (q) { q.properties.i = uid; });
-    return out;
-  }
-  // 1.20: side-street names for one square of road data. The saved data cuts a street at every corner and change of speed limit, and
-  // each piece has its own name: "MURRAY ST" three times over, leaving no room for the street beside it. Now a street's name comes
-  // first about once every 350 m; the repeats in between only go where there's room left once every other street has had its turn.
-  function sideLabels(cell, key) {
-    var ck = S.bigText ? '_slB' : '_sl';
-    if (cell[ck]) return cell[ck];
-    var out = cell[ck] = [], groups = {}, seen = {};
-    (cell.s || []).forEach(function (w) {
-      var name = w[0], f = w[1];
-      if (!name || f.length < 4 || cellKey(f[0], f[1]) !== key || isRouteCode(name) || hidden(name) || /\S service (road|rd|lane|street)$/i.test(name)) return;   // each piece belongs to the square it starts in
-      var id = name + '|' + pieceId(f); if (seen[id]) return; seen[id] = 1;
-      var pts = [], g = name + (w[2] === 2 ? '|2' : ''); for (var i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]);
-      (groups[g] || (groups[g] = [])).push({ p:pts, t:w[2] === 1, u:w[4] });
-    });
-    Object.keys(groups).forEach(function (g) {
-      var segs = groups[g], lane = g.slice(-2) === '|2', name = lane ? g.slice(0, -2) : g, ends = {}, used = [], cos = Math.cos(segs[0].p[0][0] * Math.PI / 180);
-      function id(q) { return q[0] + ',' + q[1]; }
-      function ang(a, b) { return Math.atan2(b[0] - a[0], (b[1] - a[1]) * cos); }
-      segs.forEach(function (s, n) { [s.p[0], s.p[s.p.length - 1]].forEach(function (q) { var k = id(q); (ends[k] || (ends[k] = [])).push(n); }); });
-      function grow(line, seq, front) {   // carry on from the end with whichever unused piece runs straightest on
-        for (;;) {
-          var e = line[line.length - 1], a = ang(line[line.length - 2], e), best = null;
-          (ends[id(e)] || []).forEach(function (n) {
-            if (used[n]) return;
-            var s = segs[n].p, rv = id(s[0]) !== id(e), q = rv ? s[s.length - 2] : s[1], d = ang(e, q) - a; d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-            if (d < 0.7 && (!best || d < best.d)) best = { n:n, r:rv, d:d };
-          });
-          if (!best) return;
-          used[best.n] = 1; line = segs[best.n].p.slice(); if (best.r) line.reverse();
-          if (front) seq.unshift(best.n); else seq.push(best.n);
-        }
-      }
-      segs.forEach(function (sg) { sg.l = 0; for (var i = 1; i < sg.p.length; i++) sg.l += dist(sg.p[i - 1][0], sg.p[i - 1][1], sg.p[i][0], sg.p[i][1]); });
-      var all_ = segs.reduce(function (a, sg) { return a + sg.l; }, 0), kept = [];
-      segs.forEach(function (sg, i) {
-        if (used[i]) return;
-        used[i] = 1; var seq = [i]; grow(sg.p, seq, false); grow(sg.p.slice().reverse(), seq, true);
-        var run = 0, best = -1, sum = 0; seq.forEach(function (n) { sum += segs[n].l; });
-        if (sum < 60 && all_ - sum > 150 && segs.some(function (o, n) { return seq.indexOf(n) < 0 && o.p.some(function (q) { return dist(q[0], q[1], sg.p[0][0], sg.p[0][1]) < 200; }); })) { seq.forEach(function (n) { segs[n].stub = 1; }); return; }
-        function first() { if (best >= 0) segs[best].main = 1; run = 0; best = -1; }
-        seq.forEach(function (n) { if (best < 0 || segs[n].l > segs[best].l) best = n; run += segs[n].l; if (run >= 350) first(); });
-        if (run > 120 || seq.length < 2 || !seq.some(function (n) { return segs[n].main; })) first();
-      });
-      segs.sort(function (a, b) { return (b.main || 0) - (a.main || 0) || b.l - a.l; }).forEach(function (sg) {
-        if (sg.stub) return;
-        var f = []; sg.p.forEach(function (q) { f.push(q[0], q[1]); });
-        var L = streetLabel(shortRoad(name), f, sg.t, lane), zd = 0, me = [], co = L[0].geometry.coordinates, pr = L[0].properties;
-        if (kept.length) {   // not the first: only from the zoom where it's well clear of the names that street already has
-          for (zd = 12; zd < 20; zd++) {
-            var m_ = 78271.5 * cos / Math.pow(2, zd), far = 150 * m_, sp = me[zd] = labelSpots(co, sg.l, pr.n, zd, pr.zf, cos);
-            if (kept.every(function (q) {
-              if (q.z > zd) return true;
-              var qs = q.s[zd] || (q.s[zd] = labelSpots(q.co, q.l, pr.n, zd, q.zf, cos));
-              return sp.every(function (a) { return qs.every(function (b) { return Math.abs(a[0] - b[0]) * 111320 > far || dist(a[0], a[1], b[0], b[1]) > far; }); });
-            })) break;
-          }
-          if (!sg.main) L.forEach(function (q) { q.properties.d = zd; }); else if (zd > 12) L.forEach(function (q) { q.properties.z0 = zd; });
-        }
-        if (S.big && sg.u) L.forEach(function (q) { q.properties.u = sg.u; });
-        kept.push({ co:co, l:sg.l, zf:pr.zf, z:zd, s:me });
-        Array.prototype.push.apply(out, L);
-      });
-    });
-    return out;
-  }
-  // Main-road names for one square of road data: pieces of the same road joined into long lines, and for divided roads
-  // which side the other carriageway is on. Worked out once per square and kept with it.
-  function mainLabels(cell, key) {
-    if (cell._ml) return cell._ml;
-    var out = cell._ml = [], groups = {}, kx = 0, ky = 111320;
-    (cell.m || []).forEach(function (w) {
-      var f = w[2];
-      if (!w[1] || isRouteCode(w[1]) || hidden(w[1]) || f.length < 4 || cellKey(f[0], f[1]) !== key) return;   // each piece belongs to the square it starts in
-      if (!kx) kx = ky * Math.cos(f[0] * Math.PI / 180);
-      var pts = []; for (var i = 0; i < f.length; i += 2) pts.push([f[i + 1] * kx, f[i] * ky]);   // metres
-      var g = shortRoad(w[1]) + '|' + (w[0] === 3 ? 3 : 0); (groups[g] || (groups[g] = [])).push(pts);
-    });
-    function id(q) { return Math.round(q[0]) + ',' + Math.round(q[1]); }
-    function ang(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); }
-    Object.keys(groups).forEach(function (g) {
-      var segs = groups[g], ends = {}, used = [], lines = [], i;
-      segs.forEach(function (s, n) { [s[0], s[s.length - 1]].forEach(function (q) { var k = id(q); (ends[k] || (ends[k] = [])).push(n); }); });
-      function grow(line) {   // carry on from the end of the line with whichever unused piece runs straightest on
-        for (;;) {
-          var e = line[line.length - 1], a = ang(line[line.length - 2], e), best = null;
-          (ends[id(e)] || []).forEach(function (n) {
-            if (used[n]) return;
-            var s = segs[n], r = id(s[0]) !== id(e), q = r ? s[s.length - 2] : s[1], d = Math.abs(Math.atan2(Math.sin(ang(e, q) - a), Math.cos(ang(e, q) - a)));
-            if (d < 0.9 && (!best || d < best.d)) best = { n:n, r:r, d:d };
-          });
-          if (!best) return;
-          used[best.n] = 1; var s = segs[best.n].slice(); if (best.r) s.reverse(); Array.prototype.push.apply(line, s.slice(1));
-        }
-      }
-      for (i = 0; i < segs.length; i++) if (!used[i]) { used[i] = 1; var ln = segs[i].slice(); grow(ln); ln.reverse(); grow(ln); lines.push(ln.filter(function (q, i_) { if (i_ === 0 || i_ === ln.length - 1 || !ln._k || Math.hypot(q[0] - ln._k[0], q[1] - ln._k[1]) >= 12) { ln._k = q; return true; } return false; })); }
-      var name = melShort(g.slice(0, g.lastIndexOf('|'))), cls = +g.slice(g.lastIndexOf('|') + 1);
-      function twin(q, L) {   // from point q: the offset to the nearest other line of the same road, 6 to 60 m away
-        var bd = 60, v = null;
-        lines.forEach(function (o) {
-          if (o === L) return;
-          for (var j = 1; j < o.length; j++) {
-            var a = o[j - 1], dx = o[j][0] - a[0], dy = o[j][1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
-            var x = a[0] + t * dx - q[0], y = a[1] + t * dy - q[1], d = Math.sqrt(x * x + y * y);
-            if (d < bd && d > 6) { bd = d; v = [x, y]; }
-          }
-        });
-        return v;
-      }
-      lines.forEach(function (L) {
-        var len = 0, side = 0, j, a, b, v;
-        for (j = 1; j < L.length; j++) len += Math.sqrt(Math.pow(L[j][0] - L[j - 1][0], 2) + Math.pow(L[j][1] - L[j - 1][1], 2));
-        if (lines.length > 1) for (j = 0; j < 9; j++) {   // divided road? which side is the other carriageway on, at nine places along it
-          var h = Math.max(1, Math.min(L.length - 1, Math.round((L.length - 1) * (j + 0.5) / 9))); a = L[h - 1]; b = L[h];
-          v = twin([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L);
-          if (v) side += (b[0] - a[0]) * v[1] - (b[1] - a[1]) * v[0] > 0 ? 1 : -1;
-        }
-        // the name goes on the line's left: turn the line round if the other carriageway is there; otherwise names read above the road
-        if (side > 0 || (side === 0 && L[L.length - 1][0] < L[0][0])) L = L.slice().reverse();
-        out.push({ type:'Feature', properties:{ m:1, c:cls, n:name, p:-Math.round(len) },
-          geometry:{ type:'LineString', coordinates:L.map(function (z) { return [z[0] / kx, z[1] / ky]; }) } });
-      });
-    });
-    return out;
-  }
-  // 1.24: where each main road's name goes. The map used to put it every so often along the road wherever that fell, which was often
-  // across a set of lights. Each stretch of road now has its own place for the name: the nearest spot to the middle of it that's clear of
-  // lights, cameras, crossings and tight bends. If there isn't one, it goes where it covers the least, and it's drawn on top.
-  // It's worked out for the piece of road on the screen and a bit around it, and always comes out the same for the same piece of road.
-  var mainLines = [], mnData = { type:'FeatureCollection', features:[] }, mnKey = '', mnAt = null;
-  function mnFilter() { var f = ['step', ['zoom'], ['==', ['get', 'z'], 10]]; for (var z = 11; z <= 19; z++) f.push(z, ['==', ['get', 'z'], z]); return f; }
-  var mnErr = '';
-  function placeMain() { try { placeMain_(); } catch (e) { mnErr = String(e); } }   // names are never worth stopping the rest of the map for
-  function placeMain_() {
-    if (!map || !dirOn || pinchOn) return;
-    var g = map.gl, gz = g.getZoom(), z0 = Math.max(10, Math.min(19, Math.floor(gz))), hz = gz - z0 >= 0.5 ? 0.5 : 0, c = g.getCenter(), el = g.getContainer(), kx = 111320 * Math.cos(c.lat * Math.PI / 180);
-    var half = Math.hypot(el.clientWidth, el.clientHeight) / 2 * 78271.5 * kx / 111320 / Math.pow(2, g.getZoom()), k0 = (z0 + hz) + '|' + mainLines.length + '|' + nmKey;
-    if (k0 === mnKey && mnAt && Math.hypot((c.lng - mnAt[0]) * kx, (c.lat - mnAt[1]) * 111320) < half * 0.4) return;
-    mnKey = k0; mnAt = [c.lng, c.lat];
-    var fs = [], R = half * 1.7;
-    [[z0, z0 + hz], [z0 + 1, z0 + 1], [z0 - 1, z0 - 0.5]].forEach(function (z) { if (z[0] >= 10 && z[0] <= 19) spotMain(z[0], z[1], c, R, fs, z[0] === z0); });   // the map picks by whole zoom steps; spaced out for the half step you're on
-    mnData = { type:'FeatureCollection', features:fs };
-    var src = g.getSource('hd-mn'); if (src) src.setData(mnData);
-  }
   var SIGN_BOX = { L:[7, 15, 0], X:[9, 8, 0], S:[10, 10, 0], G:[9, 9, 0], B:[12, 8, 0], C:[15, 15, 0], c:[15, 15, 24] };   // half width, half height, how far to the right it's drawn
-  var CAPS = [16, 16, 15, 17, 13, 13, 17, 18, 9, 7, 15, 13, 22, 19, 19, 15, 19, 15, 13, 13, 18, 15, 23, 16, 14, 13];   // how wide each capital is in the map's lettering, in 24ths of its height
-  function nameWide(n) { var w = 0, u = n.toUpperCase(), c; for (var i = 0; i < u.length; i++) { c = u.charCodeAt(i) - 65; w += (c >= 0 && c < 26 ? CAPS[c] : c === -33 ? 6 : 13) / 24 + 0.06; } return w; }
-  function spotMain(zt, z, c, R, fs, full) {   // full: the zoom you're at (the ones either side only show for a moment while it changes)
-    var k = S.bigText ? 1.35 : 1, cos = Math.cos(c.lat * Math.PI / 180), mpp = 78271.5 * cos / Math.pow(2, z), size = (11 + Math.max(0, Math.min(6, z - 12)) * 7 / 6) * k, X = 111320 * cos / mpp, Y = 111320 / mpp;   // all in pixels from the middle of the map
-    var r = R / mpp, STEP = 6, grid = {}, kept = {}, th = size * 0.42 + 2;
-    if (z >= 13) signObs.forEach(function (o) {
-      var b = SIGN_BOX[o[2]], x = (o[1] - c.lng) * X + b[2], y = (o[0] - c.lat) * Y; if (Math.abs(x) > r + 60 || Math.abs(y) > r + 60) return;
-      var q = [x, y, b[0] + 2, b[1] + 1], gx = Math.floor(x / 60), gy = Math.floor(y / 60);
-      for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var kk = (gx + i) + ',' + (gy + j); (grid[kk] || (grid[kk] = [])).push(q); }
-    });
-    var RG = {}, rh = (z <= 12 ? 0.9 : z <= 16 ? 0.9 + (z - 12) * 0.375 : 2.4 + (z - 16)) + th - 1;   // the main roads themselves: a name is better off not lying across another one
-    if (full) mainLines.forEach(function (F, fi) {
-      if (F.b[0] > c.lng + r / X || F.b[2] < c.lng - r / X || F.b[1] > c.lat + r / Y || F.b[3] < c.lat - r / Y) return;
-      for (var co = F.geometry.coordinates, i = 1; i < co.length; i++) {
-        var a = [(co[i - 1][0] - c.lng) * X, (co[i - 1][1] - c.lat) * Y], b = [(co[i][0] - c.lng) * X, (co[i][1] - c.lat) * Y]; if (Math.min(a[0], b[0]) > r || Math.max(a[0], b[0]) < -r || Math.min(a[1], b[1]) > r || Math.max(a[1], b[1]) < -r) continue;
-        for (var l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(l / 8)), j = 0, lk = ''; j <= m; j++) {
-          var kk = Math.floor((a[0] + (b[0] - a[0]) * j / m) / 24) + ',' + Math.floor((a[1] + (b[1] - a[1]) * j / m) / 24); if (kk !== lk) { (RG[kk] || (RG[kk] = [])).push([fi, a, b]); lk = kk; }
+  // ---- 1.25: every street name, placed by the app itself ----
+  // The map used to be handed a list of names and left to fit in what it could: a name went beside the middle of its street or not at all.
+  // Now they're laid out the way a street directory is. Each street tries every spot along itself, above and below the line, hanging past
+  // a closed end, with "CT" on the other side of the road, on two lines, and a touch smaller, until it finds one that's clear of every other
+  // name. If there isn't one, the names in its way are moved along. Big roads get big letters, streets smaller ones, courts the smallest.
+  // Names stay exactly where they are while you drive: only streets coming onto the map from outside the screen are added.
+  var NM_ADV = {" ":5,"!":6,"&":15,"'":6,"(":8,")":8,"+":12,",":6,"-":7,".":6,"/":10,"0":12,"1":12,"2":12,"3":12,"4":12,"5":12,"6":12,"7":12,"8":12,"9":12,":":6,"A":13,"B":13,"C":12,"D":14,"E":11,"F":11,"G":14,"H":15,"I":7,"J":7,"K":13,"L":10,"M":19,"N":16,"O":15,"P":12,"Q":15,"R":13,"S":11,"T":11,"U":14,"V":13,"W":20,"X":12,"Y":12,"Z":11}, NM_CAPS = [16, 16, 15, 17, 13, 13, 17, 18, 9, 7, 15, 13, 22, 19, 19, 15, 19, 15, 13, 13, 18, 15, 23, 16, 14, 13], NM_LS = 0.04;
+  function nmClean(t) { t = String(t).toUpperCase().replace(/[\u2018\u2019`]/g, "'").replace(/[\u2013\u2014]/g, '-'); if (/[^ -~]/.test(t)) { try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} t = t.replace(/[^ -~]/g, ''); } return t; }
+  function nmWide(t, main) {   // how wide a name is, in letter heights
+    var w = 0, i, c;
+    if (!main) { for (i = 0; i < t.length; i++) w += NM_ADV[t[i]] || 12; return w / 24; }
+    for (i = 0; i < t.length; i++) { c = t.charCodeAt(i) - 65; w += (c >= 0 && c < 26 ? NM_CAPS[c] : c === -33 ? 6 : 13) / 24 + NM_LS; }
+    return w;
+  }
+  var NM_SIZE = [[12, 14, 16, 18, 20, 22, 24], [11, 13, 15, 17, 18.5, 20.5, 22], [8.5, 10, 11.8, 13.5, 15.4, 17, 18.5], [7.6, 8.2, 9.9, 11.6, 13.4, 15.2, 17], [7, 7.5, 8.7, 10.1, 11.8, 13.6, 15.4]];   // letter sizes at zoom 12 to 18: freeway, main road, collector, street, court
+  function nmAt(row, z) { z = Math.max(0, Math.min(5.999, z - 12)); var i = Math.floor(z); return row[i] + (row[i + 1] - row[i]) * (z - i); }
+  function nmExp(z, a, b, c) { if (z <= 12) return a; if (z >= 19) return c; var lo = z < 16 ? 12 : 16, d = z < 16 ? 4 : 3, t = (Math.pow(1.4, z - lo) - 1) / (Math.pow(1.4, d) - 1); return z < 16 ? a + (b - a) * t : b + (c - b) * t; }
+  function nmRoad(z) { return [nmExp(z, 4, 8.8, 17.4), nmExp(z, 1.7, 4.8, 11), nmExp(z, 1.3, 4, 8), nmExp(z, 1.3, 4.3, 8.2), nmExp(z, 0.9, 2.8, 5.4)]; }   // drawn width of each kind of road
+  // The streets in one square of road data, each joined up into whole lines. Worked out once per square and kept with it.
+  function nameChains(cell, key) {
+    if (cell._nc) return cell._nc;
+    var out = cell._nc = [], rds = cell._nr = [], groups = {}, seen = {}, deg = new Map();
+    function id(la, lo) { return Math.round((la + 90) * 1e5) * 36000001 + Math.round((lo + 180) * 1e5); }
+    function up(k, n) { deg.set(k, (deg.get(k) || 0) + n); }
+    function add(n, f, cls, lane, u) {
+      if (f.length < 4 || cellKey(f[0], f[1]) !== key) return;   // each piece belongs to the square it starts in
+      var pid = n + '|' + pieceId(f); if (seen[pid]) return; seen[pid] = 1;
+      var a = id(f[0], f[1]), b = id(f[f.length - 2], f[f.length - 1]); up(a, 1); up(b, 1);
+      for (var i = 2; i < f.length - 2; i += 2) up(id(f[i], f[i + 1]), 2);
+      var bb = [1e9, 1e9, -1e9, -1e9]; for (i = 0; i < f.length; i += 2) { if (f[i + 1] < bb[0]) bb[0] = f[i + 1]; if (f[i] < bb[1]) bb[1] = f[i]; if (f[i + 1] > bb[2]) bb[2] = f[i + 1]; if (f[i] > bb[3]) bb[3] = f[i]; }
+      rds.push({ f:f, b:bb, c:cls === 3 && u ? 4 : cls });
+      if (!n || isRouteCode(n) || hidden(n) || (cls > 1 && /\S service (road|rd|lane|street)$/i.test(n))) return;
+      var g = shortRoad(n) + '|' + (cls < 2 ? cls : lane ? 4 : 3); (groups[g] || (groups[g] = [])).push({ f:f, a:a, b:b, t:cls === 2 });
+    }
+    (cell.m || []).forEach(function (w) { add(w[1], w[2], w[0] === 3 ? 0 : 1); });
+    (cell.s || []).forEach(function (w) { add(w[0], w[1], w[2] === 1 ? 2 : 3, w[2] === 2, w[4]); });
+    (cell.z || []).forEach(function (w) { var f = Array.isArray(w) ? w.filter(function (q) { return Array.isArray(q) && q.length > 3; })[0] : null; if (f) add('', f, 2); });
+    (cell.n || []).forEach(function (w) { add(w[0], w[1], 3, true); });   // private roads with a name: written on the map, nothing else
+    Object.keys(groups).forEach(function (g) {
+      var segs = groups[g], name = g.slice(0, g.lastIndexOf('|')), kind = +g.slice(g.lastIndexOf('|') + 1), ends = {}, used = [], cos = Math.cos(segs[0].f[0] * Math.PI / 180);
+      segs.forEach(function (s, n) { (ends[s.a] || (ends[s.a] = [])).push(n); (ends[s.b] || (ends[s.b] = [])).push(n); });
+      function ang(f, i, j) { return Math.atan2(f[j] - f[i], (f[j + 1] - f[i + 1]) * cos); }
+      function grow(pts, end) {   // carry on from the end with whichever unused piece runs straightest on
+        for (;;) {
+          var n_ = pts.length, a = ang(pts, n_ - 4, n_ - 2), best = null;
+          (ends[end] || []).forEach(function (n) {
+            if (used[n]) return;
+            var s = segs[n], f = s.f, r = s.a !== end, q = r ? ang(f, f.length - 2, f.length - 4) : ang(f, 0, 2), d = Math.abs(Math.atan2(Math.sin(q - a), Math.cos(q - a)));
+            if (d < 1.2 && (!best || d < best.d)) best = { n:n, r:r, d:d };
+          });
+          if (!best) return end;
+          used[best.n] = 1; var s = segs[best.n], f = s.f, i; if (s.t) tert = 1;
+          if (best.r) { for (i = f.length - 4; i >= 0; i -= 2) pts.push(f[i], f[i + 1]); end = s.a; } else { for (i = 2; i < f.length; i++) pts.push(f[i]); end = s.b; }
         }
       }
+      function flip(p) { var q = []; for (var i = p.length - 2; i >= 0; i -= 2) q.push(p[i], p[i + 1]); return q; }
+      var tert = 0;
+      segs.forEach(function (s, i) {
+        if (used[i]) return; used[i] = 1; tert = s.t ? 1 : 0;
+        var p = s.f.slice(), e1 = grow(p, s.b); p = flip(p); var e0 = grow(p, s.a), len = 0, b = [1e9, 1e9, -1e9, -1e9], j;
+        for (j = 0; j < p.length; j += 2) { if (j) len += dist(p[j - 2], p[j - 1], p[j], p[j + 1]); if (p[j + 1] < b[0]) b[0] = p[j + 1]; if (p[j] < b[1]) b[1] = p[j]; if (p[j + 1] > b[2]) b[2] = p[j + 1]; if (p[j] > b[3]) b[3] = p[j]; }
+        var dead = deg.get(e0) === 1 || deg.get(e1) === 1, rank = kind < 2 ? kind : tert ? 2 : kind === 4 ? 4 : len < 420 && (dead || / (Court|Close|Place|Mews|Lane|Walk|Row|Rise|Retreat|Nook|Way)$/.test(name)) && !/ (Road|Highway|Boulevard)$/.test(name) ? 4 : 3;
+        // p runs from the second end (e1) to the first (e0)
+        out.push({ n:name, k:rank, p:p, l:len, b:b, c0:deg.get(e1) === 1, c1:deg.get(e0) === 1 });
+      });
     });
-    function crosses(x, y, me) {
-      for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var o = RG[(Math.floor(x / 24) + i) + ',' + (Math.floor(y / 24) + j)]; if (o) for (var e = 0; e < o.length; e++) if (o[e][0] !== me) {
-        var a = o[e][1], dx = o[e][2][0] - a[0], dy = o[e][2][1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0; if (Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) < rh) return true;
-      } }
+    return out;
+  }
+  function nmText(name) {   // "Drummond Street North" is DRUMMOND ST NTH
+    var c = nmText.c || (nmText.c = {}); if (c[name]) return c[name];
+    var m = / (North|South|East|West)$/.exec(name), t = m ? shortType(name.slice(0, m.index)) + { North:' Nth', South:' Sth', East:' East', West:' West' }[m[1]] : shortType(name);
+    return (c[name] = nmClean(t.replace(/^Saint /, 'St ')));
+  }
+  var NG = null;   // the layout grid: 2 px squares, reused
+  // o: lon, lat, z (zoom it's laid out for), W/H (half size of the area, px), vw/vh (half size of the screen), up (map turn, deg), k (text scale),
+  //    cells, signs, towns, prev (names already up), keep (same zoom as before), far (names from further out)
+  function layoutNames(o) {
+    var ws = 512 * Math.pow(2, o.z), X = ws / 360, Y = X / Math.cos(o.lat * Math.PI / 180), W = o.W, H = o.H, G = 2, gw = Math.ceil(2 * W / G) + 2, gh = Math.ceil(2 * H / G) + 2, gn = gw * gh;
+    if (!NG || NG.n < gn) NG = { n:gn, occ:new Uint16Array(gn), rd:new Uint8Array(gn) };
+    var occ = NG.occ, rd = NG.rd; occ.fill(0); rd.fill(0);
+    var RW = nmRoad(o.z), RC = [60, 40, 9, 5, 4], Q = 3, upx = Math.sin(o.up * Math.PI / 180), upy = -Math.cos(o.up * Math.PI / 180), x0 = o.lon - W / X, x1 = o.lon + W / X, y0 = o.lat - H / Y, y1 = o.lat + H / Y, labels = [], byName = {}, k = o.k, z = o.z, t0 = nmNow();
+    function cell(x, y) { var a = (x + W) >> 1, b = (y + H) >> 1; return x < -W || y < -H || a >= gw || b >= gh ? -1 : b * gw + a; }
+    var cu = Math.cos(o.up * Math.PI / 180), su = Math.sin(o.up * Math.PI / 180);
+    function inV(x, y, m) { var a = x * cu + y * su, b = -x * su + y * cu; return Math.abs(a) < o.vw - m && b > -o.vh + m + (o.vt || 0) && b < o.vh - m - (o.vb || 0); }   // on the screen, clear of the edges and the sign
+    // the roads themselves, so a name can keep off the other ones
+    o.cells.forEach(function (c) { (c._nr || []).forEach(function (r) {
+      if (r.b[0] > x1 || r.b[2] < x0 || r.b[1] > y1 || r.b[3] < y0) return;
+      var f = r.f, h = Math.max(1, RW[r.c] / 2), v = RC[r.c], px = (f[1] - o.lon) * X, py = (o.lat - f[0]) * Y, sp = Math.max(1, Math.ceil(h / 1.6));
+      for (var i = 2; i < f.length; i += 2) {
+        var qx = (f[i + 1] - o.lon) * X, qy = (o.lat - f[i]) * Y, dx = qx - px, dy = qy - py, l = Math.hypot(dx, dy);
+        if (l && !(Math.min(px, qx) > W || Math.max(px, qx) < -W || Math.min(py, qy) > H || Math.max(py, qy) < -H)) for (var m = Math.ceil(l / 1.6), nx = -dy / l * h, ny = dx / l * h, j = 0; j <= m; j++) {
+          var ax = px + dx * j / m, ay = py + dy * j / m; if (ax < -W || ax > W || ay < -H || ay > H) continue;
+          for (var s = -sp; s <= sp; s++) { var g = cell(ax + nx * s / sp, ay + ny * s / sp); if (g >= 0 && rd[g] < v) rd[g] = v; }
+        }
+        px = qx; py = qy;
+      }
+    }); });
+    function box(x, y, hw, hh, v) { for (var a = x - hw; a <= x + hw; a += G) for (var b = y - hh; b <= y + hh; b += G) { var g = cell(a, b); if (g >= 0 && rd[g] < v) rd[g] = v; } }
+    if (z >= 13) (o.signs || []).forEach(function (s) { var b = SIGN_BOX[s[2]], x = (s[1] - o.lon) * X, y = (o.lat - s[0]) * Y; if (b && Math.abs(x) < W && Math.abs(y) < H) box(x + b[2], y, b[0], b[1], s[2] === 'c' || s[2] === 'C' ? 80 : s[2] === 'L' ? 28 : 20); });
+    (o.towns || []).forEach(function (t) { box((t[1] - o.lon) * X, (o.lat - t[0]) * Y, t[2], t[3], t[5] || 255); });
+
+    // One line of letters along points (x,y every Q px): marks it on the grid, or takes it off again
+    var ver = 0, touched = [];
+    function fresh(q, R) {   // nothing has gone up or come down along this stretch since it was looked at
+      if (q.v === ver) return true; if (!q.bb) { var b = q.bb = [1e9, 1e9, -1e9, -1e9]; for (var i = q.a; i <= q.b; i += 4) { var x = R.P[2 * i], y = R.P[2 * i + 1]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } var m = Math.abs(q.off) + q.h + 14; b[0] -= m; b[1] -= m; b[2] += m; b[3] += m; }
+      for (var j = q.v; j < ver; j++) { var t = touched[j]; if (t[0] < q.bb[2] && t[2] > q.bb[0] && t[1] < q.bb[3] && t[3] > q.bb[1]) return false; } q.v = ver; return true;
+    }
+    function stamp(lb, on) {
+      if (!lb.bb) { var bb = lb.bb = [1e9, 1e9, -1e9, -1e9]; lb.rows.forEach(function (r) { for (var i = 0; i < r.p.length; i += 2) { bb[0] = Math.min(bb[0], r.p[i]); bb[1] = Math.min(bb[1], r.p[i + 1]); bb[2] = Math.max(bb[2], r.p[i]); bb[3] = Math.max(bb[3], r.p[i + 1]); } }); }
+      touched[ver++] = lb.bb;
+      lb.rows.forEach(function (r) {
+        var p = r.p, hh = r.h + 0.6; for (var i = 0; i < p.length - 2; i += 2) { var dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = Math.hypot(dx, dy) || 1, m = Math.ceil(l / 1.4), nx = -dy / l, ny = dx / l; for (var j = 0; j <= m; j++) for (var s = -hh; s <= hh + 0.01; s += hh / Math.ceil(hh / 1.4)) { var g = cell(p[i] + dx * j / m + nx * s, p[i + 1] + dy * j / m + ny * s); if (g >= 0) { if (on) occ[g] = lb.id; else if (occ[g] === lb.id) occ[g] = 0; } } }
+      });
+    }
+    // Looks across the letters at one point: {t: a name's in the way (its number), c: what it covers}
+    var CT = 0, CC = 0, CO = 0;
+    function look(x, y, nx, ny, hh, odd) {   // every second row at one point, the ones between at the next
+      CT = CC = CO = 0; var n = hh > 5.6 ? 6 : 4;
+      for (var i = odd & 1; i < n; i += 2) { var s = hh * (2 * i / (n - 1) - 1), g = cell(x + nx * s, y + ny * s); if (g < 0) { CO = 1; return; } if (occ[g] && !CT) CT = occ[g]; var v = rd[g]; if (v === 255) { CO = 1; return; } if (v > CC) CC = v; }
+    }
+    // The street as a run of points Q px apart, smoothed, carried straight on past both ends
+    function runOf(ch, ext) {
+      var f = ch.p, P = [], n = f.length, px = (f[1] - o.lon) * X, py = (o.lat - f[0]) * Y, rest = 0, A = [px, py], i, j;
+      for (i = 2; i < n; i += 2) {
+        var qx = (f[i + 1] - o.lon) * X, qy = (o.lat - f[i]) * Y, dx = qx - px, dy = qy - py, l = Math.hypot(dx, dy); if (!l) continue;
+        for (var s = Q - rest; s <= l; s += Q) A.push(px + dx * s / l, py + dy * s / l);
+        rest = (rest + l) % Q; px = qx; py = qy;
+      }
+      if (A.length < 4 || rest > Q * 0.4) A.push(px, py);
+      var m = A.length / 2, B = [], sm = Math.min(3, (m - 1) >> 1); if (m < 2) return null;
+      for (i = 0; i < m; i++) { var r = Math.min(sm, i, m - 1 - i), sx = 0, sy = 0; for (j = -r; j <= r; j++) { sx += A[2 * (i + j)]; sy += A[2 * (i + j) + 1]; } B.push(sx / (2 * r + 1), sy / (2 * r + 1)); }
+      var e = Math.ceil(ext / Q), u = Math.min(4, m - 1), ax = B[0] - B[2 * u], ay = B[1] - B[2 * u + 1], al = Math.hypot(ax, ay) || 1, bx = B[2 * m - 2] - B[2 * (m - 1 - u)], by = B[2 * m - 1] - B[2 * (m - 1 - u) + 1], bl = Math.hypot(bx, by) || 1, pre = [], post = [];
+      for (i = e; i > 0; i--) pre.push(B[0] + ax / al * Q * i, B[1] + ay / al * Q * i);
+      for (i = 1; i <= e; i++) post.push(B[2 * m - 2] + bx / bl * Q * i, B[2 * m - 1] + by / bl * Q * i);
+      var C = pre.concat(B, post), N = C.length / 2, T = new Float32Array(2 * N), tv = new Float32Array(N + 1);
+      for (i = 0; i < N; i++) { var a = Math.max(0, i - 2), b = Math.min(N - 1, i + 2), tx = C[2 * b] - C[2 * a], ty = C[2 * b + 1] - C[2 * a + 1], tl = Math.hypot(tx, ty) || 1; T[2 * i] = tx / tl; T[2 * i + 1] = ty / tl; }
+      for (i = 1; i < N; i++) tv[i] = tv[i - 1] + Math.abs(Math.atan2(T[2 * i - 2] * T[2 * i + 1] - T[2 * i - 1] * T[2 * i], T[2 * i - 2] * T[2 * i] + T[2 * i - 1] * T[2 * i + 1]));
+      tv[N] = tv[N - 1];
+      return { P:C, T:T, tv:tv, N:N, e:e, m:m, tr:{} };
+    }
+    // What a line of letters would cover at every point along the street, this far to one side of it
+    function track(R, off, hh, a, b) {
+      var c = new Float32Array(R.N + 1), t = new Uint16Array(R.N), bad = new Uint8Array(R.N + 1), nb = new Uint16Array(R.N + 1), nt = new Uint16Array(R.N + 1);
+      for (var i = 0; i < R.N; i++) {
+        var v = 0, w = 0, q = 0;
+        if (i < a || i > b) q = 1; else { var nx = R.T[2 * i + 1], ny = -R.T[2 * i]; look(R.P[2 * i] + nx * off, R.P[2 * i + 1] + ny * off, nx, ny, hh, i); v = CC / 10; w = CT; q = CO; }
+        c[i + 1] = c[i] + v; t[i] = w; nb[i + 1] = nb[i] + q; nt[i + 1] = nt[i] + (w ? 1 : 0);
+      }
+      return { c:c, t:t, nb:nb, nt:nt, off:off, h:hh };
+    }
+    function straight(cx, cy, ux, uy, w, hh) {   // the same for a straight line of letters anywhere: its cost, or -1 if it's off the grid; what's in the way goes in SO
+      var m = Math.ceil(w / Q), c = 0; SO = null;
+      for (var i = 0; i <= m; i++) { var s = w * (i / m - 0.5); look(cx + ux * s, cy + uy * s, -uy, ux, hh, i); if (CO) return -1; c += CC / 10; if (CT) { if (!SO) SO = []; if (SO.indexOf(CT) < 0) SO.push(CT); } }
+      return c;
+    }
+    var SO = null;
+    function lineOf(cx, cy, ux, uy, w) { var n = Math.max(1, Math.ceil(w / 40)), p = []; for (var i = 0; i <= n; i++) { var s = w * (i / n - 0.5); p.push(cx + ux * s, cy + uy * s); } return p; }
+    function cut(R, tr, i, n) { var p = []; for (var j = i; j <= i + n; j++) { var nx = R.T[2 * j + 1], ny = -R.T[2 * j]; p.push(R.P[2 * j] + nx * tr.off, R.P[2 * j + 1] + ny * tr.off); } return n < 9 ? [p[0], p[1], (p[0] + p[p.length - 2]) / 2, (p[1] + p[p.length - 1]) / 2, p[p.length - 2], p[p.length - 1]] : p; }
+
+    // ---- the search for one street (or one stretch of a long road) ----
+    // from, to: how far along it the middle of the name may be (px). Returns the best place, or null.
+    function seek(ch, R, from, to, mid, opt) {
+      var main = ch.k < 2, S0 = nmAt(NM_SIZE[ch.k], z) * k, full = nmText(ch.n), sizes = opt.easy ? [1] : ch.k < 2 ? [1, 0.88, 0.76] : [1, 0.9, 0.8], best = null, rw = RW[ch.k] / 2, sp = full.lastIndexOf(' '), alts = [[full, 0]];
+      var ej = opt.eject;   // names in the way are allowed, and listed
+      if (/ ST$/.test(full) && full.length > 7 && !opt.easy && full !== 'THE ST') alts.push([full.slice(0, -3), main ? 20 : 5]);   // no type means Street, as in a Melway
+      var twins = (byName[ch.n] || []).filter(function (l) { return l.on; }), gap2 = opt.gap || 0, gap3 = opt.soft || 0;
+      function dup(x, y) { for (var i = 0; i < twins.length; i++) if (Math.hypot(twins[i].x - x, twins[i].y - y) < gap2) return true; return false; }
+      var nr = opt.near, drift = function (c, d) { if (!nr && !opt.vis) return 0; var x = R.P[2 * c] + R.T[2 * c + 1] * d, y = R.P[2 * c + 1] - R.T[2 * c] * d; if (opt.vis) return inV(x, y, opt.vm || 2) ? 0 : opt.vis; var h = Math.hypot(x - nr.x, y - nr.y); return h < 2 ? 0 : (h - 2) * 0.7; };   // how far that is from where the name was, or whether it's on the screen at all
+      function crowd(x, y) { var c = 0; if (gap3) for (var i = 0; i < twins.length; i++) c = Math.max(c, 7 * (1 - Math.hypot(twins[i].x - x, twins[i].y - y) / gap3)); return c; }
+      function offer(cost, make, own) { if (ej ? (ej.push({ cost:cost, make:make, own:own || [] })) : cost < opt.max && (!best || cost < best.cost)) { if (!ej) best = { cost:cost, make:make }; } }
+      for (var si = 0; si < sizes.length; si++) {
+        var size = S0 * sizes[si]; if (size < 6.9 * k && si) break;
+        var pen = main ? [0, 14, 30][si] : [0, 3, 7][si]; if (best && best.cost <= pen + 1) break;
+        var cap = 0.357 * size, hh = cap + 0.9, off = rw + 2 + cap + size * 0.02, lh = 2 * cap + 2.6, len = (R.m - 1) * Q, wAll = nmWide(full, main) * size;
+        var a = Math.max(0, R.e + Math.floor((from - wAll / 2) / Q) - 6), b = Math.min(R.N - 1, R.e + Math.ceil((to + wAll / 2) / Q) + 6);
+        var T_ = function (d) { var kk = si + '|' + d, q = R.tr[kk]; return q && q.a === a && q.b === b && fresh(q, R) ? q : (q = R.tr[kk] = track(R, d === 0 ? 0 : d > 1 ? off + lh : d < -1 ? -off - lh : d * off, hh, a, b), q.v = ver, q.a = a, q.b = b, q); };
+        var over = function (i, n) {   // letters hanging past the ends of the street: fine past a closed end, not past a corner
+          var l = R.e - i, r = i + n - (R.e + R.m - 1), c = 0; if (l > 0) c += l * Q * (ch.c0 ? 0.05 : 0.16); if (r > 0) c += r * Q * (ch.c1 ? 0.05 : 0.16); return c + ((l > 0 && !ch.c0 || r > 0 && !ch.c1) ? 0.6 : 0) + (l + r > 0 ? Math.max(0, (n * Q) / Math.max(len, 6) - 2.2) * 2 : 0);
+        };
+        var turn = function (i, n) { var t = R.tv[i + n] - R.tv[i]; if (t > 2.2) return 99; for (var j = i, g = Math.ceil(size * 1.3 / Q), mx = 0; j + g <= i + n; j += 2) mx = Math.max(mx, R.tv[j + g] - R.tv[j]); return mx > 0.75 ? 99 : mx > 0.45 ? 5 : t > 1.2 ? 2 : 0; };
+        var spots = function (tk, w, fn) {   // every place this line of letters fits along the street
+          var n = Math.ceil((w + 1) / Q), lo = Math.max(a, Math.round(R.e + from / Q - n / 2)), hi = Math.min(b - n, Math.round(R.e + to / Q - n / 2)), st = Math.max(1, Math.min(4, Math.floor((hi - lo) / 40)));
+          for (var i = lo; i <= hi; i += st) {
+            if (tk.nb[i + n + 1] - tk.nb[i] || (!ej && tk.nt[i + n + 1] - tk.nt[i])) continue;
+            if (twins.length) { var ci = 2 * Math.round(i + n / 2); if (dup(R.P[ci], R.P[ci + 1])) continue; }
+            var own = null; if (ej && tk.nt[i + n + 1] - tk.nt[i]) { own = []; for (var j = i; j <= i + n; j++) if (tk.t[j] && own.indexOf(tk.t[j]) < 0) own.push(tk.t[j]); if (own.length > 3) continue; }
+            fn(i, n, tk.c[i + n + 1] - tk.c[i], own);
+          }
+        };
+        var away = function (i, n) { var s = (i + n / 2 - R.e) * Q, c = 2 * Math.round(i + n / 2); return Math.abs(s - mid) * (opt.pull || 0.012) + (twins.length && gap3 ? crowd(R.P[c], R.P[c + 1]) : 0); };
+        alts.forEach(function (al) {
+          var w = nmWide(al[0], main) * size;
+          [1, -1, 0].forEach(function (sd) {
+            if (sd === 0 && (main || opt.easy)) return;
+            var tk = T_(sd);
+            spots(tk, w, function (i, n, cv, own) {
+              var c = cv, c_ = Math.round(i + n / 2); if (sd) { if ((R.T[2 * c_ + 1] * upx - R.T[2 * c_] * upy) * sd < 0) c += 0.8; } else { if (n * Q > len + 12) return; c = c * 0.35 + 7; }   // on the road itself: only if there's no room beside it
+              c += pen + al[1] + over(i, n) + away(i, n) + drift(c_, tk.off); if (!ej && (c >= opt.max || best && c >= best.cost)) return;
+              c += turn(i, n); if (c > 90) return;
+              offer(c, function () { return [{ t:al[0], p:cut(R, tk, i, n), h:hh, s:size, w:w }]; }, own);
+            });
+          });
+        });
+        if (opt.easy || main && best) continue;   // a main road's name stays in one piece if it can
+        if (best && best.cost < 5) break;
+        // the name on one side, CT or AV on the other
+        if (sp > 0) {
+          var n1 = full.slice(0, sp), n2 = full.slice(sp + 1), w1 = nmWide(n1, main) * size, w2 = nmWide(n2, main) * size;
+          [1, -1].forEach(function (sd) {
+            var A = [], B = []; spots(T_(sd), w1, function (i, n, cv, own) { A.push([cv + over(i, n) + turn(i, n) + away(i, n) + drift(Math.round(i + n / 2), sd * off), i, n, own]); }); spots(T_(-sd), w2, function (i, n, cv, own) { B.push([cv + over(i, n) + turn(i, n), i, n, own]); });
+            if (!A.length || !B.length) return; A.sort(function (p, q) { return p[0] - q[0]; }); B.sort(function (p, q) { return p[0] - q[0]; });
+            A.slice(0, ej ? 4 : 3).forEach(function (p) { B.slice(0, 12).forEach(function (q) {
+              var g = Math.abs((p[1] + p[2] / 2) - (q[1] + q[2] / 2)) * Q; if (g > Math.max(w1, w2) / 2 + 4) return;
+              var own = (p[3] || []).concat((q[3] || []).filter(function (v) { return (p[3] || []).indexOf(v) < 0; })); if (own.length > 3) return;
+              offer(p[0] + q[0] + pen + 4 + g * 0.02 + ((R.T[2 * Math.round(p[1] + p[2] / 2) + 1] * upx - R.T[2 * Math.round(p[1] + p[2] / 2)] * upy) * sd < 0 ? 5 : 0), function () { return [{ t:n1, p:cut(R, T_(sd), p[1], p[2]), h:hh, s:size, w:w1 }, { t:n2, p:cut(R, T_(-sd), q[1], q[2]), h:hh, s:size, w:w2 }]; }, own);
+            }); });
+          });
+          // both lines on the one side
+          [1, -1].forEach(function (sd) {
+            var tkF = T_(sd * 2), tkN = T_(sd), big_ = Math.max(w1, w2);
+            spots(tkN, big_, function (i, n, cv, own) {
+              if (tkF.nb[i + n + 1] - tkF.nb[i]) return; var o2 = own; if (tkF.nt[i + n + 1] - tkF.nt[i]) { if (!ej) return; o2 = (own || []).slice(); for (var j = i; j <= i + n; j++) if (tkF.t[j] && o2.indexOf(tkF.t[j]) < 0) o2.push(tkF.t[j]); if (o2.length > 3) return; }
+              if (R.tv[i + n] - R.tv[i] > 0.5) return;
+              var c = cv + tkF.c[i + n + 1] - tkF.c[i] + pen + 5 + over(i, n) + away(i, n) + drift(Math.round(i + n / 2), (nr || opt.vis ? sd : 0) * off); if (!ej && (c >= opt.max || best && c >= best.cost)) return;
+              offer(c, function () {
+                var m = Math.round(i + n / 2), up = (R.T[2 * m + 1] * upx - R.T[2 * m] * upy) * sd > 0, top = up ? tkF : tkN, bot = up ? tkN : tkF, i1 = Math.round(m - w1 / 2 / Q), i2 = Math.round(m - w2 / 2 / Q);
+                return [{ t:n1, p:cut(R, top, Math.max(0, i1), Math.ceil(w1 / Q)), h:hh, s:size, w:w1 }, { t:n2, p:cut(R, bot, Math.max(0, i2), Math.ceil(w2 / Q)), h:hh, s:size, w:w2 }];
+              }, o2);
+            });
+          });
+        }
+        if (best && best.cost < 8) break;
+        // Bendy, or very short: a straight name beside it, or off its closed end
+        alts.forEach(function (al) {
+          var w = nmWide(al[0], main) * size, n = Math.ceil(w / Q), i0 = Math.max(R.e, R.e + Math.floor((from - 4) / Q)), i1 = Math.min(R.e + R.m - 1, R.e + Math.ceil((to + 4) / Q)), st = Math.max(2, Math.ceil((i1 - i0) / 10));
+          var go = function (cx, cy, ux, uy, base) { if (cx < -W || cx > W || cy < -H || cy > H || twins.length && dup(cx, cy)) return; var c = straight(cx, cy, ux, uy, w, hh); if (c < 0 || (SO && !ej) || (SO && SO.length > 3)) return; offer(c + base + pen + al[1] + (nr ? Math.hypot(cx - nr.x, cy - nr.y) * 0.7 : opt.vis && !inV(cx, cy, opt.vm || 2) ? opt.vis : 0), function () { return [{ t:al[0], p:lineOf(cx, cy, ux, uy, w), h:hh, s:size, w:w }]; }, SO); };
+          for (var i = i0; i <= i1; i += st) {
+            var ia = Math.max(R.e, i - (n >> 1)), ib = Math.min(R.e + R.m - 1, i + (n >> 1)); if (ib - ia < 1) { ia = Math.max(0, i - 2); ib = Math.min(R.N - 1, i + 2); }
+            var ux = R.P[2 * ib] - R.P[2 * ia], uy = R.P[2 * ib + 1] - R.P[2 * ia + 1], ul = Math.hypot(ux, uy); if (ul < 3) continue; ux /= ul; uy /= ul;
+            var nx = uy, ny = -ux, cx = R.P[2 * i], cy = R.P[2 * i + 1], mxp = 0, mxn = 0; for (var j = ia; j <= ib; j++) { var d = (R.P[2 * j] - cx) * nx + (R.P[2 * j + 1] - cy) * ny; if (d > mxp) mxp = d; if (-d > mxn) mxn = -d; }
+            if (mxp < 14) go(cx + nx * (off + mxp), cy + ny * (off + mxp), ux, uy, 5 + mxp * 0.3); if (mxn < 14) go(cx - nx * (off + mxn), cy - ny * (off + mxn), ux, uy, 5 + mxn * 0.3);
+          }
+          [[ch.c0, R.e, -1], [ch.c1, R.e + R.m - 1, 1]].forEach(function (E) {
+            var dl = E[1] * Q, s_ = (E[1] - R.e) * Q; if (!E[0] || s_ < from - 30 || s_ > to + 30) return; var ex = R.P[2 * E[1]], ey = R.P[2 * E[1] + 1], tx = R.T[2 * E[1]] * E[2], ty = R.T[2 * E[1] + 1] * E[2];
+            go(ex + tx * (w / 2 + rw + 3), ey + ty * (w / 2 + rw + 3), tx, ty, 6);   // straight on from the end
+            var rx = -upy, ry = upx; [[1, 0], [-1, 0]].forEach(function (q) { go(ex + rx * q[0] * (w / 2 + rw + 3), ey + ry * q[0] * (w / 2 + rw + 3), rx, ry, 9); });   // level, beside the end
+            go(ex + tx * (rw + 2 + hh), ey + ty * (rw + 2 + hh), rx, ry, 9);   // level, just past it
+          });
+        });
+      }
+      return best;
+    }
+    // ---- putting names up ----
+    function addLabel(ch, slot, rows, cost) {
+      var lb = { id:labels.length + 1, ch:ch, n:ch.n, k:ch.k, slot:slot, rows:rows, cost:cost, on:1 }, a = rows[0].p, m = a.length >> 2 << 1; lb.x = a[m]; lb.y = a[m + 1];
+      labels.push(lb); (byName[ch.n] || (byName[ch.n] = [])).push(lb); stamp(lb, true); return lb;
+    }
+    function drop(lb) { lb.on = 0; stamp(lb, false); }
+    function restore(lb) { lb.on = 1; stamp(lb, true); }
+    function nearSame(n, x, y, d) { return (byName[n] || []).some(function (l) { return l.on && Math.hypot(l.x - x, l.y - y) < d; }); }
+    var seeds = [], tasks = [], runs = o.cells.reduce(function (a, c) { return a.concat((c._nc || []).filter(function (q) { return !(q.b[0] > x1 || q.b[2] < x0 || q.b[1] > y1 || q.b[3] < y0); })); }, []), far = o.far ? 1 : 0, zmin = [10, 10, 11.6 - far, 12.9 - far, 13.9 - far];
+    var stat = { t:0, ok:0, ej:0, fail:[], w:0 };
+    // names already up come first, exactly where they are (or, at a new zoom, as near to it as they fit)
+    if (o.keep) (o.prev || []).forEach(function (L) {
+      var ch = L.ch, rows = L.rows.map(function (r) { var p = []; for (var i = 0; i < r.g.length; i += 2) p.push((r.g[i] - o.lon) * X, (o.lat - r.g[i + 1]) * Y); return { t:r.t, p:p, h:r.h, s:r.s, w:r.w }; });
+      var m = rows[0].p.length >> 2 << 1, x = rows[0].p[m], y = rows[0].p[m + 1]; if (Math.abs(x) > W + 40 || Math.abs(y) > H + 40) return;
+      for (var q = 0; q < rows.length; q++) for (var j = 0; j < rows[q].p.length; j += 2) { var g_ = cell(rows[q].p[j], rows[q].p[j + 1]); if (g_ >= 0 && (rd[g_] === 255 || occ[g_])) return; }   // a suburb's name has come up there since
+      var lb = addLabel(ch, L.slot, rows, L.cost); lb.pin = Math.abs(x) < o.vw + 20 && Math.abs(y) < o.vh + 20; lb.old = 1;
+    });
+    runs.forEach(function (ch) {
+      if (z < zmin[ch.k]) return;
+      var main = ch.k < 2, size = nmAt(NM_SIZE[ch.k], z) * k, w = nmWide(nmText(ch.n), main) * size, mpp = 40075016.7 * Math.cos(o.lat * Math.PI / 180) / ws, len = ch.l / mpp;
+      if (main ? len < w * 0.45 : z < 14.4 && len < w * (z < 13.6 ? 0.95 : 0.3)) return;
+      if (ch.l < 25 && !ch.c0 && !ch.c1 && len < w * 0.5) return;   // a joining piece a few metres long
+      var SL = main ? Math.max(260, w + 130) : Math.max(300, w + 170), N = Math.max(1, Math.round(len / SL)), sl = len / N, slots = {}, f = ch.p, run = 0, rl = 0, i, kk = Math.cos(o.lat * Math.PI / 180);
+      var L_ = [0], tot = 0; for (i = 2; i < f.length; i += 2) { tot += Math.hypot((f[i + 1] - f[i - 1]) * X, (f[i] - f[i - 2]) * Y); L_.push(tot); } sl = tot / N; if (!tot) return;
+      for (i = 1; i < L_.length; i++) {
+        var ax = (f[2 * i - 1] - o.lon) * X, ay = (o.lat - f[2 * i - 2]) * Y, bx = (f[2 * i + 1] - o.lon) * X, by = (o.lat - f[2 * i]) * Y; if (Math.min(ax, bx) > W || Math.max(ax, bx) < -W || Math.min(ay, by) > H || Math.max(ay, by) < -H) continue;
+        // the part of this piece inside the area
+        var t0_ = 0, t1_ = 1, D = [[-(bx - ax), ax + W], [bx - ax, W - ax], [-(by - ay), ay + H], [by - ay, H - ay]], out_ = false; D.forEach(function (d) { if (d[0] === 0) { if (d[1] < 0) out_ = true; } else { var r = d[1] / d[0]; if (d[0] < 0) { if (r > t0_) t0_ = r; } else if (r < t1_) t1_ = r; } }); if (out_ || t0_ > t1_) continue;
+        for (var s0 = L_[i - 1] + (L_[i] - L_[i - 1]) * t0_, s1 = L_[i - 1] + (L_[i] - L_[i - 1]) * t1_, q = Math.min(N - 1, Math.floor(s0 / sl)); q <= Math.min(N - 1, Math.floor(s1 / sl)); q++) { var S_ = slots[q] || (slots[q] = [1e9, -1e9]); S_[0] = Math.min(S_[0], Math.max(s0, q * sl)); S_[1] = Math.max(S_[1], Math.min(s1, (q + 1) * sl)); }
+      }
+      Object.keys(slots).forEach(function (q) {
+        q = +q; var S_ = slots[q], pt = at_(ch, L_, (S_[0] + S_[1]) / 2);
+        tasks.push({ ch:ch, q:q, N:N, sl:sl, lo:N > 1 ? q * sl : 0, hi:N > 1 ? (q + 1) * sl : tot, a:S_[0], b:S_[1], w:w, tot:tot, flex:Math.min(sl, S_[1] - S_[0]) - w, cx:Math.hypot(pt[0], pt[1]) });
+      });
+    });
+    function at_(ch, L_, s) { for (var i = 1; i < L_.length - 1 && L_[i] < s; i++); var l = L_[i] - L_[i - 1], t = l ? Math.max(0, Math.min(1, (s - L_[i - 1]) / l)) : 0, f = ch.p; return [((f[2 * i - 1] + (f[2 * i + 1] - f[2 * i - 1]) * t) - o.lon) * X, (o.lat - (f[2 * i - 2] + (f[2 * i] - f[2 * i - 2]) * t)) * Y]; }
+    if (!o.keep) (o.prev || []).forEach(function (L) {
+      var g = L.rows[0].g, m = g.length >> 2 << 1, x = (g[m] - o.lon) * X, y = (o.lat - g[m + 1]) * Y, t = null; if (!o.moving && !(inV((g[0] - o.lon) * X, (o.lat - g[1]) * Y, 0) && inV((g[g.length - 2] - o.lon) * X, (o.lat - g[g.length - 1]) * Y, 0)) || !inV(x, y, -40)) return;   // half off the screen: find it a better place
+      for (var i = 0; i < tasks.length && !t; i++) if (tasks[i].ch === L.ch && !tasks[i].seed) t = tasks[i]; if (!t) return;
+      seeds.push({ t:t, x:x, y:y, d:Math.hypot(x, y), c:L.cost });
+    });
+    seeds.sort(function (a, b) { return a.t.ch.k - b.t.ch.k || a.d - b.d; });
+    // a street's first name comes before anyone's second; big roads, then the streets with the least room to spare
+    var firsts = {}; tasks.forEach(function (t) { var f = firsts[t.ch.n]; if (!f || t.cx < f.cx) firsts[t.ch.n] = t; });
+    tasks.forEach(function (t) { t.first = firsts[t.ch.n] === t || t.N === 1; t.o = t.ch.k < 2 ? 0 : t.first ? 1 : 2; });
+    tasks.sort(function (a, b) { return a.o - b.o || (a.o === 0 ? a.ch.k - b.ch.k || b.tot - a.tot : a.o === 1 ? (a.ch.k === 2 ? 0 : 1) - (b.ch.k === 2 ? 0 : 1) || a.flex - b.flex : a.ch.k - b.ch.k || a.cx - b.cx); });
+    function gapFor(t) { return t.view ? Math.max(150, t.w + 70) : t.N === 1 && t.ch.k > 1 ? t.w * 0.9 + 18 : Math.max(170, t.w + 90); }
+    function shown_(t, R) { if (t.iv === undefined) { t.iv = false; for (var i = Math.max(R.e, R.e + Math.floor(t.a / Q)), e = Math.min(R.e + R.m - 1, R.e + Math.ceil(t.b / Q)); i <= e && !t.iv; i += 3) t.iv = inV(R.P[2 * i], R.P[2 * i + 1], Math.min(40, t.w * 0.3)); } return t.iv; }
+    function attempt(t, opt) {
+      var R = t.R || (t.R = runOf(t.ch, Math.max(t.w * 1.1, 40))); if (!R) return null;
+      var end = Math.max(0, (R.m - 1) * Q), wn = t.w, over = t.ch.k < 2 ? 0 : wn * 0.5, lo = Math.max(t.lo + (t.N > 1 && t.q ? 20 : 0), t.N === 1 && end < wn ? -over : 0), hi = Math.min(t.N > 1 && t.q < t.N - 1 ? t.hi - 20 : t.hi, t.N === 1 && end < wn ? end + over : end);
+      if (t.ch.k < 2) { lo = Math.max(lo, wn / 2 + 2); hi = Math.min(hi, end - wn / 2 - 2); if (hi < lo) { lo = Math.min(end / 2, wn * 0.3); hi = Math.max(end / 2, end - wn * 0.3); } }
+      if (t.view) { lo = t.a; hi = t.b; } else { lo = Math.max(lo, t.a - wn); hi = Math.min(hi, t.b + wn); }
+      var mid = t.view ? (t.a + t.b) / 2 : t.N > 1 ? (t.lo + t.hi) / 2 : end / 2;
+      opt.gap = gapFor(t) + (t.N === 1 && t.ch.k > 1 && !t.view ? 4 : t.w * 0.25); opt.soft = t.N === 1 && t.ch.k > 1 && !t.view ? 240 : 0; if (!opt.vis && !opt.near && !o.moving && o.vw && shown_(t, R)) { opt.vis = 9; opt.vm = Math.min(60, t.w * 0.4); } return seek(t.ch, R, lo, Math.max(lo, hi), Math.max(lo, Math.min(hi, mid)), opt);
+    }
+    function put(t, b) { var rows = b.make(), a = rows[0].p, m = a.length >> 2 << 1; if (nearSame(t.ch.n, a[m], a[m + 1], gapFor(t))) return 'dup'; var lb = addLabel(t.ch, t.q, rows, b.cost); lb.task = t; return lb; }
+    function named(t) {   // does this stretch have its name already?
+      return (byName[t.ch.n] || []).some(function (l) { if (!l.on) return false; if (l.ch === t.ch && l.slot === t.q && !t.view) return true; var d = 1e9, at = 0, R = t.R || (t.R = runOf(t.ch, Math.max(t.w * 1.1, 40))); if (!R) return false; for (var i = R.e; i < R.e + R.m; i += 4) { var h = Math.hypot(R.P[2 * i] - l.x, R.P[2 * i + 1] - l.y); if (h < d) { d = h; at = (i - R.e) * Q; } } return d < (t.N > 1 ? 24 : t.ch.k < 2 ? 120 : t.tot > t.w * 1.6 && !within(R, l) ? 0 : 40) && (t.N === 1 || at > t.lo - 10 && at < t.hi + 10); });
+    }
+    function within(R, l) { var a = 2 * R.e, b = 2 * (R.e + R.m - 1), dx = R.P[b] - R.P[a], dy = R.P[b + 1] - R.P[a + 1], d2 = dx * dx + dy * dy || 1, s = ((l.x - R.P[a]) * dx + (l.y - R.P[a + 1]) * dy) / d2; return s > 0.08 && s < 0.92; }   // beside it, not off its end
+    var pushes = 0;
+    function push(t, max) {   // move the names in the way somewhere else, if they have somewhere to go
+      if (++pushes > 160) return null; var L = []; attempt(t, { max:max, eject:L }); L.sort(function (a, b) { return (a.cost + a.own.length * 1.5) - (b.cost + b.own.length * 1.5); });
+      for (var i = 0, tries = 0, used = {}; i < L.length && tries < 7; i++) {
+        var c = L[i], key = c.own.join(','); if (c.cost > max) continue; if (used[key] > 1) continue; used[key] = (used[key] || 0) + 1;
+        var ow = c.own.map(function (id) { return labels[id - 1]; }); if (ow.some(function (l) { return !l.on || l.pin || !l.task || l.k < 2 && t.ch.k > 1 && l.k < 1; })) continue;
+        tries++; ow.forEach(drop); var me = put(t, c); if (me === 'dup') { ow.forEach(restore); return me; }
+        var moved = [], homeless = [], ok = ow.every(function (l) { var b = attempt(l.task, { max:Math.max(l.cost + 6, 14) }), n = b && put(l.task, b); if (b && n !== 'dup') { moved.push(n); return true; } if (t.ch.k < l.k && t.tot > l.task.tot * 2.5 || t.ch.k <= l.k && t.tot > l.task.tot * 5 || !l.task.first && t.first) { homeless.push(l.task); return true; } return false; });
+        if (ok) { stat.ej++; homeless.forEach(function (h) { h.out = (h.out || 0) + 1; if (h.first && h.out < 2) lost.push(h); else stat.fail.push(h); }); return me; }
+        moved.forEach(function (l) { drop(l); l.gone = 1; }); drop(me); ow.forEach(restore);
+      }
+      return null;
+    }
+    var lost = [], lim = function (t) { return t.ch.k < 2 ? 300 : t.ch.k === 2 ? 30 : 20; };
+    function doTask(t) {
+      stat.t++; if (named(t)) { stat.ok++; return true; }
+      var b = attempt(t, { max:5, easy:true }) || attempt(t, { max:lim(t) }), r = b && put(t, b);
+      if (r) { stat.ok++; return true; }
       return false;
     }
-    mainLines.forEach(function (F, fi) {
-      var n = F.properties.n, w = nameWide(n) * size, hw = w / 2, slot = Math.max(200, w + 60), co = F.geometry.coordinates, P = [], S_ = [0], i, off = (F.properties.c === 3 ? 0.88 : 0.74) * size, YL = Y * cos / Math.cos(co[0][1] * Math.PI / 180);   // lengths by the road's own latitude, so they don't change as you move
-      if (F.b[0] > c.lng + r / X || F.b[2] < c.lng - r / X || F.b[1] > c.lat + r / Y || F.b[3] < c.lat - r / Y) return;
-      for (i = 0; i < co.length; i++) { P.push([(co[i][0] - c.lng) * X, (co[i][1] - c.lat) * Y]); if (i) S_.push(S_[i - 1] + Math.hypot((co[i][0] - co[i - 1][0]) * X, (co[i][1] - co[i - 1][1]) * YL)); }
-      var len = S_[S_.length - 1]; if (len < w + size * 0.9) return;
-      function at(s) { var a = 1, b = P.length - 1; while (a < b) { var m = (a + b) >> 1; if (S_[m] < s) a = m + 1; else b = m; } var l = S_[a] - S_[a - 1], t = l ? Math.max(0, Math.min(1, (s - S_[a - 1]) / l)) : 0, A = P[a - 1], B = P[a], h = Math.hypot(B[0] - A[0], B[1] - A[1]); return [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, h ? (B[0] - A[0]) / h : 1, h ? (B[1] - A[1]) / h : 0, a]; }
-      var N = Math.max(1, Math.round(len / slot)), sl = len / N, done = {}, picks = {};
-      for (i = 1; i < P.length; i++) {   // the stretches that come near the screen
-        var x0 = Math.min(P[i][0], P[i - 1][0]), x1 = Math.max(P[i][0], P[i - 1][0]), y0 = Math.min(P[i][1], P[i - 1][1]), y1 = Math.max(P[i][1], P[i - 1][1]); if (x0 > r || x1 < -r || y0 > r || y1 < -r) continue;
-        for (var q = Math.floor(S_[i - 1] / sl); q <= Math.min(N - 1, Math.floor(S_[i] / sl)); q++) if (!done[q]) { done[q] = 1; one(q); }
-      }
-      // Every second stretch chooses freely; the ones between then keep clear of their neighbours. So each one's place depends only on
-      // the road itself, never on what else is on the screen, and names can't end up nose to tail.
-      function one(q) {
-        var best = pick(q); if (best && q % 2) { var a_ = q ? pick(q - 1) : null, b_ = q < N - 1 ? pick(q + 1) : null; best = [a_, b_].some(function (v) { return v && Math.abs(v.s - best.s) < w + 50; }) ? choose(q, a_, b_) : best; }
-        if (best) put_(best);
-      }
-      function pick(q) { return picks[q] === undefined ? (picks[q] = choose(q)) : picks[q]; }
-      function choose(q, n1, n2) {
-        var mid = (q + 0.5) * sl, reach = Math.max(0, Math.min(sl * 0.36, sl / 2 - 10)), edge = hw + size * 0.9 / 2, lo = Math.max(edge, mid - reach), hi = Math.min(len - edge, mid + reach); if (hi < lo) lo = hi = Math.max(edge, Math.min(len - edge, mid));
-        var from = lo - hw, m = Math.ceil((hi - lo + w) / STEP) + 1, bad, H, j, best = null, wn = Math.ceil(w / STEP);
-        [1, -1].forEach(function (sd) {   // on the road's usual side, or the other if that's where there's room (each half of a divided road has its name on the outside)
-        bad = [0]; H = [];
-        for (j = 0; j < m; j++) {
-          var p = at(from + j * STEP), cx = p[0] - p[3] * off * sd, cy = p[1] + p[2] * off * sd, hit = 0, o = grid[Math.floor(cx / 60) + ',' + Math.floor(cy / 60)];
-          if (o) for (var e = 0; e < o.length; e++) if (Math.abs(cx - o[e][0]) < o[e][2] + th * Math.abs(p[3]) && Math.abs(cy - o[e][1]) < o[e][3] + th * Math.abs(p[2])) { hit = 1; break; }
-          if (full && crosses(cx, cy, fi)) hit += 0.15;
-          H.push(Math.atan2(p[3], p[2])); if (j > 2 && Math.abs(Math.atan2(Math.sin(H[j] - H[j - 3]), Math.cos(H[j] - H[j - 3]))) > 0.7) hit += 40;   // too tight a bend for the letters
-          bad.push(bad[j] + hit);
-        }
-        for (j = 0; j + wn < bad.length; j++) {
-          var s0 = lo + j * STEP; if (s0 > hi + STEP / 2) break;
-          var cost = (bad[j + wn] - bad[j]) * 1000 + Math.abs(s0 - mid) + (sd < 0 ? 170 : 0) + ((n1 && Math.abs(n1.s - s0) < w + 45) || (n2 && Math.abs(n2.s - s0) < w + 45) ? 50000 : 0); if (!best || cost < best.cost) best = { cost:cost, s:Math.min(s0, hi), sd:sd };
-        }
-        });
-        return best && best.cost < 40000 ? best : null;
-      }
-      function put_(best) {
-        var j, C = at(best.s), near = (kept[n] || (kept[n] = [])); if (near.some(function (v) { return Math.hypot(v[0] - C[0], v[1] - C[1]) < Math.max(120, w + 30); })) return;   // the other side of a divided road says it already
-        near.push(C);
-        // the piece of road under the name, carried straight on at both ends: the map only accepts a line long enough for the name at its largest
-        var d = Math.min(hw + size * 0.45, best.s, len - best.s), x = Math.max(0, nameWide(n) * 9 * k * Math.pow(2, z - zt) + size - d), A = at(best.s - d), B = at(best.s + d), G = [[A[0] - A[2] * x, A[1] - A[3] * x], A]; for (j = A[4]; j < B[4]; j++) G.push(P[j]); G.push(B, [B[0] + B[2] * x, B[1] + B[3] * x]); if (best.sd < 0) G.reverse();
-        fs.push({ type:'Feature', properties:{ n:n, c:F.properties.c, p:F.properties.p, z:zt }, geometry:{ type:'LineString', coordinates:G.map(function (v) { return [c.lng + v[0] / X, c.lat + v[1] / Y]; }) } });
-      }
+    // It's done a few milliseconds at a time, so the map never stutters while it's worked out
+    var phase = 0, ti = 0, vq = [];
+    function step(ms) {
+      var until = nmNow() + ms, on_ = function () { return nmNow() < until; };
+      if (phase === 0 && seeds.length) { while (seeds.length) { if (!on_()) return null; reseed(seeds.shift()); } }
+      if (phase === 0) { for (; ti < tasks.length; ti++) { if (!on_()) return null; if (!doTask(tasks[ti])) lost.push(tasks[ti]); } phase = 1; ti = 0; lost.sort(function (a, b) { return (a.o === 2) - (b.o === 2) || (a.ch.k > 2) - (b.ch.k > 2) || Math.min(400, b.b - b.a) - Math.min(400, a.b - a.a); }); }   // the longest go first
+      if (phase === 1) { for (; ti < lost.length; ti++) { if (!on_()) return null; retry(lost[ti]); } phase = 2; ti = 0; viewList(); }
+      if (phase === 2) { for (; ti < vq.length; ti++) { if (!on_()) return null; viewOne(vq[ti]); } phase = 3; }
+      return finish();
+    }
+    function reseed(d) {
+      var R = d.t.R || (d.t.R = runOf(d.t.ch, Math.max(d.t.w * 1.1, 40))), bi = 0, bd = 1e9; if (!R) return;
+      for (var i = R.e; i < R.e + R.m; i++) { var h = Math.hypot(R.P[2 * i] - d.x, R.P[2 * i + 1] - d.y); if (h < bd) { bd = h; bi = i; } } if (bd > 60) return;
+      var s = (bi - R.e) * Q, q = d.t.N > 1 ? Math.max(0, Math.min(d.t.N - 1, Math.floor(s / d.t.sl))) : d.t.q, t = Object.assign({}, d.t, { view:1, a:s - 7, b:s + 7, q:q }), b = attempt(t, { max:d.t.ch.k < 2 ? 200 : Math.max(16, d.c + 8), near:d, pull:0.001 }); if (!b) return;
+      var r = put(t, b); if (r !== 'dup') r.task = d.t;
+    }
+    function retry(t) { if (t.o === 2) { stat.fail.push(t); return; } var r = push(t, lim(t)) || (t.ch.k > 1 && push(t, t.ch.k === 2 ? 60 : 34)); if (r) stat.ok++; else stat.fail.push(t); }
+    // last: a long street whose name has landed just off the screen gets one on it too
+    var by; function viewList() {
+      if (!o.vw) return;
+      var vis = {};
+      labels.forEach(function (l) { if (l.on && l.rows.every(function (r) { return inV(r.p[0], r.p[1], -3) && inV(r.p[r.p.length - 2], r.p[r.p.length - 1], -3); })) vis[l.n] = 1; });
+      by = {}; tasks.forEach(function (t) { if (!vis[t.ch.n]) (by[t.ch.n] || (by[t.ch.n] = [])).push(t); });
+      vq = Object.keys(by);
+    }
+    function viewOne(n) {
+        var runs_ = []; by[n].forEach(function (t) { var R = t.R || (t.R = runOf(t.ch, Math.max(t.w * 1.1, 40))); if (!R) return; for (var i = R.e, run = 0, s = 0; i <= R.e + R.m; i++) { if (i < R.e + R.m && inV(R.P[2 * i], R.P[2 * i + 1], 6)) run++; else { if (run) runs_.push({ run:run, t:t, a:(i - run - R.e) * Q, b:(i - 1 - R.e) * Q }); run = 0; } } });
+        runs_.sort(function (p, q) { return q.run - p.run; }); var seen_ = {}; runs_.slice(0, 5).some(function (best) {
+        if (best.run * Q < Math.min(best.t.w * 0.75, 45)) return false; var sk = Math.round(best.a / 20) + '|' + best.run + '|' + Math.round(best.t.ch.l); if (seen_[sk]) return false; seen_[sk] = 1;
+        var t = Object.assign({}, best.t, { view:1, a:best.a, b:best.b, q:'v' + Math.round((best.a + best.b) / 200) }), hw = Math.min(t.w / 2, (t.b - t.a) / 2); t.a += hw * 0.9; t.b -= hw * 0.9;
+        var off_ = (byName[n] || []).filter(function (l) { return l.on && !(l.pin && o.moving) && !near_(l); }); off_.forEach(drop);
+        var b = attempt(t, { max:t.ch.k < 2 ? 200 : t.ch.k === 2 ? 30 : 18, vis:30 }), r = b && put(t, b); if (!r && t.ch.k < 4) r = push(t, t.ch.k < 2 ? 200 : t.ch.k === 2 ? 30 : 18); if (r && r !== 'dup') { stat.w++; off_.forEach(function (l) { if (Math.hypot(l.x - r.x, l.y - r.y) > t.w + 60 && free(l)) restore(l); }); return true; } off_.forEach(restore); return false; });
+    }
+    function near_(l) { var a = l.rows[0].p, m = 0, i; for (i = 0; i < a.length; i += 2) if (inV(a[i], a[i + 1], 0)) m++; return m > a.length * (o.moving ? 0.2 : 0.42); }   // most of it is on the screen already
+    function free(l) { for (var j = 0; j < l.rows.length; j++) { var p = l.rows[j].p; for (var i = 0; i < p.length - 2; i += 2) for (var q = 0; q < 6; q++) { var g = cell(p[i] + (p[i + 2] - p[i]) * q / 6, p[i + 1] + (p[i + 3] - p[i + 1]) * q / 6); if (g >= 0 && occ[g]) return false; } } return true; }
+    function finish() { stat.ms = nmNow() - t0; var out = labels.filter(function (l) { return l.on; }).map(function (l) { return { n:l.n, k:l.k, ch:l.ch, slot:l.slot, cost:l.cost, old:l.old, rows:l.rows.map(function (r) { var g = []; for (var i = 0; i < r.p.length; i += 2) g.push(o.lon + r.p[i] / X, o.lat - r.p[i + 1] / Y); return { t:r.t, g:g, h:r.h, s:r.s, w:r.w }; }) }; });
+    out.stat = stat; return out; }
+    return step;
+  }
+  function nmNow() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
+  // When and what to lay out: the screen and a margin around it, again when you near the edge of that, change zoom, or more streets load
+  var nmCells = [], nmState = null, nmLabels = [], nmData = { type:'FeatureCollection', features:[] }, nmJob = 0, nmGo = 0, nmFar = false, nmErr = '', nmZt = 0, nmLt = 0, nmFade = 1, nmRuns = 0;
+  function nmFeatures(L, z) {
+    var fs = [], ws = 512 * Math.pow(2, z) / 360;
+    L.forEach(function (l) { l.rows.forEach(function (r) {
+      // The map only takes a line that's at least as long as the name on it, measured at the whole zoom step below: carry it straight on at both ends
+      var g = r.g, n = g.length, cy = Math.cos(g[1] * Math.PI / 180), out = [], big = l.near ? 1.13 : 1, x = (r.w * big * 1.1 + 6) * Math.pow(2, z - Math.floor(z - 0.42)) / 2;
+      function ends(ax, ay, bx, by) { var dx = (ax - bx), dy = (ay - by) / cy, h = Math.hypot(dx, dy) || 1e-9; return [ax + dx / h * x / ws, ay + dy / h * x / ws * cy]; }
+      var a = Math.min(n - 2, 4), b = Math.max(0, n - 6); out.push(ends(g[0], g[1], g[a], g[a + 1])); for (var i = 0; i < n; i += 2) out.push([g[i], g[i + 1]]); out.push(ends(g[n - 2], g[n - 1], g[b], g[b + 1]));
+      fs.push({ type:'Feature', properties:{ t:r.t, n:l.n, s:Math.round(r.s * big * 100) / 100, k:l.k, b:l.near ? 1 : 0 }, geometry:{ type:'LineString', coordinates:out } });
+    }); });
+    return fs;
+  }
+  function nmShow() {
+    nearNames(); nmData = { type:'FeatureCollection', features:nmFeatures(nmLabels, nmState ? nmState.z : 15) };
+    var s = map && map.gl.getSource('hd-nm'); if (s) s.setData(nmData);
+  }
+  // The streets at your next corners: the same names in the same places, a touch bigger where there's room
+  var nearKey = '', nearSet = {};
+  function nearNames() {
+    if (!nmState) return; var X = 512 * Math.pow(2, nmState.z) / 360, Y = X / Math.cos(nmState.lat * Math.PI / 180), pts = null;
+    nmLabels.forEach(function (l) {
+      l.near = false; if (!nearSet[l.n]) return;
+      if (!pts) pts = nmLabels.map(function (q) { var p = []; q.rows.forEach(function (r) { for (var i = 0; i < r.g.length; i += 2) p.push(r.g[i] * X, -r.g[i + 1] * Y, r.h); }); return p; });
+      l.near = l.rows.every(function (r) {
+        var n = r.g.length, h = r.h * 1.13, tx = (r.g[n - 2] - r.g[n - 4]) * X, ty = -(r.g[n - 1] - r.g[n - 3]) * Y, tl = Math.hypot(tx, ty) || 1, sx = (r.g[0] - r.g[2]) * X, sy = -(r.g[1] - r.g[3]) * Y, sl = Math.hypot(sx, sy) || 1, e = r.w * 0.075 + 1;
+        var T = [[r.g[n - 2] * X + tx / tl * e, -r.g[n - 1] * Y + ty / tl * e], [r.g[0] * X + sx / sl * e, -r.g[1] * Y + sy / sl * e]]; for (var i = 0; i < n; i += 4) T.push([r.g[i] * X, -r.g[i + 1] * Y]);
+        return nmLabels.every(function (q, j) { if (q === l) return true; var p = pts[j]; if (Math.abs(p[0] - T[0][0]) > 200 || Math.abs(p[1] - T[0][1]) > 200) return true; for (var a = 0; a < p.length; a += 3) for (var b = 0; b < T.length; b++) if (Math.hypot(p[a] - T[b][0], p[a + 1] - T[b][1]) < p[a + 2] + h) return false; return true; });
+      });
     });
+  }
+  function placeMain() { if (!nmGo) nmGo = setTimeout(function () { nmGo = 0; try { nmStart(); } catch (e) { nmErr = String(e && e.stack || e); } }, 30); }   // names are never worth stopping the rest of the map for
+  var nmSeen = {}, nmSeenN = 0;   // suburbs, police stations and hospitals met so far: their tiles come and go
+  function nmTowns(g, z) {   // where the map writes the suburbs' names, and its police and hospital signs: streets keep clear of them
+    var out = [], k = S.bigText ? 1.35 : 1, sz = (z <= 11 ? 13 : z >= 16 ? 24 : 13 + (z - 11) * 2.2) * k, b = g.getBounds(), dx = (b.getEast() - b.getWest()) * 0.6, dy = (b.getNorth() - b.getSouth()) * 0.6;
+    function note(f, kind) { var c = f.geometry.coordinates, id = kind + (f.properties.name || '') + c[0].toFixed(3) + c[1].toFixed(3); if (f.geometry.type !== 'Point' || nmSeen[id] || !kind && !f.properties.name) return; if (nmSeenN > 900) { nmSeen = {}; nmSeenN = 0; } nmSeenN++; nmSeen[id] = [c[1], c[0], kind, f.properties.name]; }
+    try {
+      g.querySourceFeatures('openmaptiles', { sourceLayer:'place', filter:['in', ['get', 'class'], ['literal', ['suburb', 'town', 'village', 'neighbourhood', 'city']]] }).forEach(function (f) { note(f, 0); });
+      if (z >= 13.6) g.querySourceFeatures('openmaptiles', { sourceLayer:'poi', filter:['any', ['==', ['get', 'class'], 'police'], ['==', ['get', 'subclass'], 'police'], ['==', ['get', 'subclass'], 'hospital']] }).forEach(function (f) { note(f, f.properties.subclass === 'hospital' ? 2 : 1); });
+    } catch (e) {}
+    Object.keys(nmSeen).forEach(function (id) {
+      var t = nmSeen[id]; if (t[1] < b.getWest() - dx || t[1] > b.getEast() + dx || t[0] < b.getSouth() - dy || t[0] > b.getNorth() + dy) return;
+      if (t[2]) { if (z >= 14) out.push(t[2] === 1 ? [t[0] - 7 * 360 * Math.cos(t[0] * Math.PI / 180) / 512 / Math.pow(2, z), t[1], 17 * k, 15, id, 90] : [t[0], t[1], 8, 8, id, 90]); return; }
+      var W = [], w = 0, l = 1; t[3].toUpperCase().split(' ').forEach(function (q) { var a = nmWide(q, true) + q.length * 0.03; if (w && w + 0.3 + a > 8) { W.push(w); l++; w = a; } else w += (w ? 0.3 : 0) + a; }); W.push(w);
+      out.push([t[0], t[1], Math.max.apply(null, W) * sz / 2 + 2, l * sz * 0.6, id]);
+    });
+    return out;
+  }
+  function nmStart() {
+    if (!map || !dirOn) return;
+    var g = map.gl, gz = g.getZoom(), c = g.getCenter(), el = g.getContainer(), up = ((g.getBearing() % 360) + 360) % 360, st = nmState, now = Date.now();
+    var mv = !!(following && started && v_moving()), goal = mv && Math.abs(zoomGoal - 1 - gz) < 1.5 ? Math.min(gz, zoomGoal - 1) : gz;   // driving: straight to where the zoom is heading, not every step on the way
+    var z = Math.floor(goal * 4 + 0.1) / 4; if (st && goal - st.z > -0.08 && goal - st.z < (mv ? 0.7 : 0.32)) z = st.z; else if (st && mv) z -= 0.25;   // no flicking back and forth right at a step, and some slack while your speed keeps nudging the zoom
+    if (gz < WIDE || !nmCells.length) { if (nmLabels.length) { nmLabels = []; nmState = null; nmShow(); } nmJob++; nmStart.job = null; return; }
+    if (st && z !== st.z && !(mv && goal < gz - 0.01) && (pinchOn || Math.abs(gz - nmStart.gz) > 0.004) && Math.abs(gz - st.z) < 1.3) { nmStart.gz = gz; clearTimeout(nmZt); nmZt = setTimeout(placeMain, 110); return; }   // still zooming: wait for it to stop
+    nmStart.gz = gz;
+    var vw = el.clientWidth / 2, vh = el.clientHeight / 2, bv = bigOn() ? bigView() : null, X = 512 * Math.pow(2, z) / 360, Y = X / Math.cos(c.lat * Math.PI / 180), du = st ? Math.abs(((up - st.up) % 360 + 540) % 360 - 180) : 0;
+    var a = up * Math.PI / 180, cw = Math.abs(vw * Math.cos(a)) + Math.abs(vh * Math.sin(a)), ch = Math.abs(vw * Math.sin(a)) + Math.abs(vh * Math.cos(a)), pad = Math.max(90, Math.min(150, vh * 0.32)), W = cw + pad, H = ch + pad;
+    if (up > 2 && up < 358) { W = Math.min(W * 1.15, Math.hypot(vw, vh) + pad); H = Math.min(H * 1.15, Math.hypot(vw, vh) + pad); }
+    var key = z + '|' + nmKey + '|' + nmFar + '|' + (S.bigText ? 1 : 0) + '|' + (S.big ? 1 : 0) + '|' + vw + ',' + vh, job = nmStart.job;
+    var off = st ? Math.max(Math.abs(c.lng - st.lon) * X / (st.W - cw), Math.abs(c.lat - st.lat) * Y / (st.H - ch)) : 9; if (st && (st.W <= cw || st.H <= ch)) off = 9;
+    var fine = st && st.key === key && off < 0.5 && du < 28; if (fine) {   // nothing to do, which is nearly always; every few seconds, see whether a suburb's name has turned up in the way
+      var wt = (now - st.at < 8000 ? 1200 : 4000) - (now - nmStart.look); if (wt > 0) { if (!nmLt) nmLt = setTimeout(function () { nmLt = 0; placeMain(); }, wt + 20); return; }
+    }
+    if (job && job.key === key && Math.abs(c.lng - job.lon) * X < pad && Math.abs(c.lat - job.lat) * Y < pad) return;   // being worked out now
+    nmStart.look = now; var towns = nmTowns(g, z);
+    if (fine && !towns.some(function (t) { return !st.tk[t[4]] && Math.abs(t[1] - c.lng) * X < cw + 60 && Math.abs(t[0] - c.lat) * Y < ch; })) return;   // a suburb's name has turned up on the screen since
+    var tk = {}; towns.forEach(function (t) { tk[t[4]] = 1; });
+    var signs = signObs.filter(function (s) { return s[2] !== 'L'; }), prev = st && du < 60 ? nmLabels : [];
+    nmCells.forEach(function (q) { if (S.lights) (q.t || []).forEach(function (t) { signs.push([t[0], t[1], 'L']); }); });
+    var o = { key:key, tk:tk, lon:c.lng, lat:c.lat, z:z, W:W, H:H, vw:vw, vh:vh, vt:bv && vh > vw ? 62 : 0, vb:bv ? bv.bar : 0, up:up, k:S.bigText ? 1.35 : 1, cells:nmCells, signs:signs, towns:towns, prev:prev, keep:!!(st && st.z === z && st.kb === (S.bigText ? 1 : 0)), kb:S.bigText ? 1 : 0, far:nmFar, moving:mv, at:now };
+    var me = ++nmJob, run = layoutNames(o); nmStart.job = o;
+    (function go() {
+      if (me !== nmJob) return;
+      var L; try { L = run(nmLabels.length && !document.hidden ? 5 : 12); } catch (e) { nmErr = String(e && e.stack || e); nmStart.job = null; return; }
+      if (!L) { setTimeout(go, 0); return; }
+      nmStart.job = null; nmRuns++; nmState = o; o.prev = null; nmLabels = L; nmShow(); nmFadeTo(); placeMain();
+    })();
+  }
+  function v_moving() { return !!(fix && fix.v > 1); }
+  // Zooming out squeezes the streets together before the names can be laid out again: the small ones fade for that moment
+  function nmFadeTo() {
+    if (!nmState || !map) return; var d = nmState.z - map.gl.getZoom(), f = Math.round(Math.max(0, Math.min(1, 1 - (d - 0.3) / 0.45)) * 10) / 10; if (f === nmFade) return; nmFade = f;
+    try { map.gl.setPaintProperty('rname-minor', 'text-opacity', f); } catch (e) { nmFade = -1; }
   }
   function refreshNames() {
     placeMain();
@@ -3761,25 +3938,19 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       });
       if (n_ > 16) {   // zoomed right out: too wide for side streets. The map's own main-road names take over, rather than leaving names over just part of it
         if (nmKey === 'wide') return;
-        nmSeq++; nmKey = 'wide'; ownNames = { type:'FeatureCollection', features:[] }; ownMain = false; mainLines = []; placeMain();
-        var sw = map.gl.getSource('hd-names'); if (sw) sw.setData(ownNames);
+        nmSeq++; nmKey = 'wide'; ownMain = false; nmCells = []; placeMain();
         try { if (map.gl.getLayer('rname-main')) map.gl.setLayoutProperty('rname-main', 'visibility', 'visible'); } catch (e) {}
         return;
       }
       for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) keys[x + '_' + y] = 1;
-      var kl = Object.keys(keys).sort(), key = kl.join(' ') + (S.bigText ? 'B' : '') + (S.big ? 'M' : '');
+      var kl = Object.keys(keys).sort(), key = kl.join(' ') + (S.big ? 'M' : '');
       if (key === nmKey) return;   // same area: labels stay exactly as they are
       var seq = ++nmSeq;
-      Promise.all(kl.map(loadCell)).then(function (cells) {
+      Promise.all(kl.map(loadCell)).then(function ready(cells) {
         if (seq !== nmSeq) return;
-        var feats = [], ML = [];
-        var mains = 0;
-        cells.forEach(function (cl, ci) {
-          if (!cl) return;
-          var ml = mainLabels(cl, kl[ci]); mains += ml.length; Array.prototype.push.apply(ML, ml);
-          Array.prototype.push.apply(feats, sideLabels(cl, kl[ci]));
-        });
-        var extra = {}, got = {};   // 1.21: a road that runs through here but starts in a square that isn't loaded: name it too
+        var use = [], mains = 0, extra = {}, got = {};   // 1.21: a road that runs through here but starts in a square that isn't loaded: name it too
+        for (var ci = 0; ci < cells.length; ci++) if (cells[ci] && !cells[ci]._nc) { nameChains(cells[ci], kl[ci]); setTimeout(function () { ready(cells); }, 0); return; }   // one square at a time, so the map keeps moving
+        cells.forEach(function (cl) { if (!cl) return; mains += (cl.m || []).length; use.push(cl); });
         cells.forEach(function (cl) {
           if (cl) [['m', 2], ['s', 1]].forEach(function (a) { (cl[a[0]] || []).forEach(function (w) {
             var f = w[a[1]], k0 = cellKey(f[0], f[1]); if (keys[k0]) return;
@@ -3787,16 +3958,10 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
             (extra[k0] || (extra[k0] = { m:[], s:[] }))[a[0]].push(w);
           }); });
         });
-        Object.keys(extra).forEach(function (k0) {
-          var ml = mainLabels(extra[k0], k0); mains += ml.length; Array.prototype.push.apply(ML, ml);
-          Array.prototype.push.apply(feats, sideLabels(extra[k0], k0));
-        });
-        ownNames = { type:'FeatureCollection', features:feats }; nmKey = key;
-        ML.forEach(function (f) { if (!f.b) f.b = f.geometry.coordinates.reduce(function (b, q) { return [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; }, [999, 999, -999, -999]); });
-        mainLines = ML; placeMain();
+        Object.keys(extra).forEach(function (k0) { nameChains(extra[k0], k0); mains += extra[k0].m.length; use.push(extra[k0]); });
+        nmCells = use; nmKey = key; placeMain();
         if (S.big) fillBack(cells);
         clearTimeout(lostNm); if (cells.some(function (c, i) { return !c && LOCAL.set[kl[i]]; })) lostNm = setTimeout(function () { if (nmKey === key) { nmKey = ''; refreshNames(); } }, 8000);
-        var src = map.gl.getSource('hd-names'); if (src) src.setData(ownNames);
         ownMain = mains > 0;   // no saved data here (interstate): the map's own main-road names are used instead
         try { if (map.gl.getLayer('rname-main')) map.gl.setLayoutProperty('rname-main', 'visibility', ownMain ? 'none' : 'visible'); } catch (e) {}
       });
@@ -3804,7 +3969,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   if (map) { map.on('moveend', function () { if (ownKey || Date.now() - missAt < 25000) ownSoon2(); }); }
   function ownSoon2() { if (!ownTm) ownTm = setTimeout(function () { ownTm = 0; ownRefresh(); }, 400); }
-  if (map) { map.on('moveend', refreshNames); map.gl.on('styledata', refreshNames); }
+  if (map) { map.on('moveend', refreshNames); map.gl.on('styledata', refreshNames); map.gl.on('move', placeMain); map.gl.on('zoom', nmFadeTo); map.gl.on('idle', placeMain); }
   // ---- Exploring the map (offline data only, nothing is sent anywhere) ----
   // Name the street nearest a point, and the suburb, straight from the saved road data.
   function identifyAt(lat, lon, maxD) {
@@ -5565,26 +5730,15 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   // ---- The map in this layout: streets that go through stand out, dead ends and back streets step back, and the small clutter is left off
   function bigStyle(layers, src, night, k) {
-    var off = { path:1, cyc:1, cycle:1, hn:1, 'park-name':1, 'water-name':1, 'poi-play':1, 'poi-vet':1, 'poi-sch':1, 'poi-fuel':1, 'rname-minor2':1, 'rname-pt2':1 }, i, l, at = 0;
+    var off = { path:1, cyc:1, cycle:1, hn:1, 'park-name':1, 'water-name':1, 'poi-play':1, 'poi-vet':1, 'poi-sch':1, 'poi-fuel':1 }, i, l, at = 0;
     for (i = layers.length - 1; i >= 0; i--) if (off[layers[i].id]) layers.splice(i, 1);
     var W = function (a, b, c) { return ['interpolate', ['exponential', 1.4], ['zoom'], 12, a, 16, b, 19, c]; }, LC = { 'line-cap':'round', 'line-join':'round' };
-    var size = ['interpolate', ['linear'], ['zoom'], 12, ['case', ['has', 'u'], 6.5 * k, 7.5 * k], 13.5, ['case', ['has', 'u'], 8.6 * k, 9.4 * k], 15, ['case', ['has', 'u'], 10.6 * k, 11.8 * k], 16.5, ['case', ['has', 'u'], 12.4 * k, 14 * k], 18, ['case', ['has', 'u'], 14.5 * k, 16.5 * k]];
     for (i = 0; i < layers.length; i++) {
       l = layers[i];
       if (l.id === 'minor' || l.id === 'svc') l.paint['line-color'] = night ? '#a38a3e' : '#a17a10';
       if (l.id === 'minor') l.paint['line-width'] = W(1.3, 4.3, 8.2);
       if (l.id === 'svc') at = i;
       if (l.id === 'poi-hosp') delete l.layout['text-field'];
-      if (l.id === 'rname-minor' || l.id === 'rname-pt' || l.id === 'rname-pt3') {
-        l.layout['text-size'] = size; l.layout['symbol-sort-key'] = ['+', ['get', 'p'], ['case', ['has', 'u'], 1e6, 0]];   // the ones that go through get first go at the room
-        l.paint['text-color'] = ['case', ['has', 'u'], night ? '#a9b4c8' : '#4a4336', night ? '#e6edf9' : '#111'];
-      }
-    }
-    var pt = layers.filter(function (q) { return q.id === 'rname-pt'; })[0];
-    if (pt) {   // names of the streets you could turn into: on top of every other name
-      pt = JSON.parse(JSON.stringify(pt)); pt.id = 'rname-near'; pt.source = 'hd-near'; delete pt.filter; pt.minzoom = 13.5; pt.layout['symbol-sort-key'] = ['get', 'p'];
-      pt.layout['text-size'] = ['interpolate', ['linear'], ['zoom'], 13.5, 10.5 * k, 15, 13 * k, 16.5, 15.5 * k, 18, 18 * k]; pt.layout['text-max-width'] = 9; pt.paint['text-color'] = night ? '#fff' : '#000'; pt.paint['text-halo-width'] = 1.8;
-      src['hd-near'] = { type:'geojson', data:{ type:'FeatureCollection', features:[] } }; layers.push(pt); turnKey = '~';
     }
     src['hd-back'] = { type:'geojson', data:backData };
     var bg = night ? '#0b1626' : '#fff';
@@ -5635,41 +5789,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     });
     return out;
   }
-  // The streets you could turn into next: each name sits right at its corner, on the side it goes, and is placed before any other name.
-  var turnKey = '';
-  function nearPoint(o, side, mpp) {   // a spot along that street, just clear of your road, with the street's angle there
-    var w = o.w, i0 = -1, bd = 1e9, i, t = melShort(shortRoad(o.n)), want = (t.length * 4.8 + 14) * mpp, got = 0, a, b, l, f, last;
-    for (i = 0; i < w.g.length; i++) { l = dist(w.g[i].lat, w.g[i].lon, o.lat, o.lon); if (l < bd) { bd = l; i0 = i; } }
-    var up = w.g[i0 + 1] && Math.abs(diff(brg(w.g[i0], w.g[i0 + 1]), o[side])) < 40 ? 1 : -1;
-    for (a = w.g[i0], i = i0 + up; i >= 0 && i < w.g.length; i += up) {
-      b = w.g[i]; l = dist(a.lat, a.lon, b.lat, b.lon); if (!l) continue;
-      last = brg(a, b); f = Math.min(1, (want - got) / l);
-      if (f < 1) return { lat:a.lat + (b.lat - a.lat) * f, lon:a.lon + (b.lon - a.lon) * f, br:last, t:t };
-      got += l; a = b;
-    }
-    if (last === undefined || got < want * 0.5) return null;   // too short for its name
-    // the saved piece ends at the next corner: carry straight on for the rest
-    var r = last * Math.PI / 180, s = want - got;
-    return { lat:a.lat + Math.cos(r) * s / 111320, lon:a.lon + Math.sin(r) * s / (111320 * Math.cos(a.lat * Math.PI / 180)), br:last, t:t };
-  }
+  // The streets you could turn into next have their names a little bigger, where there's room for it
   function turnBoost() {
-    var g = map && map.gl; if (!g || !g.getSource('hd-near')) return;
-    var fs = [], names = [], seen = {}, mpp = 156543.03 * Math.cos((disp ? disp.lat : -37.8) * Math.PI / 180) / Math.pow(2, zoomView);
-    if (bigOn() && started && disp && following && zoomView >= 14.5) turnScan().slice(0, 12).forEach(function (o) {
-      if (!o.w.minor) return;   // main roads have their own names
-      var p = nearPoint(o, o.r != null ? 'r' : 'l', mpp) || (o.r != null && o.l != null ? nearPoint(o, 'l', mpp) : null);
-      if (!p || seen[p.t]) return; seen[p.t] = 1; names.push(p.t);
-      var r = p.br - 90; while (r > 90) r -= 180; while (r < -90) r += 180;
-      fs.push({ type:'Feature', properties:{ n:p.t, r:Math.round(r), p:Math.round(o.d) }, geometry:{ type:'Point', coordinates:[p.lon, p.lat] } });
-    });
-    var key = fs.map(function (f) { return f.properties.n + f.geometry.coordinates[0].toFixed(4); }).sort().join('|');
-    if (key === turnKey) return; turnKey = key;
-    g.getSource('hd-near').setData({ type:'FeatureCollection', features:fs });
-    ['rname-minor', 'rname-pt', 'rname-pt3'].forEach(function (l) {
-      if (!g.getLayer(l)) return;
-      var f0 = l === 'rname-pt3' ? nameFallback() : nameFilter(l === 'rname-minor');
-      g.setFilter(l, names.length ? ['all', f0, ['!', ['in', ['get', 'n'], ['literal', names]]]] : f0);
-    });
+    if (!map || !nmState) return; var set = {}, k;
+    if (bigOn() && started && disp && following && zoomView >= 14.5) turnScan().slice(0, 12).forEach(function (o) { if (o.w.minor) set[shortRoad(o.n)] = 1; });   // main roads have their own names
+    k = Object.keys(set).sort().join('|'); if (k === nearKey) return; nearKey = k; nearSet = set; nmShow();
   }
   setInterval(function () { try { turnBoost(); } catch (e) {} }, 1500);
 

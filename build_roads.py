@@ -34,6 +34,10 @@ def lane_name(t):
         return ''
     return n
 
+def private_name(t):   # 1.25: a private road with a street's name (Treetops Close): it's drawn on the map, so its name goes on it. Nothing else uses it
+    n = (t.get('name') or '').strip()
+    return n if n and t.get('highway') == 'service' and t.get('service') == 'driveway' and t.get('access') in ('no', 'private') and STREETY.search(n) and not NOTLANE.search(n) and t.get('area') != 'yes' else ''
+
 def thin(pts):   # a line with its points at least 12 m apart, ends kept
     keep = [pts[0]]
     for p_ in pts[1:-1]:
@@ -98,7 +102,7 @@ class PassB(osmium.SimpleHandler):
         self.rbs = []
         self.ramps = []     # freeway ramps and slip lanes, geometry only
         self.structs = []   # named tunnels and bridges: (name, kind, flat)
-        self.nlane = 0
+        self.priv = []; self.nlane = 0
     def way(self, w):
         t = w.tags
         hw = t.get('highway')
@@ -125,6 +129,13 @@ class PassB(osmium.SimpleHandler):
                 if len(pts) >= 2 and not (hw == 'pedestrian' and pts[0][0] == pts[-1][0]):
                     self.minor.append((nm, pts, 2, speed_of(t)))   # 2: a laneway
                     self.nlane += 1
+            elif private_name(t):
+                try:
+                    pts = [(n.ref, n.lat, n.lon) for n in w.nodes]
+                except Exception:
+                    return
+                if len(pts) >= 2:
+                    self.priv.append((private_name(t), thin(pts)))
             return
         if hw not in CARRD:
             return
@@ -207,7 +218,7 @@ A = PassA(); A.apply_file(SRC)
 print('major nodes', len(A.major), flush=True)
 print('pass B', flush=True)
 B = PassB(A.major); B.apply_file(SRC, locations=True)
-print('lines', len(B.lines), 'short ways', len(B.short), 'side streets', len(B.minor) - B.nlane, 'named laneways', B.nlane, flush=True)
+print('lines', len(B.lines), 'short ways', len(B.short), 'side streets', len(B.minor) - B.nlane, 'named laneways', B.nlane, 'named private roads', len(B.priv), flush=True)
 
 cells = {}
 def bucket(k):
@@ -420,6 +431,9 @@ for name, flat, tert, sp, kind in B.minor:
                 seen.add(cell(la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f))
     for k in seen:
         bucket(k)['s'].append([name, flat, tert, sp, kind] if kind else [name, flat, tert, sp] if sp else ([name, flat, tert] if tert else [name, flat]))   # tert: 1 collector road, 2 laneway
+
+for name, flat in B.priv:   # each one in the square it starts in, under its own letter: only the names on the map read it
+    bucket(cell(flat[0], flat[1])).setdefault('n', []).append([name, flat])
 
 for name, kind, flat in B.structs:
     seen = set()
