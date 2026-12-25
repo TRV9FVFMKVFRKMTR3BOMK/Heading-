@@ -194,13 +194,20 @@ jobs:
         timeout-minutes: 30
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}   # so gh knows which repo it is, whatever folder it's run from
         run: |
           gh release view map-latest >/dev/null 2>&1 || gh release create map-latest --title "Heading maps (latest)" --notes "Made by the monthly build and used by the site. Replaced each month."
-          cd /tmp/mapwork/vic
-          for f in vic-*.pmtiles vic.json; do   # the list goes up last
+          for f in /tmp/mapwork/vic/vic-*.pmtiles /tmp/mapwork/vic/vic.json; do   # the list goes up last
             ok=0
-            for try in 1 2 3 4; do gh release upload map-latest "$f" --clobber && ok=1 && break; sleep 20; done
-            [ $ok = 1 ] || exit 1
+            for try in 1 2 3 4; do
+              gh release upload map-latest "$f" --clobber 2>/tmp/why.txt && ok=1 && break
+              cat /tmp/why.txt; sleep 20
+            done
+            if [ $ok = 0 ]; then
+              echo "Uploading $(basename "$f") failed. GitHub said: $(tail -c 300 /tmp/why.txt)" >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+            echo "$(basename "$f") uploaded"
           done
 
       - name: Publish the site
