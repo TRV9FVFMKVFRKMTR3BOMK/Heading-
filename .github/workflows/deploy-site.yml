@@ -48,6 +48,7 @@ jobs:
           curl -L --fail --retry 3 -o melb.pmtiles "$SITE/melb.pmtiles" && ok && exit 0
           rm -f melb.pmtiles
           echo "No map file yet. The app uses OpenFreeMap until the monthly build makes one."
+          echo "Melbourne's map file (melb.pmtiles) couldn't be fetched, so Melbourne comes from OpenFreeMap until the next publish." > /tmp/left-out.txt
 
       - name: Rest of Victoria map files (from the latest monthly build)
         continue-on-error: true
@@ -58,28 +59,33 @@ jobs:
         run: |
           rm -f vic.json vic-*.pmtiles
           for try in 1 2 3; do gh release download map-latest -p 'vic*' -D . --clobber && break; sleep 10; done
-          python3 - <<'PY' || rm -f vic.json vic-*.pmtiles
+          python3 - <<'PY' || { rm -f vic.json vic-*.pmtiles; [ -s /tmp/left-out.txt ] || echo "The Victoria map files couldn't be checked, so none went up." > /tmp/left-out.txt; }
           # Every file on the list has to be here and whole. One that isn't (an upload that failed part-way takes the old one with
           # it) comes from the site as it is now. If that's not possible either it's taken off the list, and the app uses OpenFreeMap there.
-          import glob, json, os, subprocess
+          import glob, json, os, struct, subprocess
           site = os.environ['SITE'].rstrip('/')
           def get(f): return subprocess.run(['curl', '-L', '--fail', '--silent', '--show-error', '--retry', '3', '-o', f, site + '/' + f]).returncode == 0
-          def good(f, size=None):
+          def good(f):   # whole? The file itself says how long it should be: where its last part starts, plus how long that part is
               if not os.path.isfile(f) or os.path.getsize(f) < 200: return False
-              return open(f, 'rb').read(7) == b'PMTiles' and (size is None or os.path.getsize(f) == size)
+              h = open(f, 'rb').read(72)
+              if h[:7] != b'PMTiles': return False
+              q = struct.unpack('<8Q', h[8:72])
+              return max(q[i] + q[i + 1] for i in (0, 2, 4, 6)) == os.path.getsize(f)
+          def note(t):   # anything left out turns the run red at the end, once the site is up
+              print(t); open('/tmp/left-out.txt', 'a').write(t + '\n')
           def read():
               try: return json.load(open('vic.json'))
               except Exception: return None
           m = read()
           if not m and get('vic.json'): m = read()
           if not m:
-              print('No Victoria map yet. The app uses OpenFreeMap outside Melbourne until the monthly build makes one.')
+              note('There is no Victoria map to publish. The app uses OpenFreeMap outside Melbourne until the monthly build makes one.')
               raise SystemExit(1)
           have = []
           for k in m['files']:
               f = 'vic-%s.pmtiles' % k
-              if good(f, m['sizes'].get(k)) or (get(f) and good(f)): have.append(k)
-              else: print(f, 'is missing')
+              if good(f) or (get(f) and good(f)): have.append(k)
+              else: note(f + ' is missing or cut short, so the app uses OpenFreeMap there.')
           if not have: raise SystemExit(1)
           m['files'] = have
           json.dump(m, open('vic.json', 'w'))
@@ -107,3 +113,11 @@ jobs:
       - id: again
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # The alarm. The site is up by now, this only turns the run red (GitHub emails you about a red run)
+      - name: Did the whole map go up?
+        run: |
+          [ -s /tmp/left-out.txt ] || { echo "All of it."; exit 0; }
+          { echo "### The site is up, but part of the map is missing"; cat /tmp/left-out.txt; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Part of the map is missing::$(head -c 300 /tmp/left-out.txt | tr '\n' ' ') The rest of the site is up."
+          exit 1
