@@ -77,10 +77,36 @@ jobs:
           ls -lh paths.osm.pbf pois.osm.pbf bounds.osm.pbf || true
           ls -lh victoria.osm.pbf signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf
 
+      # ---- 1.31: official Victorian data, used to check OpenStreetMap's speed limits and road names (both CC BY 4.0).
+      # Each step may fail on its own: the road data is then built from OpenStreetMap alone, exactly as before.
+      - name: Get Transport Victoria speed zones
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          pip install ijson
+          # The file's name changes each month, so ask the open data site for this month's GeoJSON
+          URL=$(curl -sL --fail --retry 3 "https://opendata.transport.vic.gov.au/api/3/action/package_show?id=975b80b9-e530-46e2-80a5-54002765e81a" | python3 -c "import json,sys; r=json.load(sys.stdin)['result']['resources']; r=[x for x in r if (x.get('format') or '').lower() in ('geojson','json') or (x.get('url') or '').lower().endswith('.geojson')]; r.sort(key=lambda x: x.get('last_modified') or x.get('created') or ''); print(r[-1]['url'])")
+          echo "Speed zones: $URL"
+          curl -L --fail --retry 3 --retry-delay 20 -o /tmp/speedzones.geojson "$URL"
+          ls -lh /tmp/speedzones.geojson
+          python build_roads.py --prep-speed /tmp/speedzones.geojson speedzones.tsv
+          rm -f /tmp/speedzones.geojson
+          ls -lh speedzones.tsv
+
+      - name: Get Vicmap road names
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          python build_roads.py --get-vicmap vicnames.tsv
+          ls -lh vicnames.tsv
+
       - name: Build road data
         run: |
+          [ -s speedzones.tsv ] && export SPEEDZONES=speedzones.tsv
+          [ -s vicnames.tsv ] && export VICNAMES=vicnames.tsv
           python build_roads.py victoria.osm.pbf data signals.osm.pbf cameras.osm.pbf places.osm.pbf bumps.osm.pbf landmarks.osm.pbf paths.osm.pbf pois.osm.pbf bounds.osm.pbf
           cat data/cameras_report.txt; echo; head -40 data/exits_report.txt
+          head -3 data/speed_report.txt 2>/dev/null || echo 'No speed zones this month'; head -3 data/names_report.txt 2>/dev/null || echo 'No road name check this month'
           du -sh data
 
       - name: Save data to the repo
