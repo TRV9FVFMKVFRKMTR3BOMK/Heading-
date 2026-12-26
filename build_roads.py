@@ -99,7 +99,7 @@ class PassB(osmium.SimpleHandler):
         self.minor = []
         self.bear = {}
         self.short = []
-        self.rbs = []
+        self.rbs = []; self.rbparts = []
         self.ramps = []     # freeway ramps and slip lanes, geometry only
         self.structs = []   # named tunnels and bridges: (name, kind, flat)
         self.priv = []; self.nlane = 0
@@ -171,7 +171,10 @@ class PassB(osmium.SimpleHandler):
             self.structs.append((sname, skind, fl_))
         if roundabout and len(pts) >= 3:
             cla_, clo_ = sum(p_[1] for p_ in pts) / len(pts), sum(p_[2] for p_ in pts) / len(pts)
-            self.rbs.append((cla_, clo_, sum(hav(cla_, clo_, p_[1], p_[2]) for p_ in pts) / len(pts) if pts[0][0] == pts[-1][0] else 0))
+            if pts[0][0] == pts[-1][0]:
+                self.rbs.append((cla_, clo_, sum(hav(cla_, clo_, p_[1], p_[2]) for p_ in pts) / len(pts)))
+            else:
+                self.rbparts.append((pts[0][0], pts[-1][0], [(p_[1], p_[2]) for p_ in pts]))
         if hw in COLOUR:
             flat = []
             for _, la, lo in pts:
@@ -238,6 +241,33 @@ for cls, name, flat, sp in B.lines:
         bucket(k)['m'].append([cls, name, flat, sp] if sp else [cls, name, flat])
 
 # ---- Roundabout centres (a roundabout drawn as two halves is merged into one) ----
+def ring_up(parts):       # pieces that join end to end into a ring are one roundabout, however big: middle and size from the whole ring
+    by, left, out = {}, list(range(len(parts))), []
+    for i, (a, z, _) in enumerate(parts):
+        by.setdefault(a, []).append(i); by.setdefault(z, []).append(i)
+    used = set()
+    for i in left:
+        if i in used:
+            continue
+        grp, todo = [], [i]
+        while todo:
+            k = todo.pop()
+            if k in used:
+                continue
+            used.add(k); grp.append(k)
+            for e in parts[k][:2]:
+                todo += [n for n in by[e] if n not in used]
+        ends = collections.Counter(e for k in grp for e in parts[k][:2])
+        if len(grp) > 1 and all(v > 1 for v in ends.values()):
+            pp = [p for k in grp for p in parts[k][2]]
+            la, lo = (min(p[0] for p in pp) + max(p[0] for p in pp)) / 2, (min(p[1] for p in pp) + max(p[1] for p in pp)) / 2
+            out.append((la, lo, sum(hav(la, lo, p[0], p[1]) for p in pp) / len(pp)))
+        else:
+            for k in grp:
+                pp = parts[k][2]
+                out.append((sum(p[0] for p in pp) / len(pp), sum(p[1] for p in pp) / len(pp), 0))
+    return out
+B.rbs += ring_up(B.rbparts)
 rb_done = []
 for la, lo, rad in sorted(B.rbs, key=lambda q: -q[2]):
     if any(abs(la - a) < 0.0004 and abs(lo - o) < 0.0005 and hav(la, lo, a, o) < 35 for a, o in rb_done):
@@ -646,6 +676,7 @@ try:
                 except (ValueError, IndexError):
                     continue
                 if 33 < abs(la) < 40 and 140 < lo < 151:
+                    la = -abs(la)      # the minus sign is easily left off, and it went to the other side of the world without a word
                     cams.append((la, lo, parts[2][:80] if len(parts) > 2 else ''))
                     nuser += 1
     cam_report.append('Cameras from your own file: %d' % nuser)
@@ -1289,7 +1320,7 @@ def pack(line):
             out += [q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]]
     return out
 
-wide = {'r': [], 'n': [], 't': TOWNS}
+wide, wide_ok = {'r': [], 'n': [], 't': TOWNS}, False
 try:
     by_class, by_name = {}, {}
     for cls, name, flat, sp in B.lines:
@@ -1316,6 +1347,7 @@ try:
                 q = pack(simplify(line, 160))
                 if len(q) >= 4:
                     wide['n'].append([name, int(round(n)), q])
+    wide_ok = True
 except Exception as e:
     print('State view step failed (road data is unaffected):', e, flush=True)
 
@@ -1542,6 +1574,14 @@ if short_ and os.environ.get('FORCE_DATA') != '1':
     print('STOPPED: the new data is missing too much, so last month\'s data stays: ' + '; '.join(short_), flush=True)
     sys.exit(1)
 
+try:                    # last month's state view, in case this month's went wrong: a half-empty one used to go out over it
+    with open(os.path.join(OUT, 'wide.json'), encoding='utf-8') as f:
+        OLDW = json.load(f)
+except Exception:
+    OLDW = None
+if OLDW and (not wide_ok or len(wide['r']) < 0.7 * len(OLDW['r']) or len(wide['n']) < 0.7 * len(OLDW['n'])) and os.environ.get('FORCE_DATA') != '1':
+    print('State view: this month\'s is incomplete (roads %d, last month %d), so last month\'s stays' % (len(wide['r']), len(OLDW['r'])), flush=True)
+    wide = OLDW
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(os.path.join(OUT, 'c'))
 keys = []

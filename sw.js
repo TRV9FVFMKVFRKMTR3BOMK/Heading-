@@ -30,9 +30,10 @@ async function clearOut() {
   const cache = await caches.open('heading-map-v1');
   const far = (await cache.keys()).filter(k => {
     const m = /(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(k.url);
-    if (!m || +m[1] < 8) return false;
-    const n = 2 ** m[1], lon = (+m[2] + .5) / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (+m[3] + .5) / n))) * 180 / Math.PI;
-    return lon < 144.4 || lon > 145.7 || lat < -38.35 || lat > -37.35;
+    if (!m || +m[1] < 10) return false;
+    // 1.28: only pieces wholly outside Melbourne. It went by the middle of each piece, so the edges of a saved map could go
+    const n = 2 ** m[1], lon = x => x / n * 360 - 180, lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+    return lon(+m[2] + 1) < 144.4 || lon(+m[2]) > 145.7 || lat(+m[3]) < -38.35 || lat(+m[3] + 1) > -37.35;
   });
   for (const k of far.slice(0, 1000)) await cache.delete(k);
 }
@@ -50,7 +51,7 @@ const wait = ms => new Promise(ok => setTimeout(() => ok(null), ms));
 async function fetchPage(cache) {
   const res = await fetch(new Request(PAGE, { cache: 'no-cache' }));
   if (!res.ok) throw new Error('page ' + res.status);
-  await cache.put(SHELL, res.clone());
+  await keep(cache, SHELL, res.clone());   // 1.28: makes room on a full phone, and a page that couldn't be kept still opens
   return res;
 }
 
@@ -68,6 +69,17 @@ async function savedFirst(e) {
   const net = fetch(e.request).then(res => { if (res && res.ok) { const p = keep(cache, e.request, res.clone()); try { e.waitUntil(p); } catch (x) {} } return res; });
   if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
   return net;
+}
+
+// 1.28: the list of road squares says which month's data is current. Fresh when it answers within 1.5 seconds: the saved list used to come
+// first, so the first drive after a monthly build ran on last month's roads.
+async function listFirst(e) {
+  const cache = await caches.open(APP), key = e.request.url.split('?')[0], hit = await cache.match(key);
+  const net = fetch(e.request).then(res => { if (res && res.ok) { const p = keep(cache, key, res.clone()); try { e.waitUntil(p); } catch (x) {} } return res; });
+  if (!hit) return net;
+  e.waitUntil(net.catch(() => {}));
+  const res = await Promise.race([net.catch(() => null), wait(1500)]);
+  return res && res.ok ? res : hit;
 }
 
 // Road data: one copy of each square. A new monthly version replaces the old one once it has downloaded;
@@ -158,6 +170,7 @@ self.addEventListener('fetch', e => {
     if (url.searchParams.has('cb')) return;   // the update check: always live, never stored
     if (req.mode === 'navigate' && (PAGE === url.origin + url.pathname || self.registration.scope === url.origin + url.pathname)) e.respondWith(openPage(e));
     else if (url.pathname.indexOf('/data/c/') >= 0 || /\/data\/(cams|wide|places|shapes)\.json$/.test(url.pathname)) e.respondWith(roadCell(e));
+    else if (/\/data\/meta\.json$/.test(url.pathname)) e.respondWith(listFirst(e));
     else e.respondWith(savedFirst(e));
   }
 });
