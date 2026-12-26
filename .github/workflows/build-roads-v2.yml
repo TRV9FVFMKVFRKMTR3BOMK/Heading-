@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
 
@@ -163,13 +163,14 @@ jobs:
               return x / n * 360 - 180 >= MELB[0] and (x + 1) / n * 360 - 180 <= MELB[2] and lat(y + 1, n) >= MELB[1] and lat(y, n) <= MELB[3]
           src = MmapSource(open('vic-all.pmtiles', 'rb'))
           head, meta = Reader(src).header(), Reader(src).metadata()
-          out, zooms, n = {}, {}, {}
+          out, zooms, n, fh = {}, {}, {}, {}
           for (z, x, y), data in all_tiles(src):
               if in_melb(z, x, y):
                   continue
               k = 'low' if z < 8 else str(x >> (z - 8))
               if k not in out:
-                  out[k] = Writer(open('vic/vic-%s.pmtiles' % k, 'wb'))
+                  fh[k] = open('vic/vic-%s.pmtiles' % k, 'wb')
+                  out[k] = Writer(fh[k])
                   zooms[k] = [z, z]; n[k] = 0
               out[k].write_tile(zxy_to_tileid(z, x, y), data)
               zooms[k] = [min(z, zooms[k][0]), max(z, zooms[k][1])]; n[k] += 1
@@ -179,7 +180,11 @@ jobs:
               h = {q: head[q] for q in keep if q in head}
               h['min_zoom'], h['max_zoom'] = zooms[k]
               out[k].finalize(h, meta)
-              sizes[k] = os.path.getsize('vic/vic-%s.pmtiles' % k)
+              fh[k].close()   # all of it on disk before it's measured
+              f = 'vic/vic-%s.pmtiles' % k
+              sizes[k] = os.path.getsize(f)
+              got = Reader(MmapSource(open(f, 'rb'))).header()
+              assert got['tile_data_offset'] + got['tile_data_length'] == sizes[k] and got['addressed_tiles_count'] == n[k], f + ' is not whole'
               print('vic-%s.pmtiles  %d tiles, zoom %d-%d, %.1f MB' % (k, n[k], zooms[k][0], zooms[k][1], sizes[k] / 1e6))
           assert 'low' in out and len(out) >= 7 and sum(sizes.values()) > 40e6, 'too little map'
           os.environ['TZ'] = 'Australia/Melbourne'; time.tzset()
