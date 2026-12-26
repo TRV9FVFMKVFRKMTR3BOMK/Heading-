@@ -2,6 +2,300 @@ import collections, json, math, os, re, shutil, sys, time
 import osmium
 
 import heapq
+# ==== official Victorian data (1.31) begin ====
+# Two optional sources, both from the Victorian Government and both CC BY 4.0. Neither is shipped in the app: they're only used
+# here, at build time, to check what OpenStreetMap says.
+#  - Speed zones (Transport Victoria open data, monthly): the official limit on each stretch of road. Its value is the LOWEST
+#    limit of the day, so a 60 road with a school zone reads 40 there. Where OSM already says more than 40 and the official
+#    figure is 40, OSM's figure stays, so the sign shows the normal limit (the app has no way to know when a school zone is on).
+#  - Vicmap Transport road names (weekly): the official name of each road. Only used to flag names that differ, and to fix
+#    the clear spelling slips (one word a letter or two out, same road type, the official name agreed along the whole road).
+# The workflow turns each download into a small text file first (python build_roads.py --prep-speed / --get-vicmap) and passes it
+# in as SPEEDZONES= / VICNAMES=. Without them the build runs exactly as before.
+OFF_CELL = 0.0005   # about 50 m: the grid the official lines are filed in for matching
+
+def _off_num(v):
+    if isinstance(v, bool) or v is None:
+        return 0
+    if isinstance(v, (int, float)):
+        n = int(v)
+    else:
+        m_ = re.match(r'^\s*(\d{1,3})(\s*km\s*/?\s*h)?\s*$', str(v), re.I)
+        n = int(m_.group(1)) if m_ else 0
+    return n if 10 <= n <= 110 and n % 10 in (0, 5) else 0
+
+def _off_lines(geom):
+    if not geom:
+        return []
+    t, c = geom.get('type'), geom.get('coordinates')
+    if t == 'LineString':
+        return [c]
+    if t == 'MultiLineString':
+        return list(c)
+    return []
+
+def _off_fix(line):   # [[lon, lat], ...] (or [lat, lon] from some servers) -> flat [lat, lon, ...]; None if not in degrees
+    fl = []
+    for p in line:
+        if len(p) < 2:
+            continue
+        a, b = float(p[0]), float(p[1])
+        if b < 0 < a:
+            la, lo = b, a
+        elif a < 0 < b:
+            la, lo = a, b
+        else:
+            return None
+        if not (-40 < la < -33 and 140 < lo < 151):
+            return None
+        fl.append(round(la, 5)); fl.append(round(lo, 5))
+    return fl if len(fl) >= 4 else None
+
+def prep_speed(src, dst):
+    """Speed zones GeoJSON (hundreds of MB) -> speed<TAB>lat,lon,lat,lon... one line per stretch. Read as a stream, so it fits."""
+    import ijson
+    def feats():
+        with open(src, 'rb') as f:
+            for ft in ijson.items(f, 'features.item', use_float=True):
+                yield ft
+    # which property holds the limit: the one whose values look most like limits, preferring a name with speed/limit in it
+    score = collections.Counter()
+    for i, ft in enumerate(feats()):
+        for k, v in (ft.get('properties') or {}).items():
+            if _off_num(v):
+                score[k] += 2 if re.search(r'speed|limit|zone', k, re.I) else 1
+        if i >= 500:
+            break
+    if not score:
+        raise SystemExit('speed zones: no property looks like a speed limit')
+    key = score.most_common(1)[0][0]
+    print('speed zones: limit is in', repr(key), flush=True)
+    n = bad = 0
+    with open(dst, 'w') as out:
+        for ft in feats():
+            sp = _off_num((ft.get('properties') or {}).get(key))
+            for ln in _off_lines(ft.get('geometry')):
+                fl = _off_fix(ln)
+                if not sp or not fl:
+                    bad += 1
+                    continue
+                out.write('%d\t%s\n' % (sp, ','.join('%.5f' % v for v in fl)))
+                n += 1
+    print('speed zones: %d stretches kept, %d left out' % (n, bad), flush=True)
+    if n < 1000:
+        raise SystemExit('speed zones: too few stretches, so none are used')
+
+VM_WFS = 'https://opendata.maps.vic.gov.au/geoserver/wfs'
+def get_vicmap(dst, limit_s=2400):
+    """Vicmap road lines -> name<TAB>lat,lon,... from the state's open WFS, 5,000 at a time, one request at a time."""
+    import urllib.request, urllib.parse
+    def get(params, tries=4):
+        u = VM_WFS + '?' + urllib.parse.urlencode(params)
+        for t_ in range(tries):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'heading-roads-build'}), timeout=120) as r:
+                    return r.read()
+            except Exception as e:
+                print('vicmap: try %d failed: %s' % (t_ + 1, e), flush=True)
+                time.sleep(20 * (t_ + 1))
+        raise SystemExit('vicmap: the server could not be reached')
+    caps = get({'service': 'WFS', 'request': 'GetCapabilities'}).decode('utf-8', 'replace')
+    names = re.findall(r'<(?:wfs:)?Name>([^<]+)</(?:wfs:)?Name>', caps)
+    layer = next((x for x in names if x.lower().split(':')[-1] == 'tr_road'), None)
+    if not layer:
+        raise SystemExit('vicmap: no tr_road layer offered (saw %d layers)' % len(names))
+    print('vicmap: layer', layer, flush=True)
+    base = {'service': 'WFS', 'version': '2.0.0', 'request': 'GetFeature', 'typeNames': layer, 'outputFormat': 'application/json', 'srsName': 'EPSG:4326'}
+    one = json.loads(get(dict(base, count=1)))
+    props = (one.get('features') or [{}])[0].get('properties') or {}
+    low = {k.lower(): k for k in props}
+    nm_k = low.get('ezi_road_name_label')
+    parts = [low[x] for x in ('road_name', 'road_type', 'road_suffix') if x in low]
+    sort_k = next((low[x] for x in ('ufi', 'pfi', 'objectid', 'id') if x in low), None)
+    if not nm_k and not parts:
+        raise SystemExit('vicmap: no road name field in ' + ', '.join(props))
+    print('vicmap: name from', nm_k or parts, 'sorted by', sort_k, flush=True)
+    t0, start, n = time.time(), 0, 0
+    with open(dst, 'w') as out:
+        while time.time() - t0 < limit_s:
+            q = dict(base, count=5000, startIndex=start)
+            if sort_k:
+                q['sortBy'] = sort_k
+            fs = json.loads(get(q)).get('features') or []
+            for ft in fs:
+                p = ft.get('properties') or {}
+                nm = (p.get(nm_k) if nm_k else ' '.join(str(p.get(x) or '') for x in parts)) or ''
+                nm = re.sub(r'\s+', ' ', str(nm)).strip()
+                if not nm or re.search(r'unnamed|^unknown', nm, re.I):
+                    continue
+                for ln in _off_lines(ft.get('geometry')):
+                    fl = _off_fix(ln)
+                    if fl:
+                        out.write('%s\t%s\n' % (nm.replace('\t', ' '), ','.join('%.5f' % v for v in fl)))
+                        n += 1
+            start += len(fs)
+            if len(fs) < 5000:
+                break
+            time.sleep(0.5)
+    print('vicmap: %d road lines from %d records in %.0f s' % (n, start, time.time() - t0), flush=True)
+    if n < 1000:
+        raise SystemExit('vicmap: too few road lines, so none are used')
+
+def off_load(path):
+    """Read a prepared file into a grid of ~50 m squares: square -> [(value, la0, lo0, la1, lo1)]."""
+    g = {}
+    if not path or not os.path.exists(path):
+        return g
+    with open(path, encoding='utf-8') as f:
+        for row in f:
+            v, _, c = row.rstrip('\n').partition('\t')
+            try:
+                fl = [float(x) for x in c.split(',')]
+            except ValueError:
+                continue
+            if v.isdigit():
+                v = int(v)
+            for i in range(2, len(fl) - 1, 2):
+                seg = (v, fl[i - 2], fl[i - 1], fl[i], fl[i + 1])
+                ks = set()
+                n_ = int(max(abs(fl[i] - fl[i - 2]), abs(fl[i + 1] - fl[i - 1])) / OFF_CELL) + 1
+                for s_ in range(n_ + 1):
+                    f_ = s_ / n_
+                    ks.add((int(math.floor((fl[i - 2] + (fl[i] - fl[i - 2]) * f_) / OFF_CELL)), int(math.floor((fl[i - 1] + (fl[i + 1] - fl[i - 1]) * f_) / OFF_CELL))))
+                for k in ks:
+                    g.setdefault(k, []).append(seg)
+    return g
+
+def _off_near(g, la, lo, b, maxd=12, maxang=25):
+    """The value of the nearest official line within maxd metres that runs the same way (either direction), or None."""
+    ky, kx = int(math.floor(la / OFF_CELL)), int(math.floor(lo / OFF_CELL))
+    best, bd = None, maxd
+    cl = math.cos(la * math.pi / 180)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            for v, a0, o0, a1, o1 in g.get((ky + dy, kx + dx), ()):
+                # distance from the point to the segment, in metres, on a flat local map
+                x0, y0 = (o0 - lo) * cl * 111320, (a0 - la) * 110540
+                x1, y1 = (o1 - lo) * cl * 111320, (a1 - la) * 110540
+                dxs, dys = x1 - x0, y1 - y0
+                L2 = dxs * dxs + dys * dys
+                if L2 < 0.01:
+                    continue
+                t_ = max(0.0, min(1.0, -(x0 * dxs + y0 * dys) / L2))
+                d = math.hypot(x0 + t_ * dxs, y0 + t_ * dys)
+                if d >= bd:
+                    continue
+                sb = math.degrees(math.atan2(dxs, dys)) % 360
+                if min(abs(diff(sb, b)), abs(diff(sb, b + 180))) > maxang:
+                    continue
+                best, bd = v, d
+    return best
+
+def off_samples(flat, step=25):
+    """Points every `step` m along a line [lat, lon, ...], each with the line's bearing there, ends left out."""
+    out = []
+    for i in range(2, len(flat) - 1, 2):
+        la0, lo0, la1, lo1 = flat[i - 2], flat[i - 1], flat[i], flat[i + 1]
+        L = hav(la0, lo0, la1, lo1)
+        if L < 1:
+            continue
+        b = brg(la0, lo0, la1, lo1)
+        k = 0.5
+        while k * step < L:
+            f = k * step / L
+            out.append((la0 + (la1 - la0) * f, lo0 + (lo1 - lo0) * f, b))
+            k += 1
+    return out
+
+def off_vote(g, flat, maxd=12):
+    """(winner, its share of the samples that matched, share of samples that matched, samples) for one road."""
+    sm = off_samples(flat)
+    if not sm:
+        return None, 0, 0, 0
+    c = collections.Counter()
+    for la, lo, b in sm:
+        v = _off_near(g, la, lo, b, maxd)
+        if v is not None:
+            c[v] += 1
+    if not c:
+        return None, 0, 0, len(sm)
+    v, n = c.most_common(1)[0]
+    tot = sum(c.values())
+    return v, n / tot, tot / len(sm), len(sm)
+
+def official_speed(g, flat, osm, major):
+    """The limit to use for one road, and why: (speed, 'kept'|'set'|'changed'|'school'|'skip40'|'none')."""
+    v, share, cover, ns = off_vote(g, flat)
+    if v is None or share < 0.7 or cover < 0.6 or ns < 2:
+        return osm, 'none'
+    if v == osm:
+        return osm, 'kept'
+    if v == 40 and osm > 40:
+        return osm, 'school'     # lowest of the day: a school or other part-time 40 zone. The normal limit stays
+    if v == 40 and not osm and major:
+        return osm, 'skip40'     # a main road the official data calls 40 and OSM has no limit: could be a school zone, so left
+    return v, ('set' if not osm else 'changed')
+
+def _lev(a, b, cap=3):
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+def name_check(g, flat, name):
+    """(official name or None, 'same'|'fix'|'differs'|'none'). 'fix' only for a clear spelling slip that the official data
+    agrees on along the whole road: same number of words, same road type, one word a letter or two out."""
+    if not name or not g:
+        return None, 'none'
+    v, share, cover, ns = off_vote(g, flat, maxd=10)
+    if v is None or cover < 0.5 or ns < 2:
+        return None, 'none'
+    a, b = norm_road(name), norm_road(v)
+    if a.replace(' ', '') == b.replace(' ', ''):
+        return v, 'same'
+    if share < 0.8 or cover < 0.7 or ns < 4:
+        return v, 'differs' if share >= 0.6 else 'none'
+    ta, tb = a.split(), b.split()
+    if len(ta) == len(tb) >= 2 and ta[-1] == tb[-1]:
+        d = [(x, y) for x, y in zip(ta, tb) if x != y]
+        if len(d) == 1 and len(d[0][0]) >= 4 and len(d[0][1]) >= 4 and _lev(d[0][0], d[0][1]) <= 2 and not (d[0][0].isdigit() or d[0][1].isdigit()):
+            return v, 'fix'
+    return v, 'differs'
+
+def fixed_name(name, official):
+    """OSM's name with its one misspelt word swapped for the official spelling, in OSM's own capitals style."""
+    ws = name.split()
+    off = [w for w in re.sub(r'[^A-Za-z0-9 ]+', ' ', official).split()]
+    na = [ABBR.get(w.lower(), w.lower()) for w in ws]
+    no = [ABBR.get(w.lower(), w.lower()) for w in off]
+    for i, w in enumerate(na):
+        if w and w not in no:
+            for o in off:
+                ol = ABBR.get(o.lower(), o.lower())
+                if ol not in na and _lev(re.sub(r'[^a-z0-9]', '', w), ol) <= 2:
+                    if o.isupper() or o.islower():   # official names come in capitals: keep OSM's own style (McDonald, not Mcdonald)
+                        o2 = o.capitalize()
+                        m_ = re.match(r'^(Ma?c)([A-Z])', ws[i])
+                        if m_ and o2.lower().startswith(m_.group(1).lower()):
+                            o2 = o2[:len(m_.group(1))] + o2[len(m_.group(1)):].capitalize()
+                    else:
+                        o2 = o
+                    ws[i] = o2 if ws[i][:1].isupper() else o2.lower()
+                    return ' '.join(ws)
+    return name
+
+if len(sys.argv) > 1 and sys.argv[1] in ('--prep-speed', '--get-vicmap'):
+    if sys.argv[1] == '--prep-speed':
+        prep_speed(sys.argv[2], sys.argv[3])
+    else:
+        get_vicmap(sys.argv[2])
+    sys.exit(0)
+# ==== official Victorian data (1.31) end ====
 SRC = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'data'
 SIGNALS = sys.argv[3] if len(sys.argv) > 3 else None
@@ -222,6 +516,55 @@ print('major nodes', len(A.major), flush=True)
 print('pass B', flush=True)
 B = PassB(A.major); B.apply_file(SRC, locations=True)
 print('lines', len(B.lines), 'short ways', len(B.short), 'side streets', len(B.minor) - B.nlane, 'named laneways', B.nlane, 'named private roads', len(B.priv), flush=True)
+# ---- 1.31: official speed zones and road names (only when the workflow passed them in) ----
+SZ = off_load(os.environ.get('SPEEDZONES'))
+VN = off_load(os.environ.get('VICNAMES'))
+speed_report, name_report = [], []
+if SZ or VN:
+    print('official data: speed squares', len(SZ), 'name squares', len(VN), flush=True)
+    sc, nc = collections.Counter(), collections.Counter()
+    fixes = {}    # ('l' or 'm', index) -> new name
+    def _official(name, flat, sp, major, key):
+        if SZ:
+            sp2, why = official_speed(SZ, flat, sp, major)
+            sc[why] += 1
+            if why in ('set', 'changed', 'school') and len(speed_report) < 4000:
+                speed_report.append('%s\t%s\t%s -> %s\t%.5f,%.5f' % (why, name or '(no name)', sp or '-', sp2 or '-', flat[0], flat[1]))
+            sp = sp2
+        if VN and name:
+            off, why = name_check(VN, flat, name)
+            new = fixed_name(name, off) if why == 'fix' else name
+            if why == 'fix' and new == name:
+                why = 'differs'
+            nc[why] += 1
+            if why == 'fix':
+                fixes[key] = new
+                name_report.append('fixed\t%s -> %s\t(official: %s)\t%.5f,%.5f' % (name, new, off, flat[0], flat[1]))
+            elif why == 'differs' and len(name_report) < 6000:
+                name_report.append('differs\t%s\t(official: %s)\t%.5f,%.5f' % (name, off, flat[0], flat[1]))
+        return sp
+    for i, (cls, name, flat, sp) in enumerate(B.lines):
+        B.lines[i] = (cls, name, flat, _official(name, flat, sp, True, ('l', i)))
+    for i, (name, pts, kind, sp) in enumerate(B.minor):
+        B.minor[i] = (name, pts, kind, _official(name, [v for _, la, lo in pts for v in (la, lo)], sp, kind == 1, ('m', i)))
+    # too many fixes means the matching has gone wrong somewhere: make none rather than rename half of Victoria
+    if len(fixes) > 1500:
+        print('road names: %d fixes is too many, so none are made' % len(fixes), flush=True)
+        name_report.insert(0, 'NOT APPLIED: %d fixes is more than the 1,500 allowed' % len(fixes))
+        fixes = {}
+    for (kind_, i), new in fixes.items():
+        if kind_ == 'l':
+            c_, old, f_, s_ = B.lines[i]; B.lines[i] = (c_, new, f_, s_)
+        else:
+            old, p_, k_, s_ = B.minor[i]; B.minor[i] = (new, p_, k_, s_)
+            for ref, _, _ in p_:          # the crossing names that come from this road change with it
+                if old in B.names.get(ref, ()):
+                    B.names[ref].discard(old); B.names[ref].add(new)
+    print('speed limits:', dict(sc), flush=True)
+    print('road names:', dict(nc), 'fixed', len(fixes), flush=True)
+    speed_report.insert(0, 'Speed limits from Transport Victoria speed zones: ' + ', '.join('%s %d' % kv for kv in sorted(sc.items())))
+    speed_report.insert(1, 'school = official 40 (lowest of the day) where OSM has a higher normal limit: OSM kept. skip40 = main road with no OSM limit and an official 40: left blank.')
+    name_report.insert(0, 'Road names checked against Vicmap Transport: ' + ', '.join('%s %d' % kv for kv in sorted(nc.items())))
 
 cells = {}
 def bucket(k):
@@ -1603,6 +1946,10 @@ with open(os.path.join(OUT, 'cameras_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(cam_report))
 with open(os.path.join(OUT, 'exits_report.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(exit_report))
+for nm_, rep_ in (('speed_report.txt', speed_report), ('names_report.txt', name_report)):
+    if rep_:
+        with open(os.path.join(OUT, nm_), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(rep_))
 with open(os.path.join(OUT, 'cams.json'), 'w') as f:
     json.dump(ALLCAMS, f, separators=(',', ':'))
 ws = json.dumps(wide, separators=(',', ':'), ensure_ascii=False)
