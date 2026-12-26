@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.29</title>
+<title>Heading · 1.30</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -684,7 +684,7 @@
       </div>
     </details>
   </details>
-  <details class="grp" style="--acc:#3a8f8f"><summary><i class="gi">❓</i><b>Help</b><small>Status dot, version, update list</small></summary>
+  <details class="grp" style="--acc:#3a8f8f"><summary><i class="gi">❓</i><b>Help</b><small>Status dot, version, trailer, update list</small></summary>
     <details class="sub"><summary>About</summary>
       <div class="card">
   <p style="font-size:12px;opacity:.6;margin:12px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
@@ -692,6 +692,9 @@
   <p id="ageLine" style="font-size:12px;opacity:.75;margin:0 0 4px"></p>
   <p id="scrLine" style="font-size:12px;opacity:.55;margin:0 0 12px"></p>
       </div>
+    </details>
+    <details class="sub" id="trlBox"><summary>Watch the trailer<small>Every feature in about a minute and a half</small></summary>
+      <div class="card"><div id="trlWrap" style="padding:12px 0"><button id="trlGo" type="button" style="width:100%">Play the trailer (5.5 MB)</button></div></div>
     </details>
     <details class="sub"><summary>Update list<small>Every version and what it changed</small></summary>
       <div class="card" id="updList"></div>
@@ -1125,6 +1128,14 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   // 1.29: while saving for offline. A save asks for thousands of pieces in seconds: when the file didn't answer, every Melbourne piece failed
   // at once and the two retries came before it was looked for again, so the whole save failed with "Could not reach the map server".
   var SV = null, pmSaveAt = 0, pmSaveP = null;
+  // 1.30: your site (GitHub Pages) answers "too many requests" (429) when thousands of map pieces are asked for at once. The save
+  // then slows down and waits, instead of counting every piece asked for meanwhile as failed (the letter files came last, so they all failed)
+  var slowUntil = 0, pace = 0;
+  var OFM_MAX = 3000, OFM_MB = 50 * 1048576, ofmUsed = 0, ofmBytes = 0, ofmLive = 0, ofmWait = [];
+  function ofmSlot() { if (ofmLive < 4) { ofmLive++; return Promise.resolve(); } return new Promise(function (ok) { ofmWait.push(ok); }); }
+  function ofmFree() { var n = ofmWait.shift(); if (n) n(); else ofmLive--; }
+  function tooMany(e) { var m = e && (e.status || String(e.message || e)); return /\b(429|503)\b/.test(String(m)); }
+  function slowDown() { if (SV) SV.slow++; pace = Math.min(1500, pace ? pace * 2 : 120); slowUntil = Math.max(slowUntil, Date.now() + (pace >= 960 ? 45000 : 20000)); }
   function pmSave(force) {
     if (force || !pmSaveP || Date.now() - pmSaveAt > 10000) { pmSaveAt = Date.now(); pmNone = false; pmSaveP = pmReady = pmCheck(); }
     return pmSaveP;
@@ -1146,7 +1157,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   function vicAgain() { if (!VM && !vicNone && (!vicReady || Date.now() - vicAt > 15000)) vicReady = vicCheck(); return vicReady || Promise.resolve(); }
   function vicTile(z, x, y) {   // null: nothing there. Fails when it couldn't be fetched
     var k = z < 8 ? 'low' : String(x >> (z - 8)), p = VP[k] || (VP[k] = new pmtiles.PMTiles(new URL('vic-' + k + '.pmtiles', location.href).href));
-    return p.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }, function (e) { if (VP[k] === p) delete VP[k]; throw e; });   // the reader remembers a failure for good: start it afresh
+    return p.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }, function (e) { if (tooMany(e)) { if (SV) slowDown(); throw e; } if (VP[k] === p) delete VP[k]; throw e; });   // 1.30: but not after a 429, when a new reader only means more requests   // the reader remembers a failure for good: start it afresh
   }
   function vicHas(z, x) { return !!(VM && VM.set[z < 8 ? 'low' : x >> (z - 8)]); }
   window.addEventListener('online', function () { pmAt = vicAt = 0; });
@@ -1209,26 +1220,40 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   setTimeout(function () { trimTiles(TILE_MAX).then(dropDoubles); }, 40000);
   function hdTile(z, x, y, fresh) {   // fresh: skip the kept copy (used by Save/Refresh offline map)
-    var cov = melbCover(z, x, y), vic = cov === 2 ? 2 : vicCover(z, x, y), at = z + '/' + x + '/' + y + '.pbf', bad = false, partial = false;
+    var cov = melbCover(z, x, y), vic = cov === 2 ? 2 : vicCover(z, x, y), at = z + '/' + x + '/' + y + '.pbf', bad = false, partial = false, capped = false;
     var old = 'https://heading.local/' + (cov === 1 ? 't2/' : 't/') + at, mine3 = cov < 2 && vic === 2, key = mine3 ? 'https://heading.local/t3/' + at : old;   // t3: from the Victoria files
     return (window.caches ? caches.open(MAPCACHE) : Promise.resolve(null)).then(function (c) {
       function kept(k) { return c ? c.match(k) : Promise.resolve(null); }
       function buf(h) { return h ? h.arrayBuffer() : null; }
       function store(d) { var id = mine3 ? VM && VM.id : cov === 2 && PM ? pmId : ''; return c.put(key, new Response(d.slice(0), id ? { headers:{ 'x-map':String(id) } } : undefined)); }
       function open() {
+        if (SV) return ofmSave();
         return ofmTemplate().then(function (t) { return fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)); })
-          .then(function (r) { if (!r.ok) bad = true; return r.ok ? r.arrayBuffer() : null; }).catch(function () { bad = true; return null; });
+          .then(function (r) { if (!r.ok) { bad = true; if (SV && tooMany(r)) slowDown(); } return r.ok ? r.arrayBuffer() : null; }).catch(function () { bad = true; return null; });
       }
-      function melb() { var p = PM; return p ? p.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }, function (e) { if (PM === p) PM = new pmtiles.PMTiles(new URL('melb.pmtiles', location.href).href); throw e; }) : Promise.reject(new Error('no file')); }   // 1.28: the reader remembers a failure for good, so it's started afresh, as with the Victoria files
+      // 1.30: while saving, OpenFreeMap's terms apply: no more than 4 requests at once, and at most 3,000 pieces and 50 MB in one save
+      function ofmSave() {
+        return ofmSlot().then(function () {
+          if (ofmUsed >= OFM_MAX || ofmBytes >= OFM_MB) { SV.cap++; bad = capped = true; ofmFree(); return null; }
+          ofmUsed++;
+          return ofmTemplate().then(function (t) { return fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)); })
+            .then(function (r) { if (!r.ok) { bad = true; if (tooMany(r)) slowDown(); return null; } return r.arrayBuffer(); })
+            .then(function (d) { if (d) ofmBytes += d.byteLength; ofmFree(); return d; }, function () { bad = true; ofmFree(); return null; });
+        });
+      }
+      function melb() { var p = PM; return p ? p.getZxy(z, x, y).then(function (r) { return r && r.data ? r.data : null; }, function (e) { if (tooMany(e)) { if (SV) slowDown(); throw e; } if (PM === p) PM = new pmtiles.PMTiles(new URL('melb.pmtiles', location.href).href); throw e; }) : Promise.reject(new Error('no file')); }   // 1.28: the reader remembers a failure for good, so it's started afresh, as with the Victoria files
       function missed() { bad = true; return null; }
       // Inside Victoria a piece that can't be fetched right now is tried again shortly (your saved roads are drawn meanwhile). It's not asked for anywhere else.
       function get() {
         if (cov === 2 && fresh && SV) {   // 1.29: saving for offline. The Melbourne file first; if it won't answer, look for it again (at most every 10 s), then OpenFreeMap
-          if (pmNone) { SV.ofm++; return open().then(function (d) { if (bad) SV.ofmBad++; return d; }); }
-          return melb().catch(function () { return pmSave().then(melb); }).catch(function () {
-            SV.melbBad++; SV.ofm++; return open().then(function (d) { if (bad) SV.ofmBad++; return d; });
+          if (pmNone) { SV.ofm++; return open().then(function (d) { if (bad && !capped) SV.ofmBad++; return d; }); }
+          return melb().catch(function (e) { if (tooMany(e)) throw e; return pmSave().then(melb); }).catch(function () {
+            SV.melbBad++; SV.ofm++; return open().then(function (d) { if (bad && !capped) SV.ofmBad++; return d; });
           });
         }
+        if (vic === 2 && mine3 && fresh && SV) return vicTile(z, x, y).then(function (d) { if (d && c) c.delete(old); return d; }, function () {   // 1.30: saving: OpenFreeMap when the Victoria file won't answer
+          SV.vicBad++; SV.ofm++; return open().then(function (d) { if (bad && !capped) SV.ofmBad++; return d; });
+        });
         if (cov === 2) return pmNone ? open() : melb().catch(missed);
         if (vic === 2) return !mine3 ? open() : vicTile(z, x, y).then(function (d) { if (d && c) c.delete(old); return d; }, function () { bad = partial = true; return kept(old).then(buf); });
         if (!vic) return open();
@@ -1249,7 +1274,11 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
           vicSeen[at] = 1; return melb().then(function (d) { if (d) return store(d); });
         }).catch(function () { vicSeen[at] = 0; });
       }
-      return (fresh ? Promise.resolve(null) : kept(key)).then(function (hit) {   // kept tiles show at once, without waiting for the map file
+      return (fresh === true ? Promise.resolve(null) : kept(key)).then(function (hit) {   // kept tiles show at once, without waiting for the map file
+        if (hit && fresh) {   // 1.30: saving, and this piece is already on the phone from the same map: keep it (Finish saving used to fetch all 5,050 again)
+          var want = mine3 ? VM && VM.id : cov === 2 ? pmId : '';
+          return want && hit.headers.get('x-map') === String(want) ? hit : null;
+        }
         if (hit) { renew(hit); return hit; }
         if (!mine3) return pmAgain().then(function () { return null; });
         return vicAgain().then(function () {
@@ -1670,10 +1699,28 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
         try { localStorage.setItem('hdMeta', JSON.stringify({ version:m.version, cells:m.cells, places:m.places })); } catch (e) {}
         return m;
       }).catch(function () { var m = JSON.parse(localStorage.getItem('hdMeta') || 'null'); if (!m) throw 0; return m; })   // 1.26: that one couldn't be read: the last good one
-      .then(function (m) { m.set = {}; m.cells.forEach(function (c) { m.set[c] = 1; }); LOCAL = m; })
+      .then(function (m) { m.set = {}; m.cells.forEach(function (c) { m.set[c] = 1; }); var was = LOCAL; LOCAL = m; if (was && was.version && was.version !== m.version) newMonth(); })
       .catch(function () { LOCAL = false; });
   }
   var metaReady = loadMeta();
+  // 1.30: a new month's road data turned up while Heading was open. It used to carry on with last month's squares until you restarted it.
+  // Each square you have is swapped for the new one as soon as it arrives (the old one is used meanwhile, so the sign never blanks),
+  // and the cameras, the state view and search load the new files next time they're used.
+  var cellVer = {};
+  function newMonth() {
+    farCams = null; wideState = 0; PLC = null; localLast = null;
+    Object.keys(localCells).forEach(function (k) { freshen(k); });
+  }
+  // the list is looked at again every 30 minutes while Heading is open, and on coming back to it after that long (the same file for everyone)
+  setInterval(function () { if (document.visibilityState === 'visible' && LOCAL && Date.now() - metaTryAt > 1800000) metaReady = loadMeta(); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && LOCAL && Date.now() - metaTryAt > 1800000) metaReady = loadMeta(); });
+  function freshen(k) {
+    if (localLoading[k] || !LOCAL || !LOCAL.set || !LOCAL.set[k]) return;
+    var v = LOCAL.version;
+    localLoading[k] = fetch('data/c/' + k + '.json?v=' + v).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .then(function (t) { var d = tidyCell(JSON.parse(t)); if (LOCAL.version === v) { localCells[k] = d; cellVer[k] = v; cellLate(); } delete localLoading[k]; return d; })
+      .catch(function () { delete localLoading[k]; return localCells[k] || null; });
+  }
   // 1.10: inside Victoria nothing about your position is ever sent online, even if the saved road data fails to load or a patch
   // of bush has no saved roads. The outline is up with the map tiles.
   function inVic(lat, lon) {
@@ -1735,7 +1782,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   function cellKey(lat, lon) { return Math.floor((lon + 180) * 10) + '_' + Math.floor((lat + 90) * 10); }
   function loadCell(k) {
-    if (localCells[k]) return Promise.resolve(localCells[k]);
+    if (localCells[k]) { if (cellVer[k] && cellVer[k] !== LOCAL.version) freshen(k); return Promise.resolve(localCells[k]); }
     if (!LOCAL.set[k]) return Promise.resolve(null);
     if (localLoading[k]) return localLoading[k];
     if (cellOff[k] && Date.now() < cellOff[k].at) return Promise.resolve(null);
@@ -1744,7 +1791,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       .then(function (r) { if (!r.ok) throw new Error('cell'); return r.text(); })
       .then(function (t) {
         try { var d = tidyCell(JSON.parse(t)); } catch (e) { cellBad(k); throw e; }
-        clearTimeout(abT); localCells[k] = d; delete cellOff[k]; delete localLoading[k]; return d;
+        clearTimeout(abT); localCells[k] = d; cellVer[k] = LOCAL.version; delete cellOff[k]; delete localLoading[k]; return d;
       })
       .catch(function () { clearTimeout(abT); delete localLoading[k]; return null; });
     return localLoading[k];
@@ -5087,12 +5134,14 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     function plan(z) { var n = Math.pow(2, z) - 1, p = z < 10 ? 1 : 0;   // 1.26: zoomed out, the pieces next to it as well. It used to fetch the whole world down to level 5: 1,365 pieces nobody looks at
       return { x0:Math.max(0, tx(BOX.w, z) - p), x1:Math.min(n, tx(BOX.e, z) + p), y0:Math.max(0, ty(BOX.n, z) - p), y1:Math.min(n, ty(BOX.s, z) + p) }; }
     function total() { var t = 0; for (var z = 5; z <= 14; z++) { var p = plan(z); t += (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1); } return t; }
-    function saveWhy(r) {   // 1.29: which part failed, in the last try
+    function saveWhy(r) {   // 1.29: which part failed, in the last try (1.30: the count of missing map pieces always comes first, then why)
       var t = [];
-      if (SV.ofmBad && SV.melbBad) t.push('Your site\u2019s Melbourne map file and OpenFreeMap both didn\u2019t answer for ' + Math.max(SV.ofmBad, SV.tile) + ' map pieces.');
-      else if (SV.ofmBad) t.push('OpenFreeMap didn\u2019t answer for ' + SV.ofmBad + ' map pieces.');
-      else if (SV.tile) t.push(SV.tile + ' map pieces didn\u2019t arrive.');
-      if (SV.melbBad && !SV.ofmBad) t.push('Your site\u2019s Melbourne map file didn\u2019t answer, so ' + SV.melbBad + ' pieces came from OpenFreeMap instead.');
+      if (SV.tile) t.push(SV.tile + ' map pieces didn\u2019t arrive.');
+      if (SV.ofmBad && (SV.melbBad || SV.vicBad)) t.push('Your site\u2019s map files and OpenFreeMap both didn\u2019t answer for some of them.');
+      else if (SV.ofmBad) t.push('OpenFreeMap didn\u2019t answer for ' + SV.ofmBad + ' of them.');
+      else if (SV.melbBad || SV.vicBad) t.push('Your site\u2019s map files didn\u2019t answer for ' + (SV.melbBad + SV.vicBad) + ' pieces, so they came from OpenFreeMap instead.');
+      if (SV.cap) t.push('OpenFreeMap allows 3,000 map pieces or 50 MB in one save, so Heading stopped asking it there.');
+      if (SV.slow) t.push('Your site asked Heading to slow down ' + SV.slow + (SV.slow === 1 ? ' time' : ' times') + ', so it waited and carried on.');
       if (SV.road) t.push(SV.road + ' road data squares didn\u2019t save.');
       if (SV.font) t.push(SV.font + ' letter files didn\u2019t save.');
       if (full) t.push('The phone is short of space.');
@@ -5107,19 +5156,19 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     go.addEventListener('click', function () {
       if (busy) { stop = true; return; }
       busy = savingOff = true; stop = false; go.textContent = 'Stop'; bar.style.display = 'block'; fill.style.width = '0';
-      SV = { melbBad:0, ofm:0, ofmBad:0, road:0, font:0, tile:0 }; info.textContent = 'Looking for the map files';
+      SV = { melbBad:0, vicBad:0, ofm:0, ofmBad:0, road:0, font:0, tile:0, slow:0, cap:0 }; slowUntil = 0; pace = 0; ofmUsed = ofmBytes = 0;   // 1.30: OpenFreeMap's allowance counts per save you start info.textContent = 'Looking for the map files';
       // 1.28: this month's list of road data first, or a refresh right after a new build saved last month's again
       Promise.race([Promise.all([loadMeta(), pmSave(true), vicCheck()]), new Promise(function (ok) { setTimeout(ok, 8000); })]).catch(function () {}).then(function () {
         var jobs = [], z, x, y, again = [], pass = 1;
         for (z = 5; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push([z, x, y]); }
-        ['Noto Sans Bold', 'Noto Sans Italic', 'Noto Sans Regular'].forEach(function (fnt) { Object.keys(LOCAL_FONT_RANGES).forEach(function (rg) { jobs.push(HL_FONTS.base + encodeURIComponent(fnt) + '/' + rg + '.pbf'); }); });
+        ['Noto Sans Bold', 'Noto Sans Italic', 'Noto Sans Regular'].forEach(function (fnt) { Object.keys(LOCAL_FONT_RANGES).forEach(function (rg) { jobs.unshift(HL_FONTS.base + encodeURIComponent(fnt) + '/' + rg + '.pbf'); }); });   // 1.30: the 18 small letter files first
         // 1.10: the road data too (road names, lights, cameras), so the signs and alerts work offline, not just the picture
         if (LOCAL && LOCAL.set) for (x = Math.floor((BOX.w + 180) * 10); x <= Math.floor((BOX.e + 180) * 10); x++) for (y = Math.floor((BOX.s + 90) * 10); y <= Math.floor((BOX.n + 90) * 10); y++)
           if (LOCAL.set[x + '_' + y]) jobs.unshift('data/c/' + x + '_' + y + '.json?v=' + LOCAL.version);
         if (LOCAL && LOCAL.set) { jobs.unshift('data/wide.json?v=' + LOCAL.version, 'data/cams.json?v=' + LOCAL.version); if (LOCAL.places) jobs.unshift('data/places.json?v=' + LOCAL.version, 'data/shapes.json?v=' + LOCAL.version); }   // state view and grouped cameras
         var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0, tok = 0; full = false;
         return new Promise(function (ok) {
-          function next() {
+          function next(waited) {
             if (stop || i >= jobs.length) {
               if (--live) return;
               if (!stop && !full && again.length && pass < 3) {   // 1.28: whatever failed is tried twice more by itself (1.29: after 5 s, then 20 s, looking for the map files again first)
@@ -5129,10 +5178,13 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
               }
               ok({ done:done, fail:fail, bytes:bytes, n:n }); return;
             }
+            // 1.30: your site said to slow down: everyone waits, then carries on a little slower
+            var hold = Math.max(slowUntil - Date.now(), waited ? 0 : pace);
+            if (hold > 0 && !stop) return setTimeout(function () { next(true); }, hold);
             var j = jobs[i++];
             // 1.29: road data is stored by the service worker a moment after it arrives on a slow line: give it a few seconds before calling it failed
             function stored(u, n) { return caches.match(u).then(function (h) { return h || (n > 0 ? new Promise(function (ok) { setTimeout(ok, 1000); }).then(function () { return stored(u, n - 1); }) : null); }); }
-            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return !/^data/.test(j) ? b : stored(new URL(j, location.href).href, 5).then(function (h) { if (!h) throw 0; return b; }); }) : hdTile(j[0], j[1], j[2], true))
+            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) { if (tooMany(r)) slowDown(); throw 0; } return r.arrayBuffer(); }).then(function (b) { return !/^data/.test(j) ? b : stored(new URL(j, location.href).href, 5).then(function (h) { if (!h) throw 0; return b; }); }) : hdTile(j[0], j[1], j[2], 'fill'))
               .then(function (b) { bytes += b.byteLength; done++; if (typeof j !== 'string') tok++; })
               .catch(function (e) { fail++; again.push(j); if (typeof j !== 'string') SV.tile++; else if (/^data/.test(j)) SV.road++; else SV.font++; if (e && e.name === 'QuotaExceededError') full = true;
                 // 1.29: 60 map pieces in a row from neither source means both are down: stop this pass rather than wait out every piece
@@ -5210,10 +5262,12 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     function arr(k) { try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; } }
     function items() { var n = 0; KEYS.forEach(function (k) { n += arr(k).length; }); return n; }
     function last() { return +localStorage.getItem('lastBackup') || 0; }
+    var rs = null; try { rs = sessionStorage.getItem('hdRestored'); sessionStorage.removeItem('hdRestored'); } catch (e) {}
     function info() {
       var n = items(), l = last();
       $('bkInfo').textContent = n + ' saved item' + (n === 1 ? '' : 's') + ' · ' + (l ? 'last backup ' + new Date(l).toLocaleDateString() : 'never backed up');
       $('bkDue').hidden = !(n > 0 && Date.now() - l > 30 * 864e5);
+      if (rs != null) $('bkInfo').textContent = 'Restored ' + rs + ' item' + (rs === '1' ? '' : 's') + ' from the backup. ' + $('bkInfo').textContent;   // 1.30: say that it worked
     }
     function backup() {
       var o = { app:'heading', v:1, date:new Date().toISOString() }, txt, name = 'Heading backup ' + new Date().toISOString().slice(0, 10) + '.json', f = null;
@@ -5238,12 +5292,22 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
         var o; try { o = JSON.parse(rd.result); } catch (e) { o = null; }
         if (!o || o.app !== 'heading') { alert('That is not a Heading backup file.'); return; }
         if (!confirm('Replace the saved cameras, lights, bumps and settings on this phone with this backup?')) return;
+        // 1.30: all or nothing. A write that failed (a full phone, say) used to be skipped without a word and the page reloaded
+        // as if it had worked, leaving half the old items and half the new. Now the old ones are put back and you're told.
+        var before = {}, n = 0;
+        KEYS.concat(['hdgSet']).forEach(function (k) { before[k] = localStorage.getItem(k); });
         try {
-          KEYS.forEach(function (k) { if (Array.isArray(o[k])) localStorage.setItem(k, JSON.stringify(o[k])); });
+          KEYS.forEach(function (k) { if (Array.isArray(o[k])) { localStorage.setItem(k, JSON.stringify(o[k])); n += o[k].length; } });
           if (o.hdgSet && typeof o.hdgSet === 'object') localStorage.setItem('hdgSet', JSON.stringify(o.hdgSet));
-        } catch (e) {}
+        } catch (e) {
+          Object.keys(before).forEach(function (k) { try { if (before[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, before[k]); } catch (x) {} });
+          alert('The backup couldn\u2019t be restored' + (e && e.name === 'QuotaExceededError' ? ' because the phone is short of space' : '') + '. Nothing on this phone was changed.');
+          return;
+        }
+        try { sessionStorage.setItem('hdRestored', String(n)); } catch (e) {}
         location.reload();
       };
+      rd.onerror = function () { alert('That file couldn\u2019t be read. Nothing on this phone was changed.'); };
       rd.readAsText(fl); this.value = '';
     });
     $('gear').addEventListener('click', info); $('gear2').addEventListener('click', info);
@@ -6405,8 +6469,21 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     });
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
+  // 1.30: Settings > Help > Watch the trailer. The video is only downloaded when you tap Play, never at launch or by the offline save
+  (function () {
+    var b = $('trlGo'); if (!b) return;
+    b.addEventListener('click', function () {
+      var v = document.createElement('video');
+      v.src = 'trailer.mp4'; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+      v.style.cssText = 'width:100%;max-height:70vh;border-radius:12px;background:#000;display:block';
+      v.addEventListener('error', function () { var w = $('trlWrap'); if (w) w.innerHTML = '<small>The trailer couldn\u2019t be loaded. It needs signal.</small>'; });
+      var w = $('trlWrap'); w.innerHTML = ''; w.appendChild(v);
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+    });
+    var box = $('trlBox'); if (box) box.addEventListener('toggle', function () { if (!box.open) { var v = box.querySelector('video'); if (v) v.pause(); } });
+  })();
   // 1.29: Settings > Help > Update list. Add each new version at the top of UPDATES.
-  var UPDATES = [["1.29","Not released yet",["Saving Melbourne for offline finishes even when your site's Melbourne map file doesn't answer: it looks for the file again and takes the missing pieces from OpenFreeMap. That is the same fixed area for everyone, so it says nothing about where you are.","A save that fails now says which part failed, instead of always blaming the connection.","The demo drive and the feature tour are gone.","The map comes back by itself if iPhone clears its graphics while Heading sits in the background. It used to stay blank until you reopened the app.","GPS and the compass start again when you come back from the lock screen or another app.","The camera alert sound is unlocked again on your first tap after coming back, so it can't play silently.","No text on the screen or in Settings can be highlighted any more. The search box still works.","Your street address and suburb were taken out of notes inside the app's code.","This update list."]],["1.28","26 Dec 2026",["Far fewer map redraws: about 15 to 26 a second while driving instead of 62, and 2 to 6 while stopped.","Road names are worked out once per road. That part went from 44% of the app's work to about 0.2%.","A road-data download that stalls is given up after 20 seconds and asked for again, so one stuck square can't freeze the sign, cameras and lights.","Cameras on the other side of a divided road no longer set off the full alert.","In a tunnel, the position estimate waits when the phone's shaking says you've stopped, instead of driving on without you.","Search understands St and La both ways, so St Kilda Road and La Trobe Street can be found.","Leaving a camera's road for 40 seconds and coming back counts as a new warning.","Map pieces you'd already kept are no longer thrown away when the map file is updated.","Sunset while the map was loading no longer leaves it in daytime colours."]],["1.27","25 Dec 2026",["Map files for the rest of Victoria, so the street-directory map works outside Melbourne too."]],["1.26","",["A fault in one part (odd map data, say) stays in that part: the compass, map, panel and camera alert carry on.","Handles a full phone: old map pictures go first, then the oldest pieces outside Melbourne.","Opening Heading with no signal (an underground car park) no longer leaves the map file unfound until the next start.","In a tunnel jam, the estimate waits at the far end for you.","Standing still, GPS drift and a trembling compass no longer move the map.","Search takes unit addresses like Unit 2, 10 Smith St or 2/10 Smith St.","A question box no longer freezes the map and the alerts.","Settings are saved straight away, not only when you next change something.","Shows when the road data and the Melbourne map were made.","Zoomed out, it no longer fetches map pieces for the whole world."]],["1.25","24 Dec 2026",["Every street name is placed by the app itself."]],["1.24","24 Dec 2026",["Lights, railway crossings, signs and bumps are drawn in the map itself, so street names sit over them instead of being covered.","Side streets that don't meet a main road carry on through the streets ahead, as you could drive them."]],["1.23","24 Dec 2026",["More map: the slim road sign moved to the bottom, because iOS blurs the strip under the clock."]],["1.22","24 Dec 2026",["More map layout: the same sign, panel, compass and alerts as one slim block, with the map filling the rest of the screen."]],["1.21","",["North up leans the way you're going on a steady idea of direction, so small wobbles and gentle bends don't swing it.","Map pieces that couldn't load are filled in when signal returns.","A road-data square that didn't arrive is tried again shortly.","One bad GPS reading on the move is covered by the tunnel estimate."]],["1.20","",["Named laneways are on the map. Named driveways and car parks are left off, like unnamed ones.","One camera icon, and a camera only counts when the road past it is yours by name. Before, 1 warning in 7 was for a camera on another road."]],["1.19","",["Only cameras on your road warn you.","Freeways are read the way the traffic runs, so the other side doesn't count.","Going round a roundabout, the street across no longer flashes up.","Just past an exit, it waits to see which way you went."]],["1.18","",["Big road-matching rework: it remembers the pieces of road it's following, so hairpins, divided roads and roads side by side stay right.","GPS jumps you couldn't have driven are tidied before anything uses them.","Exits are measured along the freeway itself, so one round a bend isn't short or missing.","Ramps named like roads are treated as ramps, and service roads need to be clearly nearer to win.","No speed limit is shown on a ramp rather than the freeway's.","Typing a place's whole name puts that place first in search."]],["1.17","",["Freeway ramps are recognised, so the sign no longer reads them as off road.","Labels are fitted again when the text beside them grows, and a name too long for one line goes on two, never cut off.","Unnamed service lanes (alleys, driveways, car-park aisles) aren't drawn, as in Melway."]],["1.16","",["Sideways layout: the same app laid out for a wide screen.","Search for shops, food, parks, schools and more across Victoria.","Another camera just past one is covered by the same warning instead of buzzing again.","Big intersections with several sets of lights count as one.","The road follower was rewritten and checked on real Melbourne roads.","Asks iPhone not to clear the saved map and roads when space runs short.","Reopening somewhere else while stopped starts fresh instead of keeping the old road."]],["1.15","",["The sign fades softly from one name to the next.","Distances count down in calm steps: 0.1 km from 1 km, 50 m down to 300 m, then 10 m.","Stopped at lights, it keeps the way you were driving instead of the car-confused compass."]],["1.14","",["The panel holds one thing at a time until you've really passed it, then moves to the next.","Stopped reads 0 km/h, not 1.","The suburb label no longer flips back and forth along a border.","Short GPS wobbles no longer blank the sign, and drifting beside your road at speed isn't counted as leaving it."]],["1.13","",["State view like the Melway state map: every main road in Victoria from your own data when zoomed right out."]],["1.12","",["Fixed iOS 26 leaving an empty strip at the top of the installed app.","The panel keeps its place when there's nothing ahead, so the map never changes size.","Street names sit beside the road, just above the line, as in a Melway.","Long names on the road sign shrink to fit."]],["1.11","",["Opens from the copy saved on the phone and checks for a newer version, with an Update button.","Follows the road in front of you round its bends.","Pedestrian lights get their own symbol."]],["1.10","",["The road data (names, lights, cameras) is saved for offline use along with the map.","Inside Victoria nothing about your position is sent online, even if the saved road data fails to load.","Keeps the screen on again each time you come back to the app.","The road name comes back as soon as GPS does.","Every kind of panel is exactly the same height."]],["1.09","",["No notes were kept for this version."]],["1.08","",["The panel keeps one height, with long names shrunk onto one line.","Lights and roundabouts up to 1.5 km ahead can be named."]],["1.07","",["No notes were kept for this version."]],["1.06","",["Melway-style symbols for lights and roundabouts in the panel.","The settings button and status dot fade out of the way of a camera alert.","The suburb label always shows the whole name."]],["1.05","",["The map comes from your own map file on your site (Melbourne)."]],["1.04","",["No notes were kept for this version."]],["1.03","",["More streets and names on the map, like a Melway page.","The road named at lights or a roundabout is the one that actually crosses there."]],["1.02","",["Opening one Settings section closes the others, sliding shut.","New default settings applied once."]],["1.01","",["Settings main sections and sub-sections look clearly different.","Version numbers go up by 0.01 from here."]],["1.0","",["The map rebuilt on one engine, with smarter road matching.","Lights and roundabouts ahead follow the road you're on, round its bends, up to 1.5 km.","Settings in folding sections with an X that saves and closes."]],["Before 1.0","Test builds",["The first test builds set up the basics: the compass strip, the big street sign and the north-up map.","Offline road data for all of Victoria, rebuilt automatically on GitHub.","Fixed camera alerts with the buzzer from 750 m and 300 m, playing over Spotify.","Traffic lights, speed bumps, freeway exit warnings, your own cameras, the street-directory map look and Settings switches.","Each test build's own changes weren't kept."]]];
+  var UPDATES = [["1.30", "Not released yet", ["Saving Melbourne for offline no longer leaves map pieces and letter files missing. Your site answers “too many requests” when thousands of pieces are asked for at once, and Heading now waits and slows down instead of counting them as failed.", "Finish saving only fetches what’s still missing. It used to download all 5,050 files again, which made it worse.", "Map pieces for the rest of Victoria fall back to OpenFreeMap during a save, as Melbourne’s already did.", "The letter files are saved first.","Saving keeps to OpenFreeMap’s rules: at most 4 requests at once, and 3,000 map pieces or 50 MB in one save. Your own Melbourne file does the rest.", "A new month’s road data is picked up while Heading is open (it checks every 30 minutes). It used to wait until you restarted the app.", "Restoring a backup either works fully or changes nothing, and tells you which.", "Watch the trailer in Settings > Help. It only downloads when you tap Play.", "Exit names from the next monthly road-data build drop words like “off ramp” and “exit”."]],["1.29","26 Dec 2026",["Saving Melbourne for offline finishes even when your site's Melbourne map file doesn't answer: it looks for the file again and takes the missing pieces from OpenFreeMap. That is the same fixed area for everyone, so it says nothing about where you are.","A save that fails now says which part failed, instead of always blaming the connection.","The demo drive and the feature tour are gone.","The map comes back by itself if iPhone clears its graphics while Heading sits in the background. It used to stay blank until you reopened the app.","GPS and the compass start again when you come back from the lock screen or another app.","The camera alert sound is unlocked again on your first tap after coming back, so it can't play silently.","No text on the screen or in Settings can be highlighted any more. The search box still works.","Your street address and suburb were taken out of notes inside the app's code.","This update list."]],["1.28","26 Dec 2026",["Far fewer map redraws: about 15 to 26 a second while driving instead of 62, and 2 to 6 while stopped.","Road names are worked out once per road. That part went from 44% of the app's work to about 0.2%.","A road-data download that stalls is given up after 20 seconds and asked for again, so one stuck square can't freeze the sign, cameras and lights.","Cameras on the other side of a divided road no longer set off the full alert.","In a tunnel, the position estimate waits when the phone's shaking says you've stopped, instead of driving on without you.","Search understands St and La both ways, so St Kilda Road and La Trobe Street can be found.","Leaving a camera's road for 40 seconds and coming back counts as a new warning.","Map pieces you'd already kept are no longer thrown away when the map file is updated.","Sunset while the map was loading no longer leaves it in daytime colours."]],["1.27","25 Dec 2026",["Map files for the rest of Victoria, so the street-directory map works outside Melbourne too."]],["1.26","",["A fault in one part (odd map data, say) stays in that part: the compass, map, panel and camera alert carry on.","Handles a full phone: old map pictures go first, then the oldest pieces outside Melbourne.","Opening Heading with no signal (an underground car park) no longer leaves the map file unfound until the next start.","In a tunnel jam, the estimate waits at the far end for you.","Standing still, GPS drift and a trembling compass no longer move the map.","Search takes unit addresses like Unit 2, 10 Smith St or 2/10 Smith St.","A question box no longer freezes the map and the alerts.","Settings are saved straight away, not only when you next change something.","Shows when the road data and the Melbourne map were made.","Zoomed out, it no longer fetches map pieces for the whole world."]],["1.25","24 Dec 2026",["Every street name is placed by the app itself."]],["1.24","24 Dec 2026",["Lights, railway crossings, signs and bumps are drawn in the map itself, so street names sit over them instead of being covered.","Side streets that don't meet a main road carry on through the streets ahead, as you could drive them."]],["1.23","24 Dec 2026",["More map: the slim road sign moved to the bottom, because iOS blurs the strip under the clock."]],["1.22","24 Dec 2026",["More map layout: the same sign, panel, compass and alerts as one slim block, with the map filling the rest of the screen."]],["1.21","",["North up leans the way you're going on a steady idea of direction, so small wobbles and gentle bends don't swing it.","Map pieces that couldn't load are filled in when signal returns.","A road-data square that didn't arrive is tried again shortly.","One bad GPS reading on the move is covered by the tunnel estimate."]],["1.20","",["Named laneways are on the map. Named driveways and car parks are left off, like unnamed ones.","One camera icon, and a camera only counts when the road past it is yours by name. Before, 1 warning in 7 was for a camera on another road."]],["1.19","",["Only cameras on your road warn you.","Freeways are read the way the traffic runs, so the other side doesn't count.","Going round a roundabout, the street across no longer flashes up.","Just past an exit, it waits to see which way you went."]],["1.18","",["Big road-matching rework: it remembers the pieces of road it's following, so hairpins, divided roads and roads side by side stay right.","GPS jumps you couldn't have driven are tidied before anything uses them.","Exits are measured along the freeway itself, so one round a bend isn't short or missing.","Ramps named like roads are treated as ramps, and service roads need to be clearly nearer to win.","No speed limit is shown on a ramp rather than the freeway's.","Typing a place's whole name puts that place first in search."]],["1.17","",["Freeway ramps are recognised, so the sign no longer reads them as off road.","Labels are fitted again when the text beside them grows, and a name too long for one line goes on two, never cut off.","Unnamed service lanes (alleys, driveways, car-park aisles) aren't drawn, as in Melway."]],["1.16","",["Sideways layout: the same app laid out for a wide screen.","Search for shops, food, parks, schools and more across Victoria.","Another camera just past one is covered by the same warning instead of buzzing again.","Big intersections with several sets of lights count as one.","The road follower was rewritten and checked on real Melbourne roads.","Asks iPhone not to clear the saved map and roads when space runs short.","Reopening somewhere else while stopped starts fresh instead of keeping the old road."]],["1.15","",["The sign fades softly from one name to the next.","Distances count down in calm steps: 0.1 km from 1 km, 50 m down to 300 m, then 10 m.","Stopped at lights, it keeps the way you were driving instead of the car-confused compass."]],["1.14","",["The panel holds one thing at a time until you've really passed it, then moves to the next.","Stopped reads 0 km/h, not 1.","The suburb label no longer flips back and forth along a border.","Short GPS wobbles no longer blank the sign, and drifting beside your road at speed isn't counted as leaving it."]],["1.13","",["State view like the Melway state map: every main road in Victoria from your own data when zoomed right out."]],["1.12","",["Fixed iOS 26 leaving an empty strip at the top of the installed app.","The panel keeps its place when there's nothing ahead, so the map never changes size.","Street names sit beside the road, just above the line, as in a Melway.","Long names on the road sign shrink to fit."]],["1.11","",["Opens from the copy saved on the phone and checks for a newer version, with an Update button.","Follows the road in front of you round its bends.","Pedestrian lights get their own symbol."]],["1.10","",["The road data (names, lights, cameras) is saved for offline use along with the map.","Inside Victoria nothing about your position is sent online, even if the saved road data fails to load.","Keeps the screen on again each time you come back to the app.","The road name comes back as soon as GPS does.","Every kind of panel is exactly the same height."]],["1.09","",["No notes were kept for this version."]],["1.08","",["The panel keeps one height, with long names shrunk onto one line.","Lights and roundabouts up to 1.5 km ahead can be named."]],["1.07","",["No notes were kept for this version."]],["1.06","",["Melway-style symbols for lights and roundabouts in the panel.","The settings button and status dot fade out of the way of a camera alert.","The suburb label always shows the whole name."]],["1.05","",["The map comes from your own map file on your site (Melbourne)."]],["1.04","",["No notes were kept for this version."]],["1.03","",["More streets and names on the map, like a Melway page.","The road named at lights or a roundabout is the one that actually crosses there."]],["1.02","",["Opening one Settings section closes the others, sliding shut.","New default settings applied once."]],["1.01","",["Settings main sections and sub-sections look clearly different.","Version numbers go up by 0.01 from here."]],["1.0","",["The map rebuilt on one engine, with smarter road matching.","Lights and roundabouts ahead follow the road you're on, round its bends, up to 1.5 km.","Settings in folding sections with an X that saves and closes."]],["Before 1.0","Test builds",["The first test builds set up the basics: the compass strip, the big street sign and the north-up map.","Offline road data for all of Victoria, rebuilt automatically on GitHub.","Fixed camera alerts with the buzzer from 750 m and 300 m, playing over Spotify.","Traffic lights, speed bumps, freeway exit warnings, your own cameras, the street-directory map look and Settings switches.","Each test build's own changes weren't kept."]]];
   (function () {
     var box = $('updList'); if (!box) return;
     UPDATES.forEach(function (u) {

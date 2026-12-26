@@ -815,6 +815,11 @@ def clean_dest(n):
     if m:
         n = m.group(1)
     n = re.sub(r'[\s-]*\b(?:off|on)?[\s-]*ramp(?:\s+off?)?$', '', n, flags=re.I).strip()
+    # 1.30: the other ways ramps get named: "Off ramp to Smith St", "Smith St (off ramp)", "Exit 12 Smith St", "Smith St off", "Smith St Exit"
+    n = re.sub(r'\s*\((?:on|off|exit)?[\s-]*ramp\)$', '', n, flags=re.I)
+    n = re.sub(r'^(?:on|off|exit)[\s-]*ramp\s+(?:to\s+)?', '', n, flags=re.I)
+    n = re.sub(r'^exit\s+\d+[a-z]?\s*[-:]?\s*', '', n, flags=re.I)
+    n = re.sub(r'(?<!drop)\s+(?:off|exit)$', '', n, flags=re.I).strip()
     if re.match(r'^(rest area|service centre|truck parking)', n, re.I):
         n = n[:1].upper() + n[1:].lower() if n.islower() else n
         n = re.sub(r'^rest area', 'Rest Area', re.sub(r'^service centre', 'Service Centre', n, flags=re.I), flags=re.I)
