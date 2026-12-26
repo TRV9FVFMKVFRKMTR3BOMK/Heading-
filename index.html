@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Heading">
 <link rel="apple-touch-icon" href="IMG_9808.png">
-<title>Heading · 1.28</title>
+<title>Heading · 1.29</title>
 <link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css'">
 <script>if (navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))) document.documentElement.classList.add('app');</script>
 <style>
@@ -93,7 +93,9 @@
   /* Upcoming-road information lives below the map, keeping the map itself clear. */
   #ahead { display:none; }
   #main { flex:none; padding:7px 12px 3px; display:flex; flex-direction:column; gap:7px; }
-  #mapwrap, #mapwrap * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  /* 1.29: nothing on screen can be highlighted or long-pressed into a copy menu (it was only the map before, so the bearing, signs and panels could be selected); boxes you type in still can */
+  html, body, body * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  input[type=search], input[type=text], textarea, [contenteditable] { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
   #sign { position:relative; width:100%; background:var(--sign); color:var(--signink); border:3px solid var(--edge); border-radius:10px;
     padding:8px 10px; text-align:center; }
   @keyframes signpulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,0,0); border-color:#fff; }
@@ -125,10 +127,6 @@
   #arBar button { font:inherit; font-size:15px; font-weight:700; padding:10px 13px; border-radius:12px; border:0; background:rgba(255,255,255,.22); color:#fff; }
   #arBar button.x { background:#e63946; }
   #arMsg { position:absolute; left:20px; right:20px; top:38%; text-align:center; color:#fff; font-size:18px; background:rgba(0,0,0,.65); padding:14px; border-radius:12px; display:none; }
-  #demoBar { position:fixed; left:10px; right:10px; top:calc(env(safe-area-inset-top,0px) + 8px); z-index:2000; background:#6a1b9a; color:#fff; border-radius:12px; padding:8px 10px; display:none; align-items:center; gap:8px; font-weight:800; font-size:14px; box-shadow:0 2px 10px rgba(0,0,0,.4); }
-  #demoBar span { flex:1; }
-  #demoBar button { font:inherit; font-size:14px; font-weight:800; padding:7px 11px; border-radius:9px; border:0; background:rgba(255,255,255,.25); color:#fff; }
-  #demoBar button.x { background:#e63946; }
   #structTag { display:none; font-size:13px; line-height:1.15; font-weight:800; color:#ffd23f; white-space:nowrap; letter-spacing:.02em; }
   #sign.struct #structTag { display:block; }
   #sign.struct #currentLabel { display:none; }
@@ -358,6 +356,14 @@
   #settings details.sub > summary { font-size:18px; font-weight:700; padding:13px 30px 13px 4px; }
   #settings details.sub[open] { padding-bottom:10px; }
   #settings details.sub .card { margin-top:0; background:rgba(0,0,0,.18); }
+  /* 1.29: the update list, one fold per version */
+  #updList details { border-top:1px solid rgba(255,255,255,.1); }
+  #updList details:first-child { border-top:0; }
+  #updList summary { font-size:16px; font-weight:700; padding:10px 4px; list-style:none; cursor:pointer; }
+  #updList summary::-webkit-details-marker { display:none; }
+  #updList summary small { font-weight:600; opacity:.6; margin-left:8px; font-size:13px; }
+  #updList ul { margin:0 0 10px; padding-left:20px; }
+  #updList li { font-size:14px; line-height:1.4; opacity:.9; margin:4px 0; }
   #setDone { display:none !important; }   /* the X at the top saves and closes */
   /* top-level sections: big tile with a coloured icon; sub-sections: indented, smaller, with a coloured rule */
   #settings details.grp { border:1.5px solid rgba(255,255,255,.08); }
@@ -450,8 +456,7 @@
     #srch { left:calc(var(--il) + 10px); right:calc(var(--ir) + 10px); top:8px; }
     #srchList { max-height:36vh; }
     #srchNote { margin-top:5px; }
-    #demoBar { left:calc(var(--il) + 10px); right:calc(var(--ir) + 10px); top:56px; }
-    body.lefty #camalert, body.lefty #mapwrap #gear2, body.lefty #limit { left:auto; right:calc(var(--ir) + 8px); }
+      body.lefty #camalert, body.lefty #mapwrap #gear2, body.lefty #limit { left:auto; right:calc(var(--ir) + 8px); }
     body.lefty #mapwrap #arBtn { left:auto; right:calc(var(--ir) + 56px); } body.lefty #hlLock { left:auto; right:calc(var(--ir) + 104px); }
     body.lefty #radar { left:auto; right:calc(var(--ir) + 72px); }
     body.lefty #recentre, body.lefty #mapbtns, body.lefty #spider { right:auto; left:calc(var(--il) + 8px); }
@@ -516,7 +521,7 @@
     body.big #limit, body.big #radar, body.big #spider { margin-top:calc(var(--tc) - 8px); }
     body.big #mapwrap #arBtn, body.big #hlLock { top:calc(var(--tc) + 46px); } body.big #srchMsg { top:calc(var(--tc) + 48px); } body.big #credit { top:var(--tc); }
     body.big #srch { top:var(--tc); }
-    body.big #demoBar { position:absolute; top:auto; bottom:calc(106px + var(--bb)); } body.big:has(#demoBar[style*="flex"]) #recentre { bottom:calc(166px + var(--bb)); }
+
     html.app body.big #camGlow { bottom:auto; height:100vh; }
     /* the camera alert flashes like it always has, a little smaller */
     body.big #camalert { padding:5px 12px 6px; left:8px; top:var(--tc); } body.big.lefty #camalert { left:auto; right:8px; }
@@ -569,7 +574,6 @@
   <button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" stroke-width="3.6"/><g stroke-width="3.5"><path d="M12 5.4V2.2M12 21.800v-3.200M18.600 12h3.200M2.200 12h3.200M16.670 7.330l2.260-2.260M5.070 18.930l2.260-2.260M16.670 16.670l2.260 2.260M5.070 5.070l2.260 2.260"/></g></g></svg></button>
 </div>
 <div id="ar" hidden><video id="arVid" playsinline muted autoplay></video><canvas id="arCv"></canvas><div id="arTop"><div id="arRoad"></div><div id="arSpd"></div></div><div id="arMsg"></div><div id="arBar"><button id="arClose" class="x">Close</button><button data-ar="z-">Zoom &minus;</button><button data-ar="z+">Zoom +</button><button data-ar="h-">Horizon &uarr;</button><button data-ar="h+">Horizon &darr;</button></div></div>
-<div id="demoBar"><span id="demoTxt">DEMO DRIVE</span><button id="demoSlow">Slower</button><button id="demoFast">Faster</button><button id="demoStop" class="x">Stop</button></div>
 <div id="camGlow"></div><div id="redTint"></div>
 <div id="whereSheet" hidden><div class="box"><small id="wHead" style="margin-top:0">YOU ARE ON</small><b id="wRoad"></b><small>SUBURB</small><b id="wSub"></b><small>NEAREST CROSS STREET</small><b id="wCross"></b><small>POSITION</small><b id="wPos" style="font-size:19px"></b><button id="wClose">Close</button></div></div>
 <div id="srch" hidden>
@@ -614,7 +618,7 @@
     <label class="row"><span>Median gaps</span><input type="checkbox" data-k="gaps"></label>
     <label class="row"><span>Speed bumps</span><input type="checkbox" data-k="bumps"></label>
     <label class="row"><span>Stop and give-way signs<small>Shown when zoomed in close</small></span><input type="checkbox" data-k="stops"></label>
-    <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Eltham Library&rdquo; in the suburb label</small></span><input type="checkbox" data-k="landmarks"></label>
+    <label class="row"><span>Landmark names<small>Shows &ldquo;Passing &middot; Town Library&rdquo; in the suburb label</small></span><input type="checkbox" data-k="landmarks"></label>
       </div>
     </details>
     <details class="sub"><summary>Exploring and search<small>Double-tap search, panning, crosshair, tap a street</small></summary>
@@ -680,15 +684,7 @@
       </div>
     </details>
   </details>
-  <details class="grp" style="--acc:#3a8f8f"><summary><i class="gi">❓</i><b>Help</b><small>Demo drive, status dot, version</small></summary>
-    <details class="sub"><summary>Demo drive</summary>
-      <div class="card">
-    <div class="row" style="border:0;display:block"><small>Preview the app without driving. It simulates a drive along a main road near you using your saved road data, so you can see the sign, next road, junction diagram, cameras and radar. Real GPS is ignored until you stop it.</small>
-      <div class="bk"><button id="demoBtn">Preview a demo drive</button></div>
-      <small style="display:block;margin-top:10px">Feature tour: a made-up two-kilometre drive on a main road near you that shows every alert in turn: landmark, speed camera, speed limit, traffic lights (with a stop), pedestrian lights, tunnel, roundabout and speed bump. The made-up items are only in the tour and only on this phone; your settings come back as they were when it ends.</small>
-      <div class="bk"><button id="tourBtn">Start the feature tour</button></div></div>
-      </div>
-    </details>
+  <details class="grp" style="--acc:#3a8f8f"><summary><i class="gi">❓</i><b>Help</b><small>Status dot, version, update list</small></summary>
     <details class="sub"><summary>About</summary>
       <div class="card">
   <p style="font-size:12px;opacity:.6;margin:12px 0 0;line-height:1.45">Status dot (top-left of the map): green = all good, grey = waiting for GPS, amber = loading or weak GPS, orange = street directory map failed so Standard is showing, red = GPS blocked or map data unavailable. Tap the dot for details.<br><br>Map data © OpenStreetMap contributors. Street directory tiles: OpenFreeMap, © OpenMapTiles. Traffic camera locations come from OpenStreetMap contributors.</p>
@@ -696,6 +692,9 @@
   <p id="ageLine" style="font-size:12px;opacity:.75;margin:0 0 4px"></p>
   <p id="scrLine" style="font-size:12px;opacity:.55;margin:0 0 12px"></p>
       </div>
+    </details>
+    <details class="sub"><summary>Update list<small>Every version and what it changed</small></summary>
+      <div class="card" id="updList"></div>
     </details>
   </details>
   <button id="setDone" hidden>Done</button>
@@ -759,7 +758,27 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       maxZoom:20.5, maxPitch:0, renderWorldCopies:false,
       transformRequest:function (url, type) { return type === 'Glyphs' ? { url:glyphFix(url) } : undefined; } });
     gm.on('styleimagemissing', function (e) { var f = window.HL_IMAGES[e.id]; if (f) try { f(gm, e.id); } catch (x) {} });
-    gm.on('style.load', function () { try { if (!gm.getSource('hd-ov')) { gm.addSource('hd-ov', { type:'geojson', data:ovData }); gm.addLayer(OVL[0]); gm.addLayer(OVL[1]); } } catch (x) {} self._paint(); });
+    // 1.29: iPhone can drop the map's graphics while Heading sits in the background. MapLibre keeps no style until they come
+    // back, so the app's own map calls are skipped meanwhile (they used to throw), the latest roads, names and signs are put back
+    // when the graphics return, and if they don't come back within a few seconds of Heading being on screen, the page reloads once.
+    this.lost = 0;
+    ['getSource', 'getLayer', 'setPaintProperty', 'setLayoutProperty', 'setFilter', 'addSource', 'addLayer', 'removeLayer', 'removeSource', 'moveLayer',
+     'querySourceFeatures', 'queryRenderedFeatures', 'addImage', 'hasImage', 'removeImage', 'updateImage', 'setFeatureState', 'getStyle'].forEach(function (m) {
+      var f = gm[m]; if (typeof f !== 'function') return;
+      gm[m] = function () { if (!gm.style) return /^query/.test(m) ? [] : (m === 'hasImage' ? false : undefined); return f.apply(gm, arguments); };
+    });
+    var lc = null, back = false, tries = 0;
+    try { lc = gm.painter.context.gl.getExtension('WEBGL_lose_context'); } catch (x) {}
+    function backNow() { if (!back) return; back = false; try { var s = gm.getSource('hd-ov'); if (s) s.setData(ovData); } catch (x) {} self._paint(); document.dispatchEvent(new Event('hd-map-back')); }
+    gm.on('webglcontextlost', function () { self.lost = Date.now(); tries = 0; });
+    gm.on('webglcontextrestored', function () { self.lost = 0; back = true; gm.once('idle', backNow); });
+    setInterval(function () {
+      if (!self.lost || document.visibilityState !== 'visible' || Date.now() - self.lost < 4000) return;
+      tries++;
+      if (tries === 1) { try { if (lc) lc.restoreContext(); } catch (x) {} return; }
+      if (tries >= 4) { var t = +sessionStorage.getItem('hdGlReload') || 0; if (Date.now() - t > 180000) { sessionStorage.setItem('hdGlReload', String(Date.now())); location.reload(); } }
+    }, 2000);
+    gm.on('style.load', function () { try { if (!gm.getSource('hd-ov')) { gm.addSource('hd-ov', { type:'geojson', data:ovData }); gm.addLayer(OVL[0]); gm.addLayer(OVL[1]); } } catch (x) {} self._paint(); backNow(); });
     this.dragging = { enable:function () { gm.dragPan.enable(); }, disable:function () { gm.dragPan.disable(); } };
     // A finger (or mouse) on the map: the app holds off moving the camera so the drag isn't cancelled.
     this.touching = false;
@@ -951,7 +970,6 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   var S0 = JSON.stringify(S);
   function saveS() {
     var o = S;
-    if (demo && demo.tour) { o = {}; Object.keys(S).forEach(function (k) { o[k] = S[k]; }); TOUR_KEYS.forEach(function (k) { if (S[k] === true) o[k] = demo.tour.save[k]; }); }   // the tour switches these on for a while: yours are what's saved
     try { localStorage.setItem('hdgSet', JSON.stringify(o)); } catch (e) {}
   }
   var dirOn = false, styleNote = '', started = false, styleAtLoad = S.style;
@@ -1104,6 +1122,13 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   pmReady = pmCheck();
   // 1.26: opened with no signal (an underground car park), the map file couldn't be found and wasn't looked for again until the next start.
   function pmAgain() { if (!PM && !pmNone && Date.now() - pmAt > 15000) pmReady = pmCheck(); return pmReady; }
+  // 1.29: while saving for offline. A save asks for thousands of pieces in seconds: when the file didn't answer, every Melbourne piece failed
+  // at once and the two retries came before it was looked for again, so the whole save failed with "Could not reach the map server".
+  var SV = null, pmSaveAt = 0, pmSaveP = null;
+  function pmSave(force) {
+    if (force || !pmSaveP || Date.now() - pmSaveAt > 10000) { pmSaveAt = Date.now(); pmNone = false; pmSaveP = pmReady = pmCheck(); }
+    return pmSaveP;
+  }
   // 1.27: the rest of Victoria. The monthly build cuts it into strips (vic-228.pmtiles is column 228 at zoom 8; vic-low is zoomed right
   // out), so one bad strip can't take the others with it, and lists them in vic.json. Looked for when a piece outside Melbourne is needed.
   var VM = null, VP = {}, vicReady = null, vicAt = 0, vicNone = pmNone, vicSeen = {};
@@ -1198,6 +1223,12 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
       function missed() { bad = true; return null; }
       // Inside Victoria a piece that can't be fetched right now is tried again shortly (your saved roads are drawn meanwhile). It's not asked for anywhere else.
       function get() {
+        if (cov === 2 && fresh && SV) {   // 1.29: saving for offline. The Melbourne file first; if it won't answer, look for it again (at most every 10 s), then OpenFreeMap
+          if (pmNone) { SV.ofm++; return open().then(function (d) { if (bad) SV.ofmBad++; return d; }); }
+          return melb().catch(function () { return pmSave().then(melb); }).catch(function () {
+            SV.melbBad++; SV.ofm++; return open().then(function (d) { if (bad) SV.ofmBad++; return d; });
+          });
+        }
         if (cov === 2) return pmNone ? open() : melb().catch(missed);
         if (vic === 2) return !mine3 ? open() : vicTile(z, x, y).then(function (d) { if (d && c) c.delete(old); return d; }, function () { bad = partial = true; return kept(old).then(buf); });
         if (!vic) return open();
@@ -1901,7 +1932,7 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
   }
   // Nearest suburb / town centre from the saved data (approximate near suburb borders).
   var placeList = [], shownSuburb = '';
-  // ---- Landmark names: "Passing · Eltham Library" in the suburb label for a few seconds ----
+  // ---- Landmark names: "Passing · Town Library" in the suburb label for a few seconds ----
   var landList = [], lmShown = '', lmUntil = 0;
   // 1.06: the suburb label always shows the whole name: it shrinks the text first, then shortens
   // North/South/East/West etc. ("Watsonia North" → "Watsonia N") rather than cutting it off with "…".
@@ -2412,7 +2443,6 @@ if (!window.pmtiles) document.write('<script src="https://cdn.jsdelivr.net/npm/p
     for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) keys.push((cx + dx) + '_' + (cy + dy));
     cellsSoon(keys, 1500, cellLate).then(function (cells) {
       if (snapWays.length && !cells.some(Boolean) && keys.some(function (k) { return LOCAL.set[k]; })) { lostAgain(keys); return; }   // 1.28: nothing has come yet: what's there stays until something does
-      if (demo && demo.tour) cells = tourCells(cells);   // 1.09: feature tour swaps in its made-up items
       var NAMES = ['secondary', 'primary', 'trunk', 'motorway'];
       var dLat = R / 111320, dLon = dLat / Math.cos(lat * Math.PI / 180);
       var rmp = [], lms = [], sgs = [], strs = [], els = [], bs = [], lvs = [], cl = [], js = [], gs = [], ts = [], cs = [], xs = [], seen = {}, rk = {}, minor = [], pl = [];
@@ -4369,7 +4399,7 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
   var lookN = 0;
   function closeSearch() { $('srch').hidden = true; $('srchIn').blur(); }
   function parseQ(q) {
-    q = q.replace(/^\s*(?:unit|u|flat|apt|apartment|shop|suite|villa)\.?\s*\d+[a-z]?\s*[\/, ]\s*(?=\d)/i, '');   // 1.26: Unit 2, 62 Beard St and 2/62 Beard St are both number 62
+    q = q.replace(/^\s*(?:unit|u|flat|apt|apartment|shop|suite|villa)\.?\s*\d+[a-z]?\s*[\/, ]\s*(?=\d)/i, '');   // 1.26: Unit 2, 10 Smith St and 2/10 Smith St are both number 10
     var m = /^\s*(\d+[a-z]?)(?:\s*([\/,-])\s*(\d+[a-z]?)(?:\s*-\s*\d+[a-z]?)?)?\s+(.*)$/i.exec(q), num = null;
     if (m) { num = (m[2] === '/' || m[2] === ',' ? m[3] : m[1]).toLowerCase(); q = m[4]; }
     return { num:num, toks:nmWords(q) };
@@ -4612,7 +4642,7 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     var full = base.filter(function (x) { var q_ = d.nn[x.n].trim(); return q_ === raw || (where && (q_ + ' ' + nz(where.name)) === raw); });
     if (full.length && full.length <= 3 && raw.indexOf(' ') > 0) full.forEach(function (x) { x.s = -2; });
     function order(L) { return L.sort(function (a, b) { return a.s - b.s || a.w - b.w; }); }
-    // the name including the suburb ("Eltham Library") comes first, then the same thing round that suburb
+    // the name including the suburb ("Town Library") comes first, then the same thing round that suburb
     var own = where ? A.filter(function (x) { return x.r === 0; }).sort(function (a, b) { return (b.e ? 1 : 0) - (a.e ? 1 : 0) || a.d - b.d; }).slice(0, 3) : [];
     own.concat(order(base)).forEach(function (x) { if (!seen[x.i] && res.rows.length < 60) { seen[x.i] = 1; var o = d.at(x.i); o.r = x.r; o.d = dist(at.lat, at.lon, o.lat, o.lon); res.rows.push(o); } });
     if (kind && !d.sub[whole]) res.subs = [];   // "bar" means bars, not Barringo
@@ -4885,8 +4915,17 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     ['deviceorientationabsolute', 'deviceorientation'].forEach(function (t) { window.removeEventListener(t, onOrient, true); window.addEventListener(t, onOrient, true); });
     if (sensOn) return; sensOn = true;
     window.addEventListener('devicemotion', onShake, true);   // the same permission as the compass: nothing extra to allow
-    if (navigator.geolocation) {
-      navigator.geolocation.watchPosition(onReal, function (err) {
+    watchGps();
+    keepAwake();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}   // 1.16: don't clear the saved map and roads when space runs short
+  }
+  // 1.29: the GPS watch is kept by its number so it can be started afresh when you come back from the lock screen or another app
+  var gpsWatch = null;
+  function watchGps() {
+    if (!navigator.geolocation) return;
+    if (gpsWatch != null) try { navigator.geolocation.clearWatch(gpsWatch); } catch (e) {}
+    {
+      gpsWatch = navigator.geolocation.watchPosition(onReal, function (err) {
         if (drActive) return;   // tunnel: keep estimating instead of showing 'No GPS'
         if (err.code === 3 && lastReal && lastReal.v < 1 && Date.now() - realAt < 180000) return;   // parked or at lights: no news just means you haven't moved
         if (err.code !== 1 && lastReal && lastReal.v >= 5 && Date.now() - realAt < 5000) return;   // 1.21: a single bad reading on the move: the tunnel estimate takes it from here
@@ -4894,12 +4933,31 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
         gpsGone(err.code === 1 ? 'Location blocked' : '');   // 1.28: the old speed and speed limit used to stay up
       }, { enableHighAccuracy:true, maximumAge:0, timeout:20000 });
     }
-    keepAwake();
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}   // 1.16: don't clear the saved map and roads when space runs short
   }
   // Keep the screen on. iOS cancels this whenever you leave the app, so ask again each time you come back (1.10).
   function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
-  document.addEventListener('visibilitychange', function () { if (started) keepAwake(); });
+  // 1.29: coming back from the lock screen or another app. iPhone can leave the GPS watch and the compass quietly stopped,
+  // so both are started again, and the alert sound is unlocked again on your next tap (iPhone won't allow it without one)
+  var soundDue = false;
+  document.addEventListener('visibilitychange', function () {
+    if (!started) return;
+    keepAwake();
+    if (document.visibilityState !== 'visible') return;
+    if (sensOn) {
+      watchGps();
+      ['deviceorientationabsolute', 'deviceorientation'].forEach(function (t) { window.removeEventListener(t, onOrient, true); window.addEventListener(t, onOrient, true); });
+      window.removeEventListener('devicemotion', onShake, true); window.addEventListener('devicemotion', onShake, true);
+    }
+    soundDue = true;
+  });
+  function soundAgain() {
+    if (!soundDue) return; soundDue = false;
+    if (!voiceOn) return;   // the buzzer is off: nothing to unlock
+    initChime();
+    try { if (!buzzAudio) { buzzAudio = new Audio(); buzzAudio.volume = 1; } buzzAudio.onended = null; buzzAudio.src = hushUrl || (hushUrl = wavUrl(8000, 400, function () { return 0; })); var pr = buzzAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  }
+  var hushUrl = null;
+  ['touchend', 'click'].forEach(function (t) { document.addEventListener(t, soundAgain, { capture:true, passive:true }); });
   // Tap the status dot to see what it means (hides again after a few seconds)
   var creditTimer = null;
   $('gpsStatus').addEventListener('click', function () {
@@ -5029,17 +5087,29 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     function plan(z) { var n = Math.pow(2, z) - 1, p = z < 10 ? 1 : 0;   // 1.26: zoomed out, the pieces next to it as well. It used to fetch the whole world down to level 5: 1,365 pieces nobody looks at
       return { x0:Math.max(0, tx(BOX.w, z) - p), x1:Math.min(n, tx(BOX.e, z) + p), y0:Math.max(0, ty(BOX.n, z) - p), y1:Math.min(n, ty(BOX.s, z) + p) }; }
     function total() { var t = 0; for (var z = 5; z <= 14; z++) { var p = plan(z); t += (p.x1 - p.x0 + 1) * (p.y1 - p.y0 + 1); } return t; }
+    function saveWhy(r) {   // 1.29: which part failed, in the last try
+      var t = [];
+      if (SV.ofmBad && SV.melbBad) t.push('Your site\u2019s Melbourne map file and OpenFreeMap both didn\u2019t answer for ' + Math.max(SV.ofmBad, SV.tile) + ' map pieces.');
+      else if (SV.ofmBad) t.push('OpenFreeMap didn\u2019t answer for ' + SV.ofmBad + ' map pieces.');
+      else if (SV.tile) t.push(SV.tile + ' map pieces didn\u2019t arrive.');
+      if (SV.melbBad && !SV.ofmBad) t.push('Your site\u2019s Melbourne map file didn\u2019t answer, so ' + SV.melbBad + ' pieces came from OpenFreeMap instead.');
+      if (SV.road) t.push(SV.road + ' road data squares didn\u2019t save.');
+      if (SV.font) t.push(SV.font + ' letter files didn\u2019t save.');
+      if (full) t.push('The phone is short of space.');
+      return t.join(' ') || 'Try again on Wi-Fi.';
+    }
     function show() {
       var m = null; try { m = JSON.parse(localStorage.getItem('hdgOff') || 'null'); } catch (e) {}
       var nw = false; try { nw = localStorage.getItem('hdMapNew') === '1'; } catch (e) {}
-      info.textContent = m && m.miss ? 'Not complete: ' + m.miss + ' of ' + (m.n + m.miss) + ' files are missing. Tap Finish saving on Wi-Fi.' : m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' files. ' + (nw ? 'A newer map is ready: tap Refresh on Wi-Fi.' : m.v >= 2 ? 'Tap Refresh to update it.' : 'Tap Refresh once to add the road data as well.') : 'Not saved yet. About ' + total() + ' map tiles plus the road data. Use Wi-Fi.';
+      info.textContent = m && m.miss ? 'Not complete: ' + m.miss + ' of ' + (m.n + m.miss) + ' files are missing. ' + (m.why ? m.why + ' ' : '') + 'Tap Finish saving on Wi-Fi.' : m ? 'Saved ' + m.when + ' · ' + m.mb + ' MB · ' + m.n + ' files. ' + (nw ? 'A newer map is ready: tap Refresh on Wi-Fi.' : m.v >= 2 ? 'Tap Refresh to update it.' : 'Tap Refresh once to add the road data as well.') : 'Not saved yet. About ' + total() + ' map tiles plus the road data. Use Wi-Fi.';
       go.textContent = m && m.miss ? 'Finish saving' : m ? 'Refresh saved map' : 'Save Melbourne for offline';
     }
     go.addEventListener('click', function () {
       if (busy) { stop = true; return; }
       busy = savingOff = true; stop = false; go.textContent = 'Stop'; bar.style.display = 'block'; fill.style.width = '0';
+      SV = { melbBad:0, ofm:0, ofmBad:0, road:0, font:0, tile:0 }; info.textContent = 'Looking for the map files';
       // 1.28: this month's list of road data first, or a refresh right after a new build saved last month's again
-      Promise.race([loadMeta(), new Promise(function (ok) { setTimeout(ok, 6000); })]).catch(function () {}).then(function () {
+      Promise.race([Promise.all([loadMeta(), pmSave(true), vicCheck()]), new Promise(function (ok) { setTimeout(ok, 8000); })]).catch(function () {}).then(function () {
         var jobs = [], z, x, y, again = [], pass = 1;
         for (z = 5; z <= 14; z++) { var p = plan(z); for (x = p.x0; x <= p.x1; x++) for (y = p.y0; y <= p.y1; y++) jobs.push([z, x, y]); }
         ['Noto Sans Bold', 'Noto Sans Italic', 'Noto Sans Regular'].forEach(function (fnt) { Object.keys(LOCAL_FONT_RANGES).forEach(function (rg) { jobs.push(HL_FONTS.base + encodeURIComponent(fnt) + '/' + rg + '.pbf'); }); });
@@ -5047,30 +5117,39 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
         if (LOCAL && LOCAL.set) for (x = Math.floor((BOX.w + 180) * 10); x <= Math.floor((BOX.e + 180) * 10); x++) for (y = Math.floor((BOX.s + 90) * 10); y <= Math.floor((BOX.n + 90) * 10); y++)
           if (LOCAL.set[x + '_' + y]) jobs.unshift('data/c/' + x + '_' + y + '.json?v=' + LOCAL.version);
         if (LOCAL && LOCAL.set) { jobs.unshift('data/wide.json?v=' + LOCAL.version, 'data/cams.json?v=' + LOCAL.version); if (LOCAL.places) jobs.unshift('data/places.json?v=' + LOCAL.version, 'data/shapes.json?v=' + LOCAL.version); }   // state view and grouped cameras
-        var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0; full = false;
+        var n = jobs.length, i = 0, done = 0, fail = 0, bytes = 0, tok = 0; full = false;
         return new Promise(function (ok) {
           function next() {
             if (stop || i >= jobs.length) {
               if (--live) return;
-              if (!stop && !full && again.length && pass < 3) { pass++; jobs = again; again = []; i = 0; fail = 0; live = 4; setTimeout(function () { for (var w = 0; w < 4; w++) next(); }, 2500); return; }   // 1.28: whatever failed is tried twice more by itself
+              if (!stop && !full && again.length && pass < 3) {   // 1.28: whatever failed is tried twice more by itself (1.29: after 5 s, then 20 s, looking for the map files again first)
+                pass++; jobs = again; again = []; i = 0; fail = 0; tok = 0; live = 4; Object.keys(SV).forEach(function (k) { SV[k] = 0; });
+                info.textContent = 'Trying ' + jobs.length + ' again';
+                setTimeout(function () { Promise.race([Promise.all([pmSave(true), vicCheck()]), new Promise(function (ok) { setTimeout(ok, 8000); })]).catch(function () {}).then(function () { for (var w = 0; w < 4; w++) next(); }); }, pass === 2 ? 5000 : 20000); return;
+              }
               ok({ done:done, fail:fail, bytes:bytes, n:n }); return;
             }
             var j = jobs[i++];
-            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return !/^data/.test(j) ? b : caches.match(new URL(j, location.href).href).then(function (h) { if (!h) throw 0; return b; }); }) : hdTile(j[0], j[1], j[2], true))
-              .then(function (b) { bytes += b.byteLength; done++; })
-              .catch(function (e) { fail++; again.push(j); if (e && e.name === 'QuotaExceededError') full = true; }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
+            // 1.29: road data is stored by the service worker a moment after it arrives on a slow line: give it a few seconds before calling it failed
+            function stored(u, n) { return caches.match(u).then(function (h) { return h || (n > 0 ? new Promise(function (ok) { setTimeout(ok, 1000); }).then(function () { return stored(u, n - 1); }) : null); }); }
+            (typeof j === 'string' ? fetch(j).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (b) { return !/^data/.test(j) ? b : stored(new URL(j, location.href).href, 5).then(function (h) { if (!h) throw 0; return b; }); }) : hdTile(j[0], j[1], j[2], true))
+              .then(function (b) { bytes += b.byteLength; done++; if (typeof j !== 'string') tok++; })
+              .catch(function (e) { fail++; again.push(j); if (typeof j !== 'string') SV.tile++; else if (/^data/.test(j)) SV.road++; else SV.font++; if (e && e.name === 'QuotaExceededError') full = true;
+                // 1.29: 60 map pieces in a row from neither source means both are down: stop this pass rather than wait out every piece
+                if (typeof j !== 'string' && !tok && SV.tile >= 60) while (i < jobs.length) { var k = jobs[i++]; fail++; again.push(k); if (typeof k !== 'string') SV.tile++; else if (/^data/.test(k)) SV.road++; else SV.font++; } }).then(function () { fill.style.width = Math.round((done + fail) / n * 100) + '%'; info.textContent = 'Saving ' + (done + fail) + ' of ' + n + ' · ' + Math.round(bytes / 1048576) + ' MB'; next(); });
           }
           var live = 8; for (var w = 0; w < 8; w++) next();
         });
       }).then(function (r) {
+        var why = saveWhy(r); SV = null;
         busy = savingOff = false; bar.style.display = 'none';
         if (stop) { info.textContent = 'Stopped. Tiles saved so far are kept.'; go.textContent = 'Save Melbourne for offline'; return; }
         if (full && r.fail > r.n * 0.02) { info.textContent = 'Not enough free space on this phone for all of it: ' + r.done + ' of ' + r.n + ' files fitted. Free some up, then tap again.'; go.textContent = 'Save Melbourne for offline'; return; }
-        if (r.fail > r.n * 0.5) throw new Error('mostly failed');
+        if (r.fail > r.n * 0.5) { info.textContent = 'Not saved: ' + r.fail + ' of ' + r.n + ' files failed. ' + why; go.textContent = 'Save Melbourne for offline'; return; }
         // 1.28: it only says Saved when all of it is. With up to half missing it used to say Saved, and you'd find out where there's no signal
-        var d = new Date(); try { localStorage.setItem('hdgOff', JSON.stringify({ when:d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(), mb:Math.round(r.bytes / 1048576), n:r.done, v:2, miss:r.fail })); if (!r.fail) localStorage.removeItem('hdMapNew'); } catch (e) {}
+        var d = new Date(); try { localStorage.setItem('hdgOff', JSON.stringify({ when:d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(), mb:Math.round(r.bytes / 1048576), n:r.done, v:2, miss:r.fail, why:r.fail ? why : '' })); if (!r.fail) localStorage.removeItem('hdMapNew'); } catch (e) {}
         show();
-      }).catch(function () { busy = savingOff = false; bar.style.display = 'none'; info.textContent = 'Could not reach the map server. Try again on Wi-Fi.'; go.textContent = 'Save Melbourne for offline'; });
+      }).catch(function (e) { SV = null; busy = savingOff = false; bar.style.display = 'none'; info.textContent = 'Saving stopped with an error' + (e && e.message ? ' (' + String(e.message).slice(0, 80) + ')' : '') + '. Tap to try again.'; go.textContent = 'Save Melbourne for offline'; });   // 1.29: it used to blame the connection whatever went wrong
     });
     del.addEventListener('click', function () {
       if (busy) return;
@@ -5316,7 +5395,6 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
       setTimeout(function () {
         st.classList.add('out'); fx.warp();                                // bubbles rush past as the map comes up
         setTimeout(function () { st.style.display = 'none'; fx.stop(); showTools(9000); }, 1000);
-        if (demoPending) { demoPending = false; setTimeout(beginDemo, 1500); }
       }, 150);
     }
     initChime();
@@ -5619,183 +5697,30 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
   setInterval(drawRadar, 500);
   applyOverlays();
 
-  // ==== Demo drive (Settings > Demo): a simulated drive so you can see the app working without driving ====
-  var demo = null, demoPending = false, demoTimer = 0;
-  function demoSay(t) { var b = $('demoBar'); $('demoTxt').textContent = t; b.style.display = 'flex'; }
-  function polyLen(g) { var n = 0; for (var i = 1; i < g.length; i++) n += dist(g[i - 1].lat, g[i - 1].lon, g[i].lat, g[i].lon); return n; }
-  var wantTour = false;
-  function startDemo() {
-    $('settings').hidden = true;
-    if (demo) return;
-    if (!started) { demoPending = true; $('go').click(); return; }
-    beginDemo();
-  }
-  var demoRun = 0, realPos = null;
-  function beginDemo() {
-    var run = ++demoRun;
-    realPos = fix ? { timestamp:0, coords:{ latitude:fix.lat, longitude:fix.lon, speed:0, heading:null, accuracy:fix.acc } } : null;
-    var base = fix ? { lat:fix.lat, lon:fix.lon } : { lat:-37.7165, lon:145.1475 };
-    demoSay('DEMO DRIVE · loading roads');
-    localLast = null; maybeFetchGaps(base.lat, base.lon);
-    var tries = 0, iv = setInterval(function () {
-      if (run !== demoRun) { clearInterval(iv); return; }   // Stop was tapped while loading
-      tries++;
-      if (!snapWays.length && tries < 30) { if (tries % 8 === 0) { localLast = null; maybeFetchGaps(base.lat, base.lon); } return; }
-      clearInterval(iv);
-      var pick = null, ps = 1e12;
-      snapWays.forEach(function (w) {
-        if (w.minor || w.name === '~' || w.g.length < 2) return;
-        var len = polyLen(w.g); if (len < 500) return;
-        var dd = dist(base.lat, base.lon, w.g[0].lat, w.g[0].lon);
-        if (dd < ps) { ps = dd; pick = w; }
-      });
-      if (!pick) { wantTour = false; $('demoBar').style.display = 'none'; alert('No saved main road found near here for a demo. Try it somewhere inside Victoria.'); return; }
-      demo = { lat:pick.g[0].lat, lon:pick.g[0].lon, h:brg(pick.g[0], pick.g[1]), v:0, target:16.7, name:pick.name, t0:Date.now() };
-      if (wantTour) { wantTour = false; if (!tourSetup(pick)) { demo = null; $('demoBar').style.display = 'none'; alert('No main road near here is long enough for the tour. Try it somewhere else in Victoria.'); return; } }
-      shownRoad = ''; setRoadNow(demo.name);
-      demoTimer = setInterval(demoTick, 500);
-      demoTick();
-    }, 400);
-  }
-  function demoTick() {
-    if (!demo) return;
-    if (Date.now() - demo.t0 > 15 * 60000) { stopDemo(); return; }
-    if (demo.tour) tourStep();
-    demo.v += Math.max(-3, Math.min(2, demo.target - demo.v)) * .5;
-    if (demo.v < 0) demo.v = 0;
-    if (demo.v > .3) {
-      var keep = lastRoad; lastRoad = demo.name;   // stay on the demo road even if the app briefly names a crossing street
-      var q = (demo.tour ? drOn : drWalk)(demo.lat, demo.lon, demo.h, demo.v * .5);   // 1.28: the tour used to stop for good at a gap in the road's line
-      lastRoad = keep;
-      demo.lat = q.lat; demo.lon = q.lon; demo.h = q.h; demo.s = (demo.s || 0) + demo.v * .5;
-    }
-    realAt = Date.now(); lastReal = { lat:demo.lat, lon:demo.lon, v:demo.v, h:demo.h }; drActive = false;
-    demoSay(demo.tour ? 'TOUR · ' + demo.tour.say : 'DEMO DRIVE · ' + Math.round(demo.target * 3.6) + ' km/h');
-    onPos({ timestamp:Date.now(), coords:{ latitude:demo.lat, longitude:demo.lon, speed:demo.v, heading:demo.h, accuracy:5 } });
-  }
-  function stopDemo() {
-    var was = !!demo;
-    demoRun++; wantTour = false; tourOff(); demo = null; clearInterval(demoTimer); $('demoBar').style.display = 'none';
-    if (!was) return;
-    // 1.10: straight back to where you really are, instead of carrying on along the demo road until the next GPS fix
-    lastReal = null; drActive = false; ramp = null; rampE = 0; lastRoad = ''; shownRoad = ''; mmScore = {}; lane = null; gHist = []; offRoad = false; offCount = 0;
-    $('sign').classList.remove('off', 'changed'); signLabel(); say('Finding road'); clearAhead(); npGone = {}; camGone = {}; camSaid = {}; camOff(); travH = null;
-    snapWays = []; ctlList = []; camList = []; landList = []; structList = []; junctions = []; exitList = []; rampList = [];
-    localLast = null; if (localBusy) reloadWanted = true;
-    if (realPos) { var q = realPos; q.timestamp = Date.now(); onPos(q); } else fix = null;
-  }
-  $('demoBtn').addEventListener('click', startDemo);
-  $('tourBtn').addEventListener('click', function () { if (demo) return; wantTour = true; startDemo(); });
-  $('demoStop').addEventListener('click', stopDemo);
-  $('demoSlow').addEventListener('click', function () { if (demo) { demo.target = Math.max(5.6, (demo.tour ? demo.tour.cruise : demo.target) - 2.8); if (demo.tour) demo.tour.cruise = demo.target; } });
-  $('demoFast').addEventListener('click', function () { if (demo) { demo.target = Math.min(30.5, (demo.tour ? demo.tour.cruise : demo.target) + 2.8); if (demo.tour) demo.tour.cruise = demo.target; } });
-
-  // ---- 1.09: Feature tour ----
-  // A made-up 2 km drive on a real main road near you. Real lights, cameras etc. on that stretch are hidden and
-  // made-up ones are placed along the road, so every alert appears in turn. Display settings are switched on for
-  // the tour only and put back exactly as they were when it ends (Stop, the end of the tour, or opening Settings).
-  var TOUR_LEN = 2500;
-  var TOUR_KEYS = ['cams', 'lights', 'landmarks', 'struct', 'limit', 'bumps', 'nextRoad'];
-  function tourPath(name, start, h, want) {
-    var keep = lastRoad, pts = [{ lat:start.lat, lon:start.lon, h:h, s:0 }], p = pts[0], s = 0;
-    lastRoad = name;
-    while (s < want) {
-      var q = drWalk(p.lat, p.lon, p.h, 25);
-      var on = roadsNear(q.lat, q.lon, null, 12).some(function (r) { return rkey(r.name) === rkey(name); });
-      if (!on || dist(p.lat, p.lon, q.lat, q.lon) < 12) break;   // 1.28: the road stops here: it counted as going on for ever, and the tour stood still at the end of it
-      s += 25; p = { lat:q.lat, lon:q.lon, h:q.h, s:s }; pts.push(p);
-    }
-    lastRoad = keep;
-    return pts;
-  }
-  function tourSetup(pick) {
-    // try the chosen road, then other main roads near you, until one runs on for long enough
-    var cands = [pick].concat(snapWays.filter(function (w) { return w !== pick && !w.minor && w.name !== '~' && w.g.length > 1; })
-      .sort(function (a, b) { return dist(demo.lat, demo.lon, a.g[0].lat, a.g[0].lon) - dist(demo.lat, demo.lon, b.g[0].lat, b.g[0].lon); }).slice(0, 25));
-    var best = null;
-    for (var i = 0; i < cands.length; i++) {
-      var w = cands[i], pts = tourPath(w.name, w.g[0], brg(w.g[0], w.g[1]), TOUR_LEN);
-      if (!best || pts.length > best.pts.length) best = { w:w, pts:pts };
-      if (pts.length * 25 >= TOUR_LEN) break;
-      pts = tourPath(w.name, w.g[w.g.length - 1], brg(w.g[w.g.length - 1], w.g[w.g.length - 2]), TOUR_LEN);   // the other way along it
-      if (pts.length > best.pts.length) best = { w:w, pts:pts };
-      if (pts.length * 25 >= TOUR_LEN) break;
-    }
-    if (!best || best.pts.length * 25 < 1200) return false;
-    var pts = best.pts, len = (pts.length - 1) * 25, k = Math.min(1, len / TOUR_LEN);
-    function at(s) { return pts[Math.max(0, Math.min(pts.length - 1, Math.round(s * k / 25)))]; }
-    function cross(p, nm) {   // a short made-up side street across the road, so the lights/roundabout have a name
-      var a = drStraight(p.lat, p.lon, p.h + 90, 70), b = drStraight(p.lat, p.lon, p.h - 90, 70);
-      return [nm, [a.lat, a.lon, p.lat, p.lon, b.lat, b.lon], 0, 50];
-    }
-    var lm = at(150), lt = at(700), ped = at(950), cam = at(1760), t0 = at(2000), t1 = at(2120), rb = at(2330), bp = at(2410);
-    var tun = []; pts.forEach(function (p) { if (p.s >= t0.s && p.s <= t1.s) tun.push(p.lat, p.lon); });
-    var save = {}; TOUR_KEYS.forEach(function (key) { save[key] = S[key]; S[key] = true; }); applySlot();
-    demo.name = best.w.name; demo.lat = pts[0].lat; demo.lon = pts[0].lon; demo.h = pts[0].h; demo.s = 0; demo.target = 15.3;
-    demo.tour = {
-      save:save, say:'Current road, compass and suburb', cruise:15.3, stopUntil:0, stopped:false,
-      lightS:lt.s, endS:Math.min(len, TOUR_LEN * k),
-      steps:[[0, 'Current road, compass and suburb'], [Math.max(25, lm.s - 120), 'Passing a landmark'], [lm.s + 120, 'Next traffic lights'],
-             [lt.s - 60, 'Stopped at the lights'], [lt.s + 30, 'Pedestrian lights'], [ped.s + 30, 'Speed camera alert'],
-             [cam.s + 20, 'Speed limit: over it shows red'], [t0.s - 30, 'Tunnel'], [t1.s + 30, 'Next roundabout'], [rb.s + 20, 'Speed bump (zoom in to see it)'],
-             [bp.s + 30, 'Tour finished · free drive']],
-      cell:{ t:[[lt.lat, lt.lon], [ped.lat, ped.lon, 1]], r:[[rb.lat, rb.lon]], c:[[cam.lat, cam.lon, 0, '']], v:[[lm.lat, lm.lon, 'Demo Lookout']],
-             b:[[bp.lat, bp.lon]], u:(tun.length >= 4 ? [['Demo Tunnel', 't', tun]] : []), s:[cross(lt, 'Demo Street'), cross(rb, 'Sample Avenue')] }
-    };
-    localLast = null;
-    return true;
-  }
-  function tourCells(cells) {
-    var T = demo.tour, cur = rkey(demo.name), first = true, spots = T.cell.t.concat(T.cell.r);
-    function clear(f) {   // real side streets beside the made-up lights are left out, or they'd lend them their name
-      return !spots.some(function (q) {
-        var kx = 111320 * Math.cos(q[0] * Math.PI / 180);
-        for (var i = 2; i < f.length; i += 2) if (segD(q[0], q[1], { lat:f[i - 2], lon:f[i - 1] }, { lat:f[i], lon:f[i + 1] }, kx) < 45) return true;
-        return false;
-      });
-    }
-    return cells.map(function (c) {
-      if (!c) return c;
-      var o = {}; for (var key in c) o[key] = c[key];
-      ['t', 'r', 'c', 'v', 'b', 'l', 'k', 'x', 'u'].forEach(function (key) { o[key] = []; });   // hide the real ones on the tour
-      o.m = c.m.filter(function (w) { return rkey(w[1]) === cur || clear(w[2]); }).map(function (w) { return rkey(w[1]) === cur ? [w[0], w[1], w[2], 60] : w; });   // tour road is signed 60
-      o.s = (c.s || []).filter(function (w) { return rkey(w[0]) === cur || clear(w[1]); });   // 1.28: and the tour road where it's a smaller road: it was taken away, and the tour stopped there
-      if (first) {
-        first = false;
-        o.t = T.cell.t; o.r = T.cell.r; o.c = T.cell.c; o.v = T.cell.v; o.b = T.cell.b; o.u = T.cell.u; o.s = o.s.concat(T.cell.s);
-      }
-      return o;
-    });
-  }
-  function tourStep() {
-    var T = demo.tour, s = demo.s || 0, say = T.steps[0][1];
-    T.steps.forEach(function (x) { if (s >= x[0]) say = x[1]; });
-    T.say = say;
-    var limitZone = say === 'Speed limit: over it shows red';
-    demo.target = limitZone ? 21 : T.cruise;   // 75 km/h in a 60 zone
-    if (!T.stopped) {   // brake smoothly to a stop just before the lights, wait 6 s, then go
-      var left = T.lightS - 24 - s;   // stop about 24 m short, where the panel reads AT LIGHTS
-      if (left < 120) demo.target = Math.min(demo.target, Math.max(0.4, Math.sqrt(2 * 2.2 * Math.max(0, left))));
-      if (left < 4) { T.stopped = true; T.stopUntil = Date.now() + 6000; demo.v = 0; }
-    }
-    if (T.stopUntil) { if (Date.now() < T.stopUntil) demo.target = 0; else T.stopUntil = 0; }
-    if (s >= T.endS) tourOff();
-  }
-  function tourOff() {
-    if (!demo || !demo.tour) return;
-    var T = demo.tour;
-    TOUR_KEYS.forEach(function (key) { S[key] = T.save[key]; });
-    demo.target = T.cruise; demo.tour = null; localLast = null; applySlot(); if (!S.nextRoad) clearAhead();
-    if (localBusy) reloadWanted = true; else if (fix) maybeFetchGaps(fix.lat, fix.lon);
-  }
+  // 1.29: the demo drive and the feature tour are gone. demo stays null, so the checks for it elsewhere do nothing.
+  var demo = null;
+  function tourOff() {}
   // 1.18: tidies each position before anything uses it. A sudden jump you couldn't have driven, that the GPS itself isn't sure of,
   // is left out (for 4 in a row at most); a missing speed or direction is worked out from where you've just been.
   var gpsTrail = [], jumpN = 0, saverTm = 0;
+  var jumpBuf = [];
+  function together(a, b) { return dist(a.lat, a.lon, b.lat, b.lon) <= Math.max(a.v, b.v, 3) * Math.max(0.5, (b.t - a.t) / 1000) * 1.5 + 20 + a.acc + b.acc; }
   function steadyFix(p) {
     var c = p.coords, now = Date.now(), q = gpsTrail[gpsTrail.length - 1], acc = c.accuracy == null ? 30 : c.accuracy, v = c.speed, h = c.heading, i, s, here = { lat:c.latitude, lon:c.longitude };
-    if (q && now - q.t < 8000 && jumpN < 4 && acc > Math.max(15, q.acc * 1.6) &&
-        dist(q.lat, q.lon, here.lat, here.lon) > Math.max(q.v, v > 0 ? v : 0, 3) * Math.max(0.5, (now - q.t) / 1000) * 1.3 + 12) { jumpN++; return null; }
-    jumpN = 0;
+    if (q && now - q.t < 8000) {
+      var gap = Math.max(0.5, (now - q.t) / 1000), d = dist(q.lat, q.lon, here.lat, here.lon), vv = Math.max(q.v, v > 0 ? v : 0, 3);
+      var worse = acc > Math.max(15, q.acc * 1.6) && d > vv * gap * 1.3 + 12;
+      // 1.29: a jump further than the car could have gone is thrown out even when the GPS claims to be accurate (it can, between
+      // tall buildings). It's taken once three readings in a row agree with each other, so a real correction isn't held up for long.
+      var far = d > vv * gap * 1.5 + 40 + q.acc + acc;
+      if (worse || far) {
+        jumpBuf.push({ t:now, lat:here.lat, lon:here.lon, acc:acc, v:v > 0 ? v : 0 }); if (jumpBuf.length > 8) jumpBuf.shift();
+        var n = jumpBuf.length, ok = n >= 3 && together(jumpBuf[n - 3], jumpBuf[n - 2]) && together(jumpBuf[n - 2], jumpBuf[n - 1]);
+        if (!ok && (far ? n < 8 : jumpN < 4)) { jumpN++; return null; }
+        if (ok) gpsTrail = jumpBuf.slice(n - 3, n - 1);   // speed and direction are worked out from the readings that agreed
+      }
+    }
+    jumpN = 0; jumpBuf = [];
     if (v == null || isNaN(v) || v < 0) {
       v = null;
       for (i = 0; i < gpsTrail.length && v == null; i++) { s = gpsTrail[i]; if (now - s.t >= 1500 && now - s.t < 6000 && s.acc <= Math.max(50, acc * 2)) { var m = dist(s.lat, s.lon, here.lat, here.lon); v = m > Math.max(4, acc * 0.7) ? m / ((now - s.t) / 1000) : 0; } }
@@ -5810,11 +5735,6 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     return { timestamp:p.timestamp, coords:{ latitude:c.latitude, longitude:c.longitude, accuracy:c.accuracy, speed:v, heading:h, altitude:c.altitude } };
   }
   function onReal(p) {
-    if (demo) {   // a demo drive is running: just remember where you really are
-      realPos = p; var v_ = p.coords.speed || 0; demo.rest = demo.rest || v_ < 2; demo.off = v_ > 5 && p.coords.accuracy <= 30 ? (demo.off || 0) + 1 : 0;
-      if (!demo.rest || demo.off < 4) return;
-      stopDemo();   // 1.28: you've driven off with it still running: back to the real thing
-    }
     p = steadyFix(p); if (!p) return;
     var c = p.coords;
     if (c.accuracy != null && c.accuracy > 100 && lastReal && (lastReal.v >= 5 || (lastReal.a <= 50 && Date.now() - realAt < 600000))) {   // iOS keeps sending stale, wildly inaccurate fixes in tunnels: ignore them
@@ -6100,7 +6020,7 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
   // Worked out again only when something changes size.
   var bigV = null;
   function bigView() {
-    var dm = $('demoBar').style.display === 'flex'; if (bigV && bigV.dm === dm) return bigV;
+    var dm = false; if (bigV && bigV.dm === dm) return bigV;
     var H = $('map').clientHeight || 700, bar = ($('top').offsetHeight || 100) + (dm ? 58 : 0), tc = $('gear2').offsetTop || 8, a = tc + 88, b = H - bar - 58;   // clear of the camera alert, clear of the sign
     return bigV = { dm:dm, bar:bar, half:Math.max(60, (b - a) / 2), mid:(a + b) / 2 - H / 2, cmid:(Math.max(0, tc - 36) + H - bar) / 2 - H / 2 };
   }
@@ -6485,6 +6405,24 @@ if (on !== nmFar) { nmFar = on; placeMain(); }   // panning: names from further 
     });
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
+  // 1.29: Settings > Help > Update list. Add each new version at the top of UPDATES.
+  var UPDATES = [["1.29","Not released yet",["Saving Melbourne for offline finishes even when your site's Melbourne map file doesn't answer: it looks for the file again and takes the missing pieces from OpenFreeMap. That is the same fixed area for everyone, so it says nothing about where you are.","A save that fails now says which part failed, instead of always blaming the connection.","The demo drive and the feature tour are gone.","The map comes back by itself if iPhone clears its graphics while Heading sits in the background. It used to stay blank until you reopened the app.","GPS and the compass start again when you come back from the lock screen or another app.","The camera alert sound is unlocked again on your first tap after coming back, so it can't play silently.","No text on the screen or in Settings can be highlighted any more. The search box still works.","Your street address and suburb were taken out of notes inside the app's code.","This update list."]],["1.28","26 Dec 2026",["Far fewer map redraws: about 15 to 26 a second while driving instead of 62, and 2 to 6 while stopped.","Road names are worked out once per road. That part went from 44% of the app's work to about 0.2%.","A road-data download that stalls is given up after 20 seconds and asked for again, so one stuck square can't freeze the sign, cameras and lights.","Cameras on the other side of a divided road no longer set off the full alert.","In a tunnel, the position estimate waits when the phone's shaking says you've stopped, instead of driving on without you.","Search understands St and La both ways, so St Kilda Road and La Trobe Street can be found.","Leaving a camera's road for 40 seconds and coming back counts as a new warning.","Map pieces you'd already kept are no longer thrown away when the map file is updated.","Sunset while the map was loading no longer leaves it in daytime colours."]],["1.27","25 Dec 2026",["Map files for the rest of Victoria, so the street-directory map works outside Melbourne too."]],["1.26","",["A fault in one part (odd map data, say) stays in that part: the compass, map, panel and camera alert carry on.","Handles a full phone: old map pictures go first, then the oldest pieces outside Melbourne.","Opening Heading with no signal (an underground car park) no longer leaves the map file unfound until the next start.","In a tunnel jam, the estimate waits at the far end for you.","Standing still, GPS drift and a trembling compass no longer move the map.","Search takes unit addresses like Unit 2, 10 Smith St or 2/10 Smith St.","A question box no longer freezes the map and the alerts.","Settings are saved straight away, not only when you next change something.","Shows when the road data and the Melbourne map were made.","Zoomed out, it no longer fetches map pieces for the whole world."]],["1.25","24 Dec 2026",["Every street name is placed by the app itself."]],["1.24","24 Dec 2026",["Lights, railway crossings, signs and bumps are drawn in the map itself, so street names sit over them instead of being covered.","Side streets that don't meet a main road carry on through the streets ahead, as you could drive them."]],["1.23","24 Dec 2026",["More map: the slim road sign moved to the bottom, because iOS blurs the strip under the clock."]],["1.22","24 Dec 2026",["More map layout: the same sign, panel, compass and alerts as one slim block, with the map filling the rest of the screen."]],["1.21","",["North up leans the way you're going on a steady idea of direction, so small wobbles and gentle bends don't swing it.","Map pieces that couldn't load are filled in when signal returns.","A road-data square that didn't arrive is tried again shortly.","One bad GPS reading on the move is covered by the tunnel estimate."]],["1.20","",["Named laneways are on the map. Named driveways and car parks are left off, like unnamed ones.","One camera icon, and a camera only counts when the road past it is yours by name. Before, 1 warning in 7 was for a camera on another road."]],["1.19","",["Only cameras on your road warn you.","Freeways are read the way the traffic runs, so the other side doesn't count.","Going round a roundabout, the street across no longer flashes up.","Just past an exit, it waits to see which way you went."]],["1.18","",["Big road-matching rework: it remembers the pieces of road it's following, so hairpins, divided roads and roads side by side stay right.","GPS jumps you couldn't have driven are tidied before anything uses them.","Exits are measured along the freeway itself, so one round a bend isn't short or missing.","Ramps named like roads are treated as ramps, and service roads need to be clearly nearer to win.","No speed limit is shown on a ramp rather than the freeway's.","Typing a place's whole name puts that place first in search."]],["1.17","",["Freeway ramps are recognised, so the sign no longer reads them as off road.","Labels are fitted again when the text beside them grows, and a name too long for one line goes on two, never cut off.","Unnamed service lanes (alleys, driveways, car-park aisles) aren't drawn, as in Melway."]],["1.16","",["Sideways layout: the same app laid out for a wide screen.","Search for shops, food, parks, schools and more across Victoria.","Another camera just past one is covered by the same warning instead of buzzing again.","Big intersections with several sets of lights count as one.","The road follower was rewritten and checked on real Melbourne roads.","Asks iPhone not to clear the saved map and roads when space runs short.","Reopening somewhere else while stopped starts fresh instead of keeping the old road."]],["1.15","",["The sign fades softly from one name to the next.","Distances count down in calm steps: 0.1 km from 1 km, 50 m down to 300 m, then 10 m.","Stopped at lights, it keeps the way you were driving instead of the car-confused compass."]],["1.14","",["The panel holds one thing at a time until you've really passed it, then moves to the next.","Stopped reads 0 km/h, not 1.","The suburb label no longer flips back and forth along a border.","Short GPS wobbles no longer blank the sign, and drifting beside your road at speed isn't counted as leaving it."]],["1.13","",["State view like the Melway state map: every main road in Victoria from your own data when zoomed right out."]],["1.12","",["Fixed iOS 26 leaving an empty strip at the top of the installed app.","The panel keeps its place when there's nothing ahead, so the map never changes size.","Street names sit beside the road, just above the line, as in a Melway.","Long names on the road sign shrink to fit."]],["1.11","",["Opens from the copy saved on the phone and checks for a newer version, with an Update button.","Follows the road in front of you round its bends.","Pedestrian lights get their own symbol."]],["1.10","",["The road data (names, lights, cameras) is saved for offline use along with the map.","Inside Victoria nothing about your position is sent online, even if the saved road data fails to load.","Keeps the screen on again each time you come back to the app.","The road name comes back as soon as GPS does.","Every kind of panel is exactly the same height."]],["1.09","",["No notes were kept for this version."]],["1.08","",["The panel keeps one height, with long names shrunk onto one line.","Lights and roundabouts up to 1.5 km ahead can be named."]],["1.07","",["No notes were kept for this version."]],["1.06","",["Melway-style symbols for lights and roundabouts in the panel.","The settings button and status dot fade out of the way of a camera alert.","The suburb label always shows the whole name."]],["1.05","",["The map comes from your own map file on your site (Melbourne)."]],["1.04","",["No notes were kept for this version."]],["1.03","",["More streets and names on the map, like a Melway page.","The road named at lights or a roundabout is the one that actually crosses there."]],["1.02","",["Opening one Settings section closes the others, sliding shut.","New default settings applied once."]],["1.01","",["Settings main sections and sub-sections look clearly different.","Version numbers go up by 0.01 from here."]],["1.0","",["The map rebuilt on one engine, with smarter road matching.","Lights and roundabouts ahead follow the road you're on, round its bends, up to 1.5 km.","Settings in folding sections with an X that saves and closes."]],["Before 1.0","Test builds",["The first test builds set up the basics: the compass strip, the big street sign and the north-up map.","Offline road data for all of Victoria, rebuilt automatically on GitHub.","Fixed camera alerts with the buzzer from 750 m and 300 m, playing over Spotify.","Traffic lights, speed bumps, freeway exit warnings, your own cameras, the street-directory map look and Settings switches.","Each test build's own changes weren't kept."]]];
+  (function () {
+    var box = $('updList'); if (!box) return;
+    UPDATES.forEach(function (u) {
+      var d = document.createElement('details'), s = document.createElement('summary'), ul = document.createElement('ul');
+      s.textContent = u[0]; if (u[1]) { var m = document.createElement('small'); m.textContent = u[1]; s.appendChild(m); }
+      u[2].forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      d.appendChild(s); d.appendChild(ul); box.appendChild(d);
+    });
+  })();
+  // 1.29: the map's graphics came back after iPhone dropped them: put the latest of the app's own map data back on
+  document.addEventListener('hd-map-back', function () {
+    if (!map) return;
+    [['hd-own', ownRoads], ['hd-wide', wideData], ['hd-nm', nmData], ['hd-back', backData]].forEach(function (p) { try { var s = map.gl.getSource(p[0]); if (s) s.setData(p[1]); } catch (e) {} });
+    try { putSigns(); } catch (e) {}
+    try { refreshNames(); placeMain(); } catch (e) {}
+  });
 })();
 </script>
 </body>
